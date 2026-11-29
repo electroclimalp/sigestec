@@ -1,5 +1,61 @@
-const CACHE = 'sigestec-shell-v79';
-const ASSETS = ['./', './index.html', './styles.css', './manifest.webmanifest', './src/app.js', './src/db.js', './src/clients.js', './src/properties.js', './src/jobs.js', './src/dpms.js', './src/srt.js', './src/instruments.js', './src/labor.js'];
-self.addEventListener('install', event => event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(ASSETS))));
-self.addEventListener('activate', event => event.waitUntil(caches.keys().then(keys => Promise.all(keys.filter(k => k !== CACHE).map(k => caches.delete(k))))));
-self.addEventListener('fetch', event => { if (event.request.method !== 'GET') return; const requestURL = new URL(event.request.url); if (requestURL.protocol !== 'http:' && requestURL.protocol !== 'https:') return; if (requestURL.origin !== self.location.origin) return; event.respondWith(caches.match(event.request).then(cached => cached || fetch(event.request).then(response => { const copy = response.clone(); caches.open(CACHE).then(cache => cache.put(event.request, copy)); return response; }).catch(() => caches.match('./index.html')))); });
+const CACHE = 'sigestec-shell-v80';
+const CACHE_PREFIX = 'sigestec-';
+const ASSETS = [
+  './', './index.html', './styles.css', './manifest.webmanifest',
+  './icons/icon-192.png', './icons/icon-512.png',
+  './src/app.js', './src/db.js', './src/clients.js', './src/properties.js',
+  './src/jobs.js', './src/dpms.js', './src/srt.js', './src/instruments.js', './src/labor.js'
+];
+
+self.addEventListener('install', event => {
+  event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(ASSETS)).then(() => self.skipWaiting()));
+});
+
+self.addEventListener('activate', event => {
+  event.waitUntil((async () => {
+    const keys = await caches.keys();
+    await Promise.all(keys.filter(key => key.startsWith(CACHE_PREFIX) && key !== CACHE).map(key => caches.delete(key)));
+    await self.clients.claim();
+  })());
+});
+
+self.addEventListener('fetch', event => {
+  const request = event.request;
+  if (request.method !== 'GET') return;
+  const url = new URL(request.url);
+  if (url.protocol !== 'http:' && url.protocol !== 'https:') return;
+  if (url.origin !== self.location.origin) return;
+
+  // Navegación: prioriza la versión publicada y conserva un fallback offline.
+  if (request.mode === 'navigate') {
+    event.respondWith((async () => {
+      try {
+        const response = await fetch(request);
+        if (response && response.ok) {
+          const cache = await caches.open(CACHE);
+          await cache.put('./index.html', response.clone());
+        }
+        return response;
+      } catch (_) {
+        return (await caches.match('./index.html')) || (await caches.match('./'));
+      }
+    })());
+    return;
+  }
+
+  // Recursos del mismo origen: caché primero para mantener funcionamiento offline.
+  event.respondWith((async () => {
+    const cached = await caches.match(request);
+    if (cached) return cached;
+    try {
+      const response = await fetch(request);
+      if (response && response.ok && response.type === 'basic') {
+        const cache = await caches.open(CACHE);
+        await cache.put(request, response.clone());
+      }
+      return response;
+    } catch (error) {
+      throw error;
+    }
+  })());
+});

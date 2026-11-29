@@ -38,3 +38,34 @@
 - Sintaxis de `sw.js` validada.
 - Integridad del ZIP validada después del empaquetado.
 - No se realizó prueba de ejecución en un navegador real; la validación final de arranque queda pendiente de la instalación del usuario.
+
+# SIGESTEC · v0.5.67 · Cambio 73
+
+## Cambio 73 — Estabilización de persistencia e instalación PWA
+
+- Se elimina el redondeo global de números en IndexedDB y en la importación de respaldos.
+- Se elimina la reescritura automática de todos los registros al abrir/actualizar la base.
+- Se incorporan iconos PNG reales de 192×192 y 512×512 al manifiesto PWA.
+- Se corrigen el título y la versión declarada de la aplicación y de los respaldos.
+- Se actualiza el Service Worker a `sigestec-shell-v80`, con actualización de navegación desde red y fallback offline.
+- La limpieza del Service Worker queda limitada a cachés propias de SIGESTEC.
+- Se mantiene IndexedDB en versión 10: no hay cambios de estructura.
+
+## Preservación funcional
+
+No se reconstruyeron módulos ni se refactorizó `labor.js` en esta entrega. Se preservan las pantallas, formularios, cálculos, catálogos, vinculaciones y contratos de datos del Cambio 72. Los cambios funcionales se limitan a la persistencia sin pérdida de precisión, restauración de respaldos y ciclo de actualización PWA.
+
+## Verificación
+
+Consultar `docs/AUDITORIA-ESTABILIZACION.md` y ejecutar:
+
+```bash
+node --experimental-default-type=module tests/verify.mjs
+for f in src/*.js sw.js; do node --check --input-type=module < "$f" || exit 1; done
+```
+
+Las pruebas estáticas no equivalen a una prueba de instalación real en Android. La publicación debe confirmarse en GitHub Pages después del deployment.
+
+## Advertencia sobre datos históricos
+
+Versiones anteriores redondeaban todos los números al guardar. Los valores que ya hayan sido alterados no pueden recuperarse automáticamente. Para restaurar precisión perdida se necesita un respaldo anterior al redondeo o una fuente original verificable. Esta versión no modifica ni intenta adivinar esos datos.

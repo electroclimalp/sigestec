@@ -1,17 +1,9 @@
 const DB_NAME = 'gestion-tecnica';
 const DB_VERSION = 10;
 
-// Normaliza los valores numéricos persistidos a un decimal. Se conserva la
-// precisión geográfica para que las coordenadas sigan siendo útiles en mapas.
-export function normalizeStoredValue(value, key = '') {
-  if (typeof value === 'number' && Number.isFinite(value)) {
-    if (/^(lat|latitude|lng|lon|long|longitude)$/i.test(key)) return value;
-    return Math.round((value + Number.EPSILON) * 10) / 10;
-  }
-  if (Array.isArray(value)) return value.map(item => normalizeStoredValue(item));
-  if (value && typeof value === 'object') {
-    return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, normalizeStoredValue(v, k)]));
-  }
+// Compatibilidad: los valores persistidos se conservan exactamente como llegan.
+// No aplicar redondeos globales a datos técnicos, magnitudes eléctricas ni importes.
+export function normalizeStoredValue(value) {
   return value;
 }
 
@@ -65,18 +57,7 @@ export function openDB() {
         store.createIndex('jobId', 'jobId', { unique: false });
         store.createIndex('updatedAt', 'updatedAt', { unique: false });
       }
-      // Migra los registros existentes sin eliminar ni recrear almacenes.
-      for (const name of Array.from(db.objectStoreNames)) {
-        const store = request.transaction.objectStore(name);
-        const cursorRequest = store.openCursor();
-        cursorRequest.onsuccess = () => {
-          const cursor = cursorRequest.result;
-          if (!cursor) return;
-          const normalized = normalizeStoredValue(cursor.value);
-          if (JSON.stringify(normalized) !== JSON.stringify(cursor.value)) cursor.update(normalized);
-          cursor.continue();
-        };
-      }
+// Sin migraciones destructivas: las aperturas normales no reescriben registros existentes.
     };
     request.onsuccess = () => resolve(request.result);
     request.onerror = () => reject(request.error);
@@ -96,7 +77,7 @@ export async function put(storeName, value) {
   const db = await openDB();
   return new Promise((resolve, reject) => {
     const tx = db.transaction(storeName, 'readwrite');
-    tx.objectStore(storeName).put(normalizeStoredValue(value));
+    tx.objectStore(storeName).put(value);
     tx.oncomplete = () => resolve(value);
     tx.onerror = () => reject(tx.error);
   });

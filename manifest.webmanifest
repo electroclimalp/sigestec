@@ -1,12 +1,27 @@
 {
+  "id": "./",
   "name": "SIGESTEC · Sistema Integral de Gestión Técnica",
   "short_name": "SIGESTEC",
   "description": "Plataforma profesional de gestión técnica",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
+  "orientation": "any",
   "background_color": "#f3f6fa",
-  "theme_color": "#14243a",
+  "theme_color": "#19344e",
   "lang": "es-AR",
-  "icons": []
+  "icons": [
+    {
+      "src": "icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
 }

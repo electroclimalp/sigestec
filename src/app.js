@@ -1,4 +1,4 @@
-import { get, put, all, normalizeStoredValue } from './db.js';
+import { get, put, all } from './db.js';
 import { renderClients } from './clients.js';
 import { renderProperties } from './properties.js';
 import { renderJobs, renderMeasurementsHub, renderDocumentsHub } from './jobs.js';
@@ -20,7 +20,11 @@ async function init() {
   document.querySelector('#settings-shortcut').onclick = () => navigate('settings');
   document.querySelector('#home-shortcut').onclick = () => renderHome();
   window.addEventListener('online', updateConnection); window.addEventListener('offline', updateConnection); updateConnection();
-  if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(() => {});
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' })
+      .then(registration => registration.update())
+      .catch(error => console.warn('No se pudo actualizar el Service Worker:', error));
+  }
   const identity = await get('settings', 'identity');
   const appearance = await get('settings', 'appearance');
   applyAppearance(appearance?.value || {});
@@ -239,7 +243,7 @@ async function runScheduledBackup() {
 async function downloadBackupFile(kind = 'manual') {
   const data = {};
   for (const store of BACKUP_STORES) data[store] = await all(store);
-  const backup = {format:'SIGESTEC_BACKUP', formatVersion:1, appVersion:'0.5.37', backupType:kind, createdAt:new Date().toISOString(), stores:data};
+  const backup = {format:'SIGESTEC_BACKUP', formatVersion:1, appVersion:'0.5.67', backupType:kind, createdAt:new Date().toISOString(), stores:data};
   const blob = new Blob([JSON.stringify(backup, null, 2)], {type:'application/json'});
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
@@ -278,7 +282,7 @@ async function importBackup(event) {
           if (!record || typeof record !== 'object' || !Object.prototype.hasOwnProperty.call(record, name === 'settings' ? 'key' : 'id')) {
             tx.abort(); reject(new Error(`El respaldo contiene un registro inválido en ${name}.`)); return;
           }
-          store.put(normalizeStoredValue(record));
+          store.put(record);
         }
       }
       tx.oncomplete = resolve;
