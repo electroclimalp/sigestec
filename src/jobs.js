@@ -1,4 +1,5 @@
-import { all, put, remove } from './db.js';
+import { all, put, remove, get } from './db.js';
+import { getJobTradeId } from './workspaces.js';
 import { renderDPMS } from './dpms.js';
 import { openClientForm } from './clients.js';
 import { renderSRT } from './srt.js';
@@ -6,30 +7,32 @@ import { renderSRT } from './srt.js';
 const esc = (value = '') => String(value).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const clientName = c => c?.type === 'company' ? (c.legalName || c.tradeName || 'Empresa sin nombre') : `${c?.firstName || ''} ${c?.lastName || ''}`.trim() || 'Cliente sin nombre';
 const statusNames = {pending:'Pendiente', in_progress:'En proceso', paused:'Pausado', completed:'Finalizado', cancelled:'Cancelado'};
-const specialtyNames = {electricity:'Electricidad', air_conditioning:'Aire acondicionado', electronics:'Electrónica', refrigeration:'Refrigeración', plumbing:'Plomería', other:'Otro'};
+const specialtyNames = {electricity:'Electricidad', air_conditioning:'Refrigeración', refrigeration:'Refrigeración', electronics:'Otra especialidad (histórica)', plumbing:'Plomería', gas:'Gas', construction:'Construcción', masonry:'Construcción', other:'Otro'};
 const fmt = value => value ? new Intl.DateTimeFormat('es-AR',{dateStyle:'medium'}).format(new Date(value)) : '—';
 let jobsCache = [];
 
-export async function renderJobs(root, goHome = () => {}, clientFilter = null) {
-  const [jobs, clients, properties] = await Promise.all([all('jobs'), all('clients'), all('properties')]);
+export async function renderJobs(root, goHome = () => {}, clientFilter = null, tradeFilter = null) {
+  const [jobs, clients, properties, workspaceRecord] = await Promise.all([all('jobs'), all('clients'), all('properties'), get('settings','workspaces')]);
+  const workspace = workspaceRecord?.value || {activeTrades:['electricity'],currentTrade:'electricity'};
+  const activeTrades = Array.isArray(workspace.activeTrades)&&workspace.activeTrades.length ? workspace.activeTrades : ['electricity'];
   jobsCache = jobs;
   const clientMap = new Map(clients.map(c => [c.id,c]));
   const propertyMap = new Map(properties.map(p => [p.id,p]));
   const heading = clientFilter ? `Trabajos de ${clientName(clientMap.get(clientFilter))}` : 'Trabajos';
   root.innerHTML = `<div class="page-heading"><div><p class="eyebrow">GESTIÓN</p><h1>${esc(heading)}</h1><p class="muted">Cada trabajo funciona como una carpeta digital independiente.</p></div><div class="heading-actions"><button class="secondary" id="back-jobs">← Inicio</button><button class="primary" id="new-job">＋ Nuevo trabajo</button></div></div>
-  <section class="panel"><div class="list-toolbar"><div class="search-wrap"><input id="job-search" type="search" placeholder="Buscar por código, trabajo, cliente o inmueble…" aria-label="Buscar trabajos"></div><select id="job-status-filter" aria-label="Filtrar por estado"><option value="">Todos los estados</option>${Object.entries(statusNames).map(([k,v])=>`<option value="${k}">${v}</option>`).join('')}</select><span class="count-label" id="job-count"></span></div><div id="job-list" class="client-list"></div></section>`;
+  <section class="panel"><div class="list-toolbar"><div class="search-wrap"><input id="job-search" type="search" placeholder="Buscar por código, trabajo, cliente o inmueble…" aria-label="Buscar trabajos"></div><select id="job-status-filter" aria-label="Filtrar por estado"><option value="">Todos los estados</option>${Object.entries(statusNames).map(([k,v])=>`<option value="${k}">${v}</option>`).join('')}</select><select id="job-trade-filter" aria-label="Filtrar por oficio"><option value="">Todos los oficios</option>${activeTrades.map(id=>`<option value="${id}" ${tradeFilter===id||(!tradeFilter&&workspace.currentTrade===id)?'selected':''}>${specialtyNames[id]||id}</option>`).join('')}</select><span class="count-label" id="job-count"></span></div><div id="job-list" class="client-list"></div></section>`;
   root.querySelector('#back-jobs').onclick = goHome;
-  const list=root.querySelector('#job-list'), count=root.querySelector('#job-count'), search=root.querySelector('#job-search'), statusFilter=root.querySelector('#job-status-filter');
+  const list=root.querySelector('#job-list'), count=root.querySelector('#job-count'), search=root.querySelector('#job-search'), statusFilter=root.querySelector('#job-status-filter'), tradeSelect=root.querySelector('#job-trade-filter');
   const paint=()=>{
-    const q=search.value.trim().toLocaleLowerCase('es'), st=statusFilter.value;
-    const filtered=jobs.filter(j=>(!clientFilter||j.clientId===clientFilter)&&(!st||j.status===st)&&[j.code,j.name,j.description,clientName(clientMap.get(j.clientId)),propertyMap.get(j.propertyId)?.name].join(' ').toLocaleLowerCase('es').includes(q)).sort((a,b)=>(b.createdAt||'').localeCompare(a.createdAt||''));
+    const q=search.value.trim().toLocaleLowerCase('es'), st=statusFilter.value, trade=tradeSelect.value;
+    const filtered=jobs.filter(j=>(!clientFilter||j.clientId===clientFilter)&&(!st||j.status===st)&&(!trade||getJobTradeId(j)===trade)&&[j.code,j.name,j.description,clientName(clientMap.get(j.clientId)),propertyMap.get(j.propertyId)?.name].join(' ').toLocaleLowerCase('es').includes(q)).sort((a,b)=>(b.createdAt||'').localeCompare(a.createdAt||''));
     count.textContent=`${filtered.length} ${filtered.length===1?'trabajo':'trabajos'}`;
     list.innerHTML=filtered.length?filtered.map(j=>`<div class="job-list-item client-row"><button class="job-open-row" data-id="${esc(j.id)}"><span class="avatar">▤</span><span class="client-info"><strong>${esc(j.code)} · ${esc(j.name)}</strong><small>${esc(clientName(clientMap.get(j.clientId)))} · ${esc(propertyMap.get(j.propertyId)?.name||'Sin inmueble')} · ${esc(specialtyNames[j.specialty]||'Especialidad')}</small></span><span class="client-email status-${esc(j.status)}">${esc(statusNames[j.status]||'Pendiente')}</span><span class="row-arrow">›</span></button><button type="button" class="danger job-delete-list" data-delete-job="${esc(j.id)}" title="Eliminar trabajo">Eliminar</button></div>`).join(''):`<div class="empty"><div class="empty-icon">▤</div><strong>${q||st?'No hay coincidencias':'Todavía no hay trabajos'}</strong><p>${q||st?'Probá cambiando la búsqueda o el filtro.':'Creá un trabajo para empezar a organizar tareas, cálculos y documentación.'}</p></div>`;
     list.querySelectorAll('[data-id]').forEach(row=>row.onclick=()=>showJobDetail(root,jobs,clients,properties,row.dataset.id,()=>renderJobs(root,goHome,clientFilter),goHome));
     list.querySelectorAll('[data-delete-job]').forEach(btn=>btn.onclick=async e=>{e.stopPropagation();const target=jobs.find(j=>j.id===btn.dataset.deleteJob);if(target)await deleteJobAndHistory(target,jobs,()=>renderJobs(root,goHome,clientFilter));});
   };
-  search.addEventListener('input',paint); statusFilter.addEventListener('change',paint); paint();
-  root.querySelector('#new-job').onclick=()=>showJobForm(root,null,clients,properties,clientFilter,async job=>{await put('jobs',job);jobs.push(job);jobsCache=jobs;paint();});
+  search.addEventListener('input',paint); statusFilter.addEventListener('change',paint); tradeSelect.addEventListener('change',paint); paint();
+  root.querySelector('#new-job').onclick=()=>showJobForm(root,null,clients,properties,clientFilter,async job=>{await put('jobs',job);jobs.push(job);jobsCache=jobs;paint();},activeTrades,tradeFilter||workspace.currentTrade);
 }
 
 async function showJobDetail(root,jobs,clients,properties,id,refresh,goHome){
@@ -87,7 +90,7 @@ async function deleteJobAndHistory(job,jobs,refresh){
 
 function line(label,value){return value?`<div class="detail-line"><span>${esc(label)}</span><strong>${esc(value)}</strong></div>`:'';}
 
-function showJobForm(root,existing,clients,properties,selectedClientId,onSave){
+function showJobForm(root,existing,clients,properties,selectedClientId,onSave,activeTrades=['electricity'],currentTrade='electricity'){
   const v=existing||{}, overlay=document.createElement('div');overlay.className='modal-backdrop';
   const chosenClient=v.clientId||selectedClientId||clients[0]?.id||'';
   const clientOptions=clients.map(c=>`<option value="${esc(c.id)}" ${chosenClient===c.id?'selected':''}>${esc(clientName(c))}</option>`).join('');
@@ -97,7 +100,7 @@ function showJobForm(root,existing,clients,properties,selectedClientId,onSave){
   ${!existing?'<button type="button" class="secondary" id="add-client-from-job">＋ Crear cliente</button>':''}
   <label>Inmueble asociado <span class="optional">(opcional)</span><select name="propertyId"><option value="">Sin inmueble asociado</option>${propertyOptions.map(p=>`<option value="${esc(p.id)}" ${v.propertyId===p.id?'selected':''}>${esc(p.name)}${p.address?' · '+esc(p.address):''}</option>`).join('')}</select></label>
   <label>Nombre del trabajo<input name="name" required maxlength="140" value="${esc(v.name)}" placeholder="Ej.: Instalación eléctrica vivienda"></label>
-  <div class="form-grid"><label>Oficio / especialidad<select name="specialty">${existing?`<option value="${esc(v.specialty||'electricity')}">${esc(specialtyNames[v.specialty]||'Electricidad')}</option>`:`<option value="electricity" selected>Electricidad</option>`}</select><small class="optional">En esta etapa los nuevos trabajos se crean dentro del espacio de Electricidad.</small></label><label>Tipo de trabajo <span class="optional">(opcional)</span><input name="type" maxlength="100" value="${esc(v.type)}" placeholder="Instalación, reparación…"></label></div>
+  <div class="form-grid"><label>Oficio / especialidad<select name="specialty" ${existing?'disabled':''}>${(existing?[v.specialty||v.tradeId||'electricity']:activeTrades).map(id=>`<option value="${esc(id)}" ${(existing?(v.specialty||v.tradeId||'electricity'):currentTrade)===id?'selected':''}>${esc(specialtyNames[id]||id)}</option>`).join('')}</select><small class="optional">El trabajo queda identificado con un único oficio. No cambia clientes ni inmuebles compartidos.</small></label><label>Tipo de trabajo <span class="optional">(opcional)</span><input name="type" maxlength="100" value="${esc(v.type)}" placeholder="Instalación, reparación…"></label></div>
   <div class="form-grid"><label>Estado<select name="status">${Object.entries(statusNames).map(([k,n])=>`<option value="${k}" ${(v.status||'pending')===k?'selected':''}>${n}</option>`).join('')}</select></label><label>Fecha prevista <span class="optional">(opcional)</span><input type="date" name="expectedDate" value="${esc(v.expectedDate)}"></label></div>
   <label>Descripción <span class="optional">(opcional)</span><textarea name="description" rows="3" maxlength="1200">${esc(v.description)}</textarea></label>
   <label>Observaciones <span class="optional">(opcional)</span><textarea name="notes" rows="3" maxlength="1200">${esc(v.notes)}</textarea></label>
@@ -113,7 +116,7 @@ function showJobForm(root,existing,clients,properties,selectedClientId,onSave){
     form.elements.name.focus();
   }));
   if(!existing)clientSelect.addEventListener('change',()=>{const current=properties.filter(p=>p.clientId===clientSelect.value);propertySelect.innerHTML='<option value="">Sin inmueble asociado</option>'+current.map(p=>`<option value="${esc(p.id)}">${esc(p.name)}${p.address?' · '+esc(p.address):''}</option>`).join('');});
-  form.addEventListener('submit',async e=>{e.preventDefault();const data=Object.fromEntries(new FormData(form));if(!data.clientId){alert('Creá o seleccioná un cliente antes de guardar el trabajo.');return;}if(existing)data.clientId=existing.clientId;const now=new Date().toISOString();const job={...(existing||{}),...data,tradeId:existing?.tradeId||'electricity',id:existing?.id||crypto.randomUUID(),code:existing?.code||nextCode(),createdAt:existing?.createdAt||now,updatedAt:existing?now:null};await onSave(job);close();});
+  form.addEventListener('submit',async e=>{e.preventDefault();const data=Object.fromEntries(new FormData(form));if(!data.clientId){alert('Creá o seleccioná un cliente antes de guardar el trabajo.');return;}if(existing){data.clientId=existing.clientId;data.specialty=existing.specialty||existing.tradeId||'electricity';}const now=new Date().toISOString();const job={...(existing||{}),...data,tradeId:data.specialty||existing?.tradeId||'electricity',id:existing?.id||crypto.randomUUID(),code:existing?.code||nextCode(),createdAt:existing?.createdAt||now,updatedAt:existing?now:null};await onSave(job);close();});
   form.elements.name.focus();
 }
 function nextCode(){const year=new Date().getFullYear();const nums=jobsCache.filter(j=>String(j.code||'').startsWith(`TR-${year}-`)).map(j=>Number(String(j.code).split('-').pop())||0);return `TR-${year}-${String(Math.max(0,...nums)+1).padStart(4,'0')}`;}
@@ -170,6 +173,8 @@ async function openMeasurementsPDF(records,jobMap,clientMap,propertyMap){
   if(!records.length)return;
   const settings=await all('settings');
   const identity=settings.find(x=>x.key==='identity')?.value||{};
+  const workspace= settings.find(x=>x.key==='workspaces')?.value || {currentTrade:'electricity'};
+  const activeTrade=workspace.currentTrade || 'electricity';
   const fmtValue=value=>{
     if(value===null||value===undefined||value==='')return '—';
     if(Array.isArray(value))return value.map(fmtValue).join(' · ');
@@ -316,13 +321,15 @@ export async function renderDocumentsHub(root, goHome = () => {}, openJobCallbac
   const clientMap = new Map(clients.map(c => [c.id, c]));
   const propertyRecords = await all('properties');
   const propertyMap = new Map(propertyRecords.map(p => [p.id,p]));
+  const identity=settings.find(x=>x.key==='identity')?.value||{};
+  const workspace=settings.find(x=>x.key==='workspaces')?.value || {currentTrade:'electricity'};
+  const activeTrade=workspace.currentTrade || 'electricity';
   const entries = [
     ...calculations.map(r => ({kind:'dpms', id:r.id, jobId:r.jobId, record:r, title:`Cálculo DPMS · ${r.title || r.code || 'Sin título'}`, date:r.updatedAt||r.createdAt, status:'Cálculo guardado', subtype:'Cálculo DPMS'})),
     ...measurements.map(r => ({kind:'measurement', id:r.id, jobId:r.jobId, record:r, title:r.title || measurementTypeNames[r.type] || 'Medición', date:r.updatedAt||r.createdAt||r.date, status:measurementStatusNames[r.status]||'Borrador', subtype:measurementTypeNames[r.type]||'Medición'})),
     ...protocols.map(r => ({kind:'srt', id:r.id, jobId:r.jobId, record:r, title:`Protocolo SRT 900/15 · ${r.company||'Establecimiento'}`, date:r.updatedAt||r.createdAt||r.dateFrom, status:'Protocolo guardado', subtype:'Puesta a tierra y continuidad'}))
-  ].filter(x=>jobMap.has(x.jobId) && (!jobMap.get(x.jobId).specialty || jobMap.get(x.jobId).specialty==='electricity' || jobMap.get(x.jobId).tradeId==='electricity')).sort((a,b)=>(b.date||'').localeCompare(a.date||''));
-  const identity=settings.find(x=>x.key==='identity')?.value||{};
-  root.innerHTML = `<div class="page-heading"><div><p class="eyebrow">BIBLIOTECA TÉCNICA</p><h1>Documentación</h1><p class="muted">Consultá los informes y reuní varios registros en un solo PDF, sin duplicar ni modificar los originales.</p></div><button class="secondary" id="back-documents">← Inicio</button></div>
+  ].filter(x=>jobMap.has(x.jobId) && (getJobTradeId(jobMap.get(x.jobId))===activeTrade)).sort((a,b)=>(b.date||'').localeCompare(a.date||''));
+  root.innerHTML = `<div class="page-heading"><div><p class="eyebrow">BIBLIOTECA TÉCNICA</p><h1>Documentación · ${esc(specialtyNames[activeTrade]||activeTrade)}</h1><p class="muted">Informes y registros del oficio activo. Reuní varios documentos en un solo PDF, sin duplicar ni modificar los originales.</p></div><button class="secondary" id="back-documents">← Inicio</button></div>
   <section class="panel"><div class="list-toolbar"><input id="document-search" type="search" placeholder="Buscar por informe, cliente, trabajo o tipo…" aria-label="Buscar documentación"><select id="document-type"><option value="">Todos los documentos</option><option value="dpms">Cálculos DPMS</option><option value="measurement">Mediciones y ensayos</option><option value="srt">Protocolos SRT</option></select><span class="count-label" id="document-count"></span></div>
   <div class="document-bulk-actions"><label class="measurement-export-select"><input type="checkbox" id="document-select-visible"> Seleccionar todos los visibles</label><span id="document-selection-count" class="muted">0 seleccionados</span><button class="primary" id="document-export-selected" disabled>Exportar seleccionados a PDF (0)</button></div>
   <div class="client-list" id="document-list"></div></section>

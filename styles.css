@@ -723,3 +723,26 @@ html[data-theme="warm"] button.primary,html[data-theme="warm"] button.btn-primar
 .brand-palette-swatches i{display:block;width:34px;height:22px;border-radius:5px;border:1px solid #0002}
 .theme-custom{background:linear-gradient(135deg,var(--custom-main,#526d83) 0 50%,var(--custom-accent,#20a6a0) 50%)}
 .custom-theme-choice[hidden]{display:none!important}
+
+/* Cambio 74 · paleta de marca editable */
+.brand-palette-swatches{display:flex;align-items:center;gap:9px;flex-wrap:wrap;margin-top:10px}
+.brand-color-edit{display:grid;gap:5px;justify-items:center;cursor:pointer;font-size:10px;color:var(--muted);font-weight:600}
+.brand-color-edit i{display:block;width:48px;height:32px;border:1px solid #0002;border-radius:8px}
+.brand-color-edit input[type="color"]{width:40px;min-height:24px;height:24px;padding:2px;border:1px solid var(--line);border-radius:6px;background:var(--surface);cursor:pointer}
+
+/* Cambio 75 · editor de asignación de colores detectados */
+.brand-palette-swatches{display:grid;grid-template-columns:repeat(auto-fit,minmax(92px,1fr));gap:10px}
+.brand-color-edit{display:grid;grid-template-columns:1fr;gap:6px;min-width:0;padding:8px;border:1px solid var(--line);border-radius:9px;background:var(--surface)}
+.brand-color-edit i{width:100%;height:30px}
+.brand-color-edit input[type="color"]{width:100%;height:30px;min-height:30px;padding:2px}
+.brand-color-edit select{width:100%;min-width:0;min-height:32px;padding:4px;font-size:11px}
+
+
+/* Cambio 77 · selector persistente de espacios de trabajo */
+.workspace-control{display:flex;align-items:center;gap:6px;color:var(--header-text,#fff);font-size:12px;font-weight:600;white-space:nowrap}
+.workspace-control select{max-width:190px;min-width:125px;min-height:36px;padding:5px 28px 5px 9px;border:1px solid #ffffff55;border-radius:9px;background:var(--header,#19344e);color:#fff;font:inherit}
+.workspace-control select:disabled{opacity:.85;cursor:default}
+.trade-toggle{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--line)}
+.trade-toggle span{display:grid;gap:2px}
+.trade-toggle small{color:var(--muted);font-size:12px;font-weight:400}
+@media(max-width:650px){.workspace-control{gap:3px}.workspace-control span{display:none}.workspace-control select{max-width:130px;min-width:95px;font-size:11px;padding-inline:6px}}

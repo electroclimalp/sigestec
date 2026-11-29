@@ -1,9 +1,9 @@
-const CACHE = 'sigestec-shell-v80';
+const CACHE = 'sigestec-shell-v87';
 const CACHE_PREFIX = 'sigestec-';
 const ASSETS = [
   './', './index.html', './styles.css', './manifest.webmanifest',
   './icons/icon-192.png', './icons/icon-512.png',
-  './src/app.js', './src/db.js', './src/clients.js', './src/properties.js',
+  './src/app.js', './src/workspaces.js', './src/brand-colors.js', './src/db.js', './src/clients.js', './src/properties.js',
   './src/jobs.js', './src/dpms.js', './src/srt.js', './src/instruments.js', './src/labor.js'
 ];
 
