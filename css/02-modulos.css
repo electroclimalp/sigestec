@@ -1,0 +1,181 @@
+/* SIGESTEC · Módulos: DPMS, mediciones, instrumentos, documentación, inmuebles, presupuestos y materiales. Cambio 118: separado de styles.css sin cambios, en el mismo orden. */
+/* DPMS module */
+.dpms-form{display:grid;gap:18px}.dpms-table-wrap{overflow-x:auto}.data-table{width:100%;border-collapse:collapse;min-width:680px}.data-table th,.data-table td{padding:11px 12px;border-bottom:1px solid var(--line,#e3e9ee);text-align:left;font-size:14px}.data-table th{color:var(--muted,#637587);font-weight:650}.data-table input{width:86px;min-width:72px;padding:8px;border:1px solid var(--line,#dce4ea);border-radius:8px;background:var(--surface,#fff);color:inherit}.dpms-note,.dpms-warning{padding:13px 15px;border-radius:10px;background:var(--soft,#f3f6f8);font-size:13px;line-height:1.55;color:var(--text,#1c2b39)}.dpms-warning{background:#fff5e8;border:1px solid #f2d5a9}.dpms-results{display:grid;gap:14px}.dpms-kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}.dpms-kpis>div{padding:15px;border:1px solid var(--line,#e3e9ee);border-radius:12px;display:flex;flex-direction:column;gap:5px}.dpms-kpis span,.dpms-breakdown span{font-size:12px;color:var(--muted,#637587)}.dpms-kpis strong{font-size:21px}.dpms-kpis small{font-size:12px;color:var(--muted,#637587)}.dpms-breakdown{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}.dpms-breakdown>div{padding:12px;border-radius:10px;background:var(--soft,#f3f6f8);display:flex;flex-direction:column;gap:5px}.dpms-load-row{display:grid;grid-template-columns:2fr repeat(5,minmax(90px,1fr)) auto;gap:9px;align-items:end;padding:12px 0;border-bottom:1px solid var(--line,#e3e9ee)}.dpms-load-row label{font-size:12px;color:var(--muted,#637587);display:grid;gap:5px}.dpms-load-row input{width:100%;min-width:0;padding:9px;border:1px solid var(--line,#dce4ea);border-radius:8px;background:var(--surface,#fff);color:inherit}.history-row{display:flex;justify-content:space-between;align-items:center;padding:12px 0;border-bottom:1px solid var(--line,#e3e9ee)}.history-row>div{display:grid;gap:4px}.history-row small,.history-row>span{font-size:12px;color:var(--muted,#637587)}
+@media(max-width:800px){.dpms-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.dpms-breakdown{grid-template-columns:1fr}.dpms-load-row{grid-template-columns:repeat(2,minmax(0,1fr))}.dpms-load-row label:first-child{grid-column:1/-1}.dpms-load-row .danger{grid-column:1/-1}}
+
+/* DPMS 0.5.2: property scope, grade verification and version history */
+.dpms-property-summary{display:flex;flex-wrap:wrap;gap:8px 18px;padding:12px 14px;margin:10px 0 16px;background:var(--surface-2,#f3f6f8);border:1px solid var(--line,#dce4ea);border-radius:10px;font-size:.88rem}
+.dpms-property-summary span{color:var(--muted,#637587)}
+.dpms-grade{display:grid;grid-template-columns:1fr auto;gap:8px 16px;padding:14px;margin:12px 0 18px;border:1px solid var(--line,#dce4ea);border-radius:10px;background:var(--surface,#fff)}
+.dpms-grade b{font-size:1rem}.dpms-grade span,.dpms-grade small{color:var(--muted,#637587)}.dpms-grade label{grid-column:1/-1;display:flex;align-items:center;gap:12px}.dpms-grade select{max-width:360px}.dpms-grade small{grid-column:1/-1}
+.history-actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.history-row{gap:12px}.dpms-history-modal{width:min(100%,1000px);max-height:90vh;overflow:auto}.dpms-snapshot h3{margin:0 0 12px}.dpms-snapshot h4{margin:18px 0 8px}.dpms-snapshot p{margin:10px 0}.dpms-snapshot .dpms-kpis{margin:12px 0}
+@media(max-width:700px){.dpms-grade{grid-template-columns:1fr}.dpms-grade label{display:grid}.history-row{align-items:flex-start;flex-direction:column}.history-actions{width:100%}.history-actions button{flex:1}}
+
+.job-list-item{display:flex;align-items:center;gap:12px}.job-open-row{display:flex;align-items:center;gap:13px;flex:1;min-width:0;border:0;background:transparent;text-align:left;color:inherit;cursor:pointer;font:inherit;padding:0}.job-open-row:hover .client-info strong{color:#276fbf}.job-delete-list{flex:0 0 auto;padding:8px 11px;font-size:12px}.dpms-kpis{grid-template-columns:repeat(5,minmax(0,1fr))}@media(max-width:800px){.dpms-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:520px){.job-list-item{align-items:flex-start}.job-delete-list{padding:7px 8px;font-size:11px}.job-open-row .client-email{display:none}}
+
+/* DPMS 0.5.4: calculation transparency */
+.dpms-formula{padding:14px 16px;border:1px solid var(--line,#dce4ea);border-radius:10px;background:var(--surface-2,#f5f8fa);font-size:13px;line-height:1.55}.dpms-formula>div:first-of-type{font-weight:700;font-size:15px;margin:5px 0}.dpms-formula small{display:block;color:var(--muted,#637587)}.dpms-formula-values{margin-top:8px;font-variant-numeric:tabular-nums}.history-actions .danger{padding:9px 12px;font-size:12px}
+.dpms-guide{border:1px solid var(--line,#dce4ea);border-radius:10px;background:var(--surface-2,#f5f8fa);padding:12px 15px}.dpms-guide summary{font-weight:650;cursor:pointer}.dpms-guide-content{padding-top:10px;font-size:13px;line-height:1.55}.dpms-guide-content p{margin:8px 0}.dpms-guide-warning{padding:10px 12px;border-radius:8px;background:#fff5e8;border:1px solid #f2d5a9}.dpms-guide-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.dpms-guide-grid>div{display:flex;flex-direction:column;gap:3px;padding:10px;border:1px solid var(--line,#dce4ea);border-radius:8px}.dpms-guide-grid span{color:var(--muted,#637587)}.dpms-load-card{padding:10px 0;border-bottom:1px solid var(--line,#e3e9ee)}.dpms-load-hint{margin:6px 0 0;font-size:12px;color:var(--muted,#637587);line-height:1.45}.dpms-load-row select{width:100%;min-width:0;padding:9px;border:1px solid var(--line,#dce4ea);border-radius:8px;background:var(--surface,#fff);color:inherit}@media(max-width:800px){.dpms-guide-grid{grid-template-columns:1fr}}
+
+/* Carpeta de trabajo: resumen de contenido persistido */
+.job-content-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:13px}.job-content-card{min-width:0;padding:17px;border:1px solid var(--line,#e3e9ee);border-radius:13px;background:var(--surface,#fff)}.job-content-card h3{font-size:16px;margin:12px 0 7px}.job-content-card p{font-size:13px;line-height:1.5}.job-content-head{display:flex;align-items:center;justify-content:space-between;gap:10px}.job-content-count{font-size:11px;color:var(--muted,#637587);padding:5px 8px;border-radius:20px;background:var(--soft,#f3f6f8)}.job-content-card .module-icon{display:grid;place-items:center;width:36px;height:36px;border-radius:10px;background:var(--soft,#f3f6f8);font-size:20px}.job-dpms-kpis{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;margin:12px 0}.job-dpms-kpis>div{display:grid;gap:4px;padding:10px;border-radius:9px;background:var(--soft,#f3f6f8)}.job-dpms-kpis span{font-size:11px;color:var(--muted,#637587)}.job-dpms-kpis strong{font-size:16px}.job-content-note{color:var(--muted,#637587)}.job-content-card>button{margin-top:8px}.job-content-planned{background:var(--surface-2,#fafbfd)}@media(max-width:650px){.job-content-grid{grid-template-columns:1fr}}
+
+/* Mediciones e inspecciones */
+.measurement-row{gap:14px}.measurement-row>div:first-child{min-width:0}.measurement-row strong{display:block}.measurement-row .history-actions{justify-content:flex-end}.measurement-row small{display:block;margin-top:4px}@media(max-width:650px){.measurement-row{align-items:flex-start;flex-direction:column}.measurement-row .history-actions{width:100%}.measurement-row .history-actions button{flex:1}}
+@media print{.topbar,.footer,.page-heading .heading-actions,.detail-footer button{display:none!important}body{background:#fff}.container{max-width:none;padding:0}.panel{break-inside:avoid;border:1px solid #ddd}}
+
+/* Cambio 07 · accesos directos de ensayos */
+.measurement-type-grid{grid-template-columns:repeat(3,minmax(0,1fr));}
+.measurement-type-grid .module-card{min-height:164px;padding:21px 22px;}
+.measurement-type-grid .module-card strong{font-size:16px;line-height:1.35;}
+.measurement-type-grid .module-card small{font-size:12px;line-height:1.5;max-width:92%;}
+.measurement-type-grid .srt-module-card{border-color:#9fc4e2;background:linear-gradient(135deg,#fff,#f4f9fd);}
+.job-measurement-shortcuts{display:flex;flex-wrap:wrap;gap:8px;margin-top:15px;}
+.job-measurement-shortcuts .primary,.job-measurement-shortcuts .secondary{padding:9px 12px;font-size:12px;}
+@media(max-width:760px){.measurement-type-grid{grid-template-columns:repeat(2,minmax(0,1fr));}}
+@media(max-width:430px){.measurement-type-grid{grid-template-columns:1fr 1fr;}.measurement-type-grid .module-card{min-height:150px;padding:15px;}}
+
+/* Formularios técnicos específicos de ensayos */
+.measurement-specialized-form{max-width:980px;max-height:92vh;overflow:auto}
+.measurement-specialized-form .modal-head h2{display:flex;align-items:center;gap:12px}
+.measurement-symbol{display:inline-flex;align-items:center;justify-content:center;min-width:48px;height:48px;padding:0 8px;border-radius:13px;background:#e8f3f3;color:#276fbf;font-size:22px;font-weight:800;letter-spacing:-.04em}
+.technical-fields{margin:18px 0;padding:18px;border:1px solid #dce5ef;border-radius:16px;background:#fbfdff}
+.technical-fields .section-title{margin-bottom:14px}
+.technical-fields .section-title h3{margin:0 0 5px}
+.technical-fields .form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.technical-fields .full-field{grid-column:1/-1}
+.measurement-type-grid .module-icon{font-size:21px;font-weight:800;letter-spacing:-.04em}
+@media(max-width:650px){.technical-fields .form-grid{grid-template-columns:1fr}.measurement-specialized-form{max-height:95vh;padding:18px}}
+
+/* Cambio 10 · matriz compacta de ensayos RCD */
+.rcd-matrix{min-width:1040px}.rcd-matrix th{white-space:nowrap;font-size:12px}.rcd-matrix td{padding:6px 5px;vertical-align:middle}.rcd-matrix input,.rcd-matrix select{width:100%;min-width:74px;padding:8px 7px;border:1px solid var(--line,#dce4ea);border-radius:7px;background:var(--surface,#fff);color:inherit;font-size:13px}.rcd-matrix td:first-child input{min-width:175px}.rcd-matrix td:nth-child(6) input{min-width:135px}.rcd-matrix td:last-child{width:38px}.rcd-global-settings{margin:12px 0}.rcd-tests-section .table-wrap{overflow-x:auto}
+@media print{.rcd-matrix{min-width:0;width:100%;font-size:9px}.rcd-matrix th,.rcd-matrix td{padding:4px}.rcd-matrix input,.rcd-matrix select{border:0;padding:0;min-width:0;font-size:9px}.rcd-matrix td:last-child{display:none}}
+
+.backup-panel{margin-top:16px;max-width:720px}.backup-panel h2{margin:0 0 8px;font-size:18px}.backup-actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:18px}.backup-panel .local-note{line-height:1.5}
+
+.backup-automation{margin-top:22px;padding:18px;border:1px solid var(--border,#dce4ea);border-radius:14px;background:var(--surface-soft,#f5f8fa)}
+.backup-automation h3{margin:0 0 8px;font-size:17px}
+.backup-automation>label:not(.backup-toggle){display:block;max-width:320px;margin:14px 0 8px;font-weight:600}
+.backup-automation select{display:block;width:100%;margin-top:6px;padding:11px;border:1px solid var(--border,#dce4ea);border-radius:9px;background:white;color:inherit;font:inherit}
+.backup-toggle{display:flex;align-items:center;gap:9px;margin:14px 0;font-weight:600}
+.backup-toggle input{width:18px;height:18px;accent-color:#276fbf}
+.backup-caveat{line-height:1.5;margin-top:12px}
+
+
+/* Cambio 17: cálculo independiente de caída TP–TS */
+.voltage-drop-panel .form-grid{margin:14px 0}.voltage-drop-panel [hidden]{display:none!important}#vd-results{margin:14px 0}.voltage-drop-panel .dpms-kpis{grid-template-columns:repeat(auto-fit,minmax(170px,1fr))}
+
+/* DPMS: el atributo hidden debe prevalecer sobre el display:grid del formulario. */
+.dpms-form[hidden]{display:none!important}
+.dpms-form:not([hidden]){display:grid;gap:22px}
+#dpms-current{margin-bottom:22px}
+#dpms-current .dpms-snapshot{display:grid;gap:18px}
+#dpms-current .dpms-kpis{margin:4px 0}
+#dpms-current .dpms-formula{margin-top:4px}
+#dpms-current h4{margin:8px 0 0}
+.voltage-drop-panel{display:grid;gap:16px}
+.voltage-drop-panel>.section-title{margin-bottom:0}
+.voltage-drop-panel #vd-results{display:grid;gap:14px;margin:0}
+.voltage-drop-panel #vd-results h3{margin:0}
+.voltage-drop-panel #vd-results h4{margin:10px 0 0}
+#dpms-history{display:grid;gap:4px}
+#dpms-history .history-row{gap:16px;align-items:center}
+@media(max-width:760px){.dpms-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.history-row{align-items:flex-start;flex-direction:column}.history-actions{flex-wrap:wrap}}
+@media print{.dpms-form[hidden]{display:none!important}}
+
+/* Cambio 26 · biblioteca de instrumentos */
+.instrument-list{display:grid;gap:10px}.instrument-row{display:flex;justify-content:space-between;align-items:center;gap:18px;padding:15px;border:1px solid var(--line,#dce4ea);border-radius:12px;background:var(--surface,#fff)}.instrument-row>div:first-child{min-width:0}.instrument-row strong,.instrument-row small{display:block}.instrument-row small{margin-top:5px;color:var(--muted,#637587);line-height:1.4}.instrument-row.is-inactive{opacity:.62}.instrument-form{max-width:760px;max-height:92vh;overflow:auto}.instrument-categories{margin:16px 0;padding:14px;border:1px solid var(--line,#dce4ea);border-radius:10px}.instrument-categories legend{font-weight:700;padding:0 6px}.instrument-category-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:11px}.instrument-category-grid label{display:flex;align-items:center;gap:8px;font-weight:500}.instrument-category-grid input{width:auto}.instrument-form textarea{width:100%}@media(max-width:650px){.instrument-row{align-items:flex-start;flex-direction:column}.instrument-row .history-actions{width:100%}.instrument-row .history-actions button{flex:1}.instrument-category-grid{grid-template-columns:1fr}}
+
+/* Exportación selectiva de mediciones */
+.measurement-export-select{display:flex;align-items:center;justify-content:center;min-width:28px;margin:0 4px 0 0}
+.measurement-export-select input{width:17px;height:17px;accent-color:var(--accent,#276fbf);cursor:pointer}
+
+/* Documentación: selección múltiple y exportación conjunta */
+.document-bulk-actions{display:flex;align-items:center;gap:14px;flex-wrap:wrap;padding:14px 0;border-bottom:1px solid var(--line,#e3e9ee);margin-bottom:6px}.document-bulk-actions .measurement-export-select{justify-content:flex-start;min-width:0}.document-bulk-actions #document-export-selected{margin-left:auto}.document-bulk-actions button:disabled{opacity:.45;cursor:not-allowed}
+@media(max-width:700px){.document-bulk-actions{align-items:stretch;flex-direction:column}.document-bulk-actions #document-export-selected{margin-left:0;width:100%}}
+
+
+/* Ubicación opcional de inmuebles */
+.property-location{margin:16px 0;padding:16px;border:1px solid var(--line,#dce4ea);border-radius:12px;display:grid;gap:12px}
+.property-location legend{padding:0 7px;font-weight:700;color:var(--text,#1c2b39)}
+.property-location p{margin:0;line-height:1.45}
+.property-location .form-grid{margin:0}
+.property-location #use-current-location{justify-self:start}
+.property-location #location-status{display:block;min-height:1.2em}
+.detail-line a{color:var(--accent,#276fbf);text-decoration:none}
+.detail-line a:hover{text-decoration:underline}
+.property-location-map{height:300px;width:100%;border:1px solid #dce4ea;border-radius:11px;overflow:hidden;background:#eef3f7;z-index:0}.map-loading{height:100%;display:grid;place-items:center;padding:20px;text-align:center;color:#637587;font-size:13px}.location-search-actions{display:flex;align-items:center;gap:12px;flex-wrap:wrap}.location-search-actions .local-note{margin:0}.address-search-results{display:grid;gap:6px;max-height:190px;overflow:auto;padding:8px;border:1px solid #e1e8ef;border-radius:10px;background:#f8fafc}.address-result{border:0;background:white;text-align:left;padding:10px 12px;border-radius:7px;color:#30445b;font-size:12px;line-height:1.4;cursor:pointer}.address-result:hover{background:#e8f3f3}.property-map-help{font-size:12px;color:#637587;margin:0 0 -4px}@media(max-width:600px){.property-location-map{height:260px}.location-search-actions{align-items:flex-start}.location-search-actions .secondary{width:100%}}
+
+/* Cambio 34 · catálogo regional de mano de obra y presupuestos */
+.labor-tabs{display:flex;gap:9px;flex-wrap:wrap;margin:0 0 16px}.labor-toolbar{display:flex;align-items:end;gap:14px;flex-wrap:wrap;margin-bottom:16px}.labor-toolbar label{min-width:220px;max-width:320px;flex:1}.labor-toolbar select,.labor-filters input,.labor-filters select,.labor-meta input,.labor-meta select,.labor-quote-item input,.labor-notes textarea{width:100%;padding:10px 12px;border:1px solid var(--line,#dce4ea);border-radius:9px;background:var(--surface,#fff);color:inherit;font:inherit}.labor-region-note{font-size:12px;color:var(--muted,#637587);flex:2;min-width:200px;padding:8px 0}.labor-layout{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(340px,1fr);gap:16px;align-items:start}.labor-catalog,.labor-quote-panel{min-width:0}.labor-filters{display:grid;grid-template-columns:minmax(0,1fr) minmax(180px,260px);gap:10px;margin:14px 0}.labor-price-list{display:grid;gap:0}.labor-price-row{display:flex;align-items:center;gap:14px;padding:13px 0;border-bottom:1px solid var(--line,#e3e9ee)}.labor-price-main{flex:1;min-width:180px}.labor-price-main strong,.labor-price-main small{display:block}.labor-price-main strong{font-size:13px;line-height:1.4}.labor-price-main small,.labor-quote-item small{color:var(--muted,#637587);font-size:11px;margin-top:4px}.labor-price-values{display:flex;gap:12px;flex-wrap:wrap;justify-content:flex-end}.labor-price-values>div{display:grid;gap:3px;text-align:right}.labor-price-values small{font-size:10px;color:var(--muted,#637587)}.labor-price-values b{font-size:12px;white-space:nowrap}.labor-add{white-space:nowrap;padding:8px 11px;font-size:12px}.labor-meta{display:grid;gap:10px}.labor-meta label,.labor-quote-item label,.labor-notes{display:grid;gap:5px;font-size:12px;font-weight:650}.labor-quote-items{display:grid;margin-top:15px}.labor-quote-item{display:grid;grid-template-columns:minmax(0,1fr) 76px auto 26px;gap:9px;align-items:center;padding:12px 0;border-bottom:1px solid var(--line,#e3e9ee)}.labor-quote-item>div{min-width:0}.labor-quote-item>div strong,.labor-quote-item>div small{display:block}.labor-quote-item>div strong{font-size:12px;line-height:1.4}.labor-quote-item> b{font-size:12px;white-space:nowrap}.labor-quote-item input{padding:7px 6px}.labor-total{display:flex;justify-content:space-between;align-items:center;padding:17px 0;margin-top:6px;border-top:2px solid var(--line,#dce4ea);font-weight:700}.labor-total strong{font-size:22px;color:var(--accent,#276fbf)}.labor-notes{margin-top:12px}.labor-actions{display:flex;gap:9px;flex-wrap:wrap;margin-top:14px}.labor-actions button{flex:1}.labor-quote-panel .local-note,.labor-catalog .local-note{font-size:11px;line-height:1.5;margin-top:13px}.labor-quote-panel .empty-state{padding:20px 0;color:var(--muted,#637587);font-size:13px;text-align:center}.labor-price-row .small{padding:7px 10px}
+@media(max-width:1050px){.labor-layout{grid-template-columns:1fr}}
+@media(max-width:650px){.labor-filters{grid-template-columns:1fr}.labor-price-row{align-items:flex-start;flex-wrap:wrap}.labor-price-values{justify-content:flex-start;width:100%;padding-left:0}.labor-price-values>div{text-align:left}.labor-add{margin-left:auto}.labor-quote-item{grid-template-columns:minmax(0,1fr) 65px auto 24px;gap:6px}.labor-quote-item> b{font-size:11px}.labor-tabs button{flex:1}.labor-toolbar{align-items:stretch;flex-direction:column}.labor-toolbar label{max-width:none}}
+@media print{.labor-tabs,.labor-toolbar,.labor-catalog,.page-heading,.topbar,.footer{display:none!important}}
+
+.labor-price-values .text-button{display:block;border:0;background:transparent;color:var(--accent,#276fbf);font-size:10px;padding:2px 0;margin-left:auto;cursor:pointer}
+
+/* Cambio 35 · resumen regional de fuentes y promedio de referencias */
+.labor-region-meta{display:grid;gap:4px;flex:1 1 100%;padding:11px 13px;border:1px solid var(--line,#dce4ea);border-radius:10px;background:var(--surface-soft,#f5f8fa);font-size:12px;line-height:1.45}.labor-region-meta strong{font-size:12px}.labor-region-meta span,.labor-region-meta small{color:var(--muted,#637587)}.labor-price-values>div{max-width:250px}.labor-price-values>div>small:last-child{white-space:normal;line-height:1.35}.labor-price-row .labor-add:disabled{opacity:.4;cursor:not-allowed}
+@media(max-width:650px){.labor-region-meta{flex-basis:auto}.labor-price-values>div{max-width:none}}
+
+.labor-scope-note{display:block!important;max-width:560px;color:var(--muted,#637587);font-size:11px!important;line-height:1.45;margin-top:6px!important}.boca-config{margin:14px 0;padding:14px;border:1px solid var(--line,#dce4ea);border-radius:11px;background:var(--surface-soft,#f5f8fa)}.boca-config h3{font-size:15px;margin:0 0 6px}.boca-config p{font-size:12px;line-height:1.45;color:var(--muted,#637587);margin:5px 0 10px}.boca-config label{display:grid;gap:5px;font-size:12px;font-weight:650;margin:10px 0}.boca-config input,.boca-config select{width:100%;padding:9px 10px;border:1px solid var(--line,#dce4ea);border-radius:8px;background:var(--surface,#fff);color:inherit;font:inherit}.boca-config>small{display:block;font-size:11px;line-height:1.4;color:var(--muted,#637587)}.boca-config .boca-preview{font-weight:700;color:var(--text,#1c2b39);padding:8px 0}
+.labor-extra-references{margin-top:20px;padding-top:16px;border-top:1px solid var(--line,#dce4ea)}.labor-extra-references h3{font-size:14px;margin:0 0 6px}.labor-extra-references>p{font-size:11px;line-height:1.45}.labor-benchmark-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:9px;margin-top:10px}.labor-benchmark-grid article{padding:12px;border:1px solid var(--line,#dce4ea);border-radius:9px;background:var(--surface-soft,#f5f8fa);font-size:11px;line-height:1.45}.labor-benchmark-grid article>b,.labor-benchmark-grid article>small,.labor-benchmark-grid article>strong{display:block}.labor-benchmark-grid article>small{color:var(--muted,#637587);margin:4px 0 8px}.labor-benchmark-grid article>strong{font-size:15px;margin-top:5px}.labor-benchmark-grid article p{margin:6px 0}
+
+.custom-item-editor{margin:12px 0;padding:15px;border:1px solid var(--accent,#276fbf);border-radius:11px;background:var(--surface-soft,#f5f8fa)}.custom-item-editor h3{margin:0 0 12px;font-size:15px}.custom-item-fields{display:grid;grid-template-columns:2fr 1.4fr 1fr 1fr;gap:10px}.custom-item-fields label{display:grid;gap:5px;font-size:12px;font-weight:650}.custom-item-fields input,.custom-item-fields select{width:100%;min-width:0;padding:9px 10px;border:1px solid var(--line,#dce4ea);border-radius:8px;background:var(--surface,#fff);color:inherit;font:inherit}.custom-item-editor p{font-size:11px;margin:10px 0}.labor-custom-actions{display:flex;gap:6px;align-items:center}.labor-custom-actions .text-button{font-size:11px}.text-button.danger{color:#b42318}@media(max-width:760px){.custom-item-fields{grid-template-columns:1fr 1fr}.labor-catalog .section-title{align-items:flex-start;flex-wrap:wrap}}
+
+/* Ajustes comerciales del presupuesto */
+.quote-adjustments{margin-top:18px;padding:15px;border:1px solid var(--line,#dce4ea);border-radius:12px;background:var(--surface-soft,rgba(127,145,166,.06))}.quote-adjustments .section-title{margin-bottom:12px}.quote-adjustments h3{margin:0;font-size:15px}.quote-adjustment-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:11px}.quote-adjustment-fields label{display:grid;gap:5px;font-size:12px;font-weight:650}.quote-adjustment-fields input,.quote-adjustment-fields select{width:100%;min-width:0;padding:9px 10px;border:1px solid var(--line,#dce4ea);border-radius:9px;background:var(--surface,#fff);color:inherit;font:inherit}.quote-adjustment-help{font-size:11px;line-height:1.45;margin:10px 0}.quote-totals{display:grid;gap:7px;padding-top:10px;border-top:1px solid var(--line,#dce4ea);font-size:12px}.quote-totals>div{display:flex;justify-content:space-between;gap:12px}.quote-grand-total{margin-top:5px;padding-top:10px;border-top:2px solid var(--line,#cbd5e1);align-items:center;font-weight:750}.quote-grand-total strong{font-size:22px;color:var(--accent,#276fbf)}
+@media(max-width:520px){.quote-adjustment-fields{grid-template-columns:1fr}}
+
+/* Cambio 43: inicio simplificado, sin contadores redundantes */
+.home-section-title{margin-top:34px;margin-bottom:18px}.home-section-title h2{font-size:21px}.module-grid{row-gap:16px}.module-card{min-height:150px}
+
+.material-form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 16px}.material-form label{margin:8px 0}.home-section-title{margin-top:34px;margin-bottom:18px}.home-section-title h2{font-size:21px}.module-grid{row-gap:16px}.module-card{min-height:150px}@media(max-width:600px){.material-form{grid-template-columns:1fr}}
+
+/* Cambio 44 · navegación transversal y nombres de áreas */
+.sigestec-section-nav{display:flex;align-items:center;gap:8px;margin:0 0 14px;padding:0 0 10px;border-bottom:1px solid var(--line,#e2e8f0)}
+.sigestec-section-nav button{font-size:12px;padding:8px 12px}
+.legacy-navigation-control{display:none!important}
+@media(max-width:520px){.sigestec-section-nav{position:sticky;top:0;z-index:20;background:var(--bg,#f3f6f8);padding:7px 0}.sigestec-section-nav button{flex:1}}
+
+.material-filters{display:grid;grid-template-columns:minmax(220px,2fr) minmax(180px,1fr);gap:14px;margin:16px 0}
+.material-filters label{display:flex;flex-direction:column;gap:6px;font-weight:600;font-size:.9rem}
+.material-filters input,.material-filters select{width:100%;min-width:0}
+button:disabled{opacity:.45;cursor:not-allowed}
+@media(max-width:640px){.material-filters{grid-template-columns:1fr}}
+
+/* Cambio 49 · armado ágil de listados de materiales */
+.material-quick-add{display:grid;grid-template-columns:minmax(0,1fr) 110px;gap:12px;align-items:end;margin:12px 0 4px}
+.material-quick-add label{display:grid;gap:5px;font-size:12px;font-weight:650}
+.material-quick-add input,.material-form input{width:100%;padding:10px 12px;border:1px solid var(--line,#dce4ea);border-radius:9px;background:var(--surface,#fff);color:inherit;font:inherit}
+#ml-results{display:grid;gap:5px;margin:8px 0 12px;max-height:310px;overflow:auto}
+.material-result{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;padding:10px 12px;border:1px solid var(--line,#e1e7ef);border-radius:9px;background:var(--surface,#fff);color:inherit;text-align:left;cursor:pointer}
+.material-result:hover{border-color:var(--accent,#276fbf);background:var(--surface-2,#edf4f6)}
+.material-result span,.material-result strong,.material-result small{display:block;min-width:0}
+.material-result strong{font-size:12px}.material-result small,.material-hint{font-size:11px;color:var(--muted,#637587);margin-top:3px}
+.material-result b{font-size:18px;color:var(--accent,#276fbf)}
+.material-custom-details{margin:12px 0;padding:10px 0;border-top:1px solid var(--line,#e3e9ee);border-bottom:1px solid var(--line,#e3e9ee)}
+.material-custom-details summary{cursor:pointer;font-size:13px;font-weight:650}
+.material-list-heading{margin-top:20px}
+.material-list-row{grid-template-columns:minmax(0,1fr) 90px 26px}
+@media(max-width:600px){.material-quick-add{grid-template-columns:minmax(0,1fr) 88px}.material-result{padding:9px}.material-list-row{grid-template-columns:minmax(0,1fr) 70px 24px}}
+
+/* Armador de materiales con la misma composición de catálogo + resumen que mano de obra */
+.material-list-meta{margin-bottom:16px}
+.material-builder-layout{grid-template-columns:minmax(0,1.5fr) minmax(340px,1fr);align-items:start}
+.material-builder-catalog{min-width:0}
+.material-builder-summary{position:sticky;top:14px;min-width:0}
+.material-builder-summary .labor-quote-items{max-height:58vh;overflow:auto;padding-right:3px}
+.material-link-quote{margin-top:22px;padding:14px;background:var(--surface-2,#edf4f6)}
+.material-link-quote .material-form{align-items:end}
+.material-custom-details{margin-top:18px;padding:12px;border:1px solid var(--line,#dce4ea);border-radius:10px}
+.material-custom-details summary{cursor:pointer;font-weight:650;font-size:13px}
+@media(max-width:1050px){.material-builder-layout{grid-template-columns:1fr}.material-builder-summary{position:static;order:-1}.material-builder-summary .labor-quote-items{max-height:none}}
+
+/* Cambio 51: catálogo de materiales completo, con filas análogas al catálogo de mano de obra */
+.material-catalog-row{gap:12px;padding:10px 0}.material-catalog-row .labor-price-main{flex:1}.material-catalog-filters{grid-template-columns:minmax(180px,260px)}.material-catalog-filters label{display:grid;gap:5px;font-size:12px;font-weight:650}.material-catalog-filters select{width:100%;padding:10px 12px;border:1px solid var(--line,#dce4ea);border-radius:9px;background:var(--surface,#fff);color:inherit;font:inherit}
+
+/* Selector de color para conductores unipolares */
+.material-color-picker{display:flex;align-items:center;gap:8px;margin-top:8px;font-size:12px;color:var(--muted,#637587)}
+.material-color-picker select{max-width:190px;padding:5px 9px;border:1px solid var(--border,#dbe3ee);border-radius:8px;background:var(--surface,#fff);color:var(--text,#1c2b39);font:inherit}
+

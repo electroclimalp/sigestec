@@ -1,0 +1,37 @@
+/* SIGESTEC · Mi perfil (Cambio 118, v0.6.11): cuenta, datos, logotipo y colores propios en una sola pantalla. */
+.profile-summary{display:flex;align-items:center;gap:18px;flex-wrap:wrap}
+.profile-avatar{flex:0 0 auto;width:84px;height:84px;border-radius:50%;display:grid;place-items:center;overflow:hidden;background:var(--accent-soft,#e8eef3);border:2px solid var(--line,#d9e0e7)}
+.profile-avatar-logo{width:100%;height:100%;object-fit:contain;background:#fff;padding:8px}
+.profile-avatar-initials{font-size:1.9rem;font-weight:800;letter-spacing:.02em;color:var(--accent-strong,var(--navy,#19344e))}
+.profile-summary-text{min-width:0}.profile-summary-text h2{margin:0 0 2px}.profile-summary-text .welcome-business-name{margin:0 0 8px;color:var(--muted,#657587)}
+.profile-chip{display:inline-block;margin-top:6px;padding:5px 11px;border-radius:999px;font-size:.82rem;background:rgba(190,125,65,.12);color:var(--text,#172536);overflow-wrap:anywhere}
+.profile-chip-account{background:var(--accent-soft,#e3f1ee)}
+.profile-index{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0 4px}
+.profile-index a{padding:7px 13px;border-radius:999px;border:1px solid var(--line,#d9e0e7);background:var(--surface,#fff);color:var(--text,#172536);text-decoration:none;font-size:.88rem}
+.profile-index a:hover,.profile-index a:focus-visible{background:var(--nav-active,var(--accent-soft,#e8eef3))}
+.profile-section{scroll-margin-top:90px}.profile-section>.eyebrow{margin-bottom:4px}
+#profile-account #account-panel>.eyebrow{display:none}
+.profile-link-panel{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap}.profile-link-copy h2{margin:2px 0}
+.link-button,.link-button:hover{background:none!important;border:0!important;box-shadow:none!important;padding:0!important;min-height:0!important;color:var(--accent-strong,var(--accent,#087f83))!important;text-decoration:underline;font:inherit;cursor:pointer;transform:none!important}
+#brand-current-swatch{width:64px;height:40px;border-radius:10px;display:block}#brand-current-swatch[hidden]{display:none}
+.brand-theme-hint{margin-top:12px}
+@media (max-width:640px){.profile-avatar{width:64px;height:64px}.profile-avatar-initials{font-size:1.4rem}.profile-link-panel .primary{width:100%}}
+/* Cambio 119: botón de cuenta en la cabecera (Ingresar / Mi perfil), contraseña visible y botón de Google. */
+.topbar button.icon-button.account-button{width:auto;min-width:44px;padding:0 12px 0 6px;gap:8px;display:inline-flex;align-items:center;font-weight:700;font-size:.86rem;white-space:nowrap}
+.account-avatar{width:30px;height:30px;border-radius:50%;display:inline-grid;place-items:center;overflow:hidden;background:color-mix(in srgb,var(--header-text,#fff) 16%,transparent);flex:0 0 auto}
+.account-button.signed-in .account-avatar{background:#fff;color:var(--accent-strong,#0b5f63)}
+.account-avatar img{width:100%;height:100%;object-fit:contain;padding:2px;background:#fff}
+.account-initials{font-size:.78rem;font-weight:800;letter-spacing:.02em}
+.password-field{display:flex;gap:8px;align-items:stretch}.password-field input{flex:1;min-width:0}
+.password-field .password-toggle{min-width:88px;white-space:nowrap}
+.password-hint{display:block;margin-top:-4px;color:var(--muted,#657587)}
+.topbar ~ * button.secondary.google-button,button.secondary.google-button,.google-button{display:inline-flex;align-items:center;justify-content:center;gap:10px;background:#fff!important;color:#1f1f1f!important;border:1px solid #dadce0!important}
+.google-button .google-g{width:20px;height:20px;flex:0 0 auto}
+.google-status:empty{display:none}.google-status{margin:0}
+.account-providers{margin-top:-4px}
+/* Cambio 120: eliminar cuenta y enlace a privacidad. */
+.account-danger{margin-top:22px;border:1px solid color-mix(in srgb,var(--danger,#b42318) 45%,transparent);border-radius:14px;padding:12px 16px;background:color-mix(in srgb,var(--danger,#b42318) 5%,transparent)}
+.account-danger summary{cursor:pointer;font-weight:700;color:var(--danger,#b42318)}
+.account-danger[open] summary{margin-bottom:8px}.account-danger label{display:block;margin:10px 0}
+.account-delete-local{display:flex!important;gap:8px;align-items:flex-start;font-weight:600}.account-delete-local input{width:auto;margin-top:4px}
+.privacy-link{margin-top:14px}

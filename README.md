@@ -1,145 +1,198 @@
-# SIGESTEC · v0.5.71 · Cambio 77
+# SIGESTEC — Cambio 108 (parte 5) · v0.6.0
 
-## Cambio 71 — Generador local de temas desde logotipo
+Unifilar de instalación real (motor 1.1.0):
+- Propuesta de distribución desde el DPMS, con ID por cantidad de térmicas y cargas inductivas repartidas.
+- Dividir y renombrar circuitos.
+- Transferencia red/grupo con grupo electrógeno y su ITM.
+- Protector de tensión, DPS, seccionador, bornera y barras explícitas, en el orden real del TP y del TS.
 
-- Se incorpora carga local de logotipos PNG, JPG, WEBP y SVG.
-- El archivo se procesa en el navegador mediante FileReader, Image y Canvas; no se envía a servicios externos.
-- Se limita el tamaño de entrada a 8 MB y se normaliza la imagen a un lienzo de hasta 512 px.
-- Se genera una paleta de marca con color dominante, color de contraste, superficie clara y tono profundo.
-- Se agrega el tema «Mi marca» al selector cuando existe una paleta generada.
-- La paleta puede previsualizarse y aplicarse mediante el flujo existente Aplicar / Cancelar / Restablecer.
-- La preferencia se guarda en el registro existente settings/appearance, sin migración de IndexedDB.
-- Se conservan los nueve temas prediseñados, estilos de botones, relieves y módulos funcionales.
+Detalle: docs/CAMBIO-108-PARTE-5-INSTALACION-REAL.md.
 
-## Alcance y limitaciones
-- El análisis cromático es heurístico y local; no es un servicio de diseño ni garantiza que toda combinación generada cumpla WCAG. La aplicación utiliza texto claro/oscuro automático para el botón principal.
-- El logotipo se conserva junto a la paleta generada para habilitar su uso posterior en documentos.
-- La aplicación de la identidad del logotipo a las plantillas de impresión/PDF queda como integración siguiente; este cambio incorpora el motor de extracción y el tema de interfaz, no modifica todavía los formatos documentales.
-- No se modifican módulos funcionales, cálculos, catálogos, materiales, presupuestos ni registros existentes.
-- No se modifica el esquema de IndexedDB.
+# SIGESTEC — Cambio 108 (parte 4) · v0.5.99
 
-## Verificaciones
-- Validación de sintaxis de módulos ES: corregida y repetida en Cambio 72.
-- Integridad ZIP de Cambio 71: verificada al empaquetar.
-- Prueba visual real en navegador: pendiente de validación del usuario.
-- Caché Service Worker de Cambio 71: sigestec-shell-v78 (reemplazada por v79 en Cambio 72).
+Unifilar con tableros editables: diferenciales sin límite (In e IΔn separados, polos, tipo, temporización y circuitos),
+diferencial del TP opcional con advertencias de coordinación, ITM principal del TS opcional, ITM con polos/curva/kA,
+aviso de DPMS modificado. Detalle: docs/CAMBIO-108-PARTE-4-TABLEROS-UNIFILAR.md.
 
-# SIGESTEC · v0.5.66 · Cambio 72
+# SIGESTEC — Cambio 108 (parte 3) · v0.5.98
 
-## Cambio 72 — Corrección de arranque y caché
+Documentos: abrir y salir ya no crea copias idénticas en el historial; cualquier documento se puede eliminar (uno, varios
+o "Quitar copias repetidas"). Unifilar: borradores con Guardar y continuar, Salir sin guardar, Eliminar y Eliminar
+definitivamente, con respaldo automático. Detalle: docs/CAMBIO-108-PARTE-3-DOCUMENTOS-BORRADORES.md.
 
-- Se corrige la expresión regular de validación MIME del logotipo en `src/app.js`. La versión anterior contenía barras invertidas duplicadas que provocaban un `SyntaxError` y detenían la ejecución completa de la aplicación.
-- Se limita la interceptación y el almacenamiento del Service Worker a solicitudes HTTP/HTTPS del mismo origen. Así se evitan intentos de guardar recursos `chrome-extension://` u otros orígenes ajenos a SIGESTEC.
-- Se incrementa la versión de caché a `sigestec-shell-v79` para forzar la actualización de los recursos de la aplicación.
-- No se modifican datos, esquema IndexedDB, módulos funcionales, cálculos, catálogos ni plantillas.
+# SIGESTEC — Cambio 108 (parte 2) · v0.5.97
 
-## Verificaciones del Cambio 72
-- Sintaxis de todos los módulos JavaScript de `src/` validada en modo módulo ES.
-- Sintaxis de `sw.js` validada.
-- Integridad del ZIP validada después del empaquetado.
-- No se realizó prueba de ejecución en un navegador real; la validación final de arranque queda pendiente de la instalación del usuario.
+Papelera conectada en todos los módulos: mediciones, protocolos SRT, instrumentos, presupuestos, listados de materiales,
+ítems personalizados, materiales, cálculos DPMS, dimensionamientos TP–TS y esquemas unifilares. Entrada "Papelera" en el menú
+principal; cada elemento muestra su módulo de origen y sus relaciones. Sin cambios en IndexedDB (DB_VERSION 14).
+Detalle y pruebas: docs/CAMBIO-108-PAPELERA-PARTE-2.md.
 
-# SIGESTEC · v0.5.67 · Cambio 73
+# SIGESTEC — Cambio 107 · v0.5.95
 
-## Cambio 73 — Estabilización de persistencia e instalación PWA
+## Integración inicial del motor de esquemas unifilares v1.0.0
+- Se incorpora el motor gráfico independiente `src/unifilar-engine.js`, proveniente del paquete de motor v1.0.0.
+- El adaptador construye un modelo desde DPMS, trabajo, cliente, inmueble, datos complementarios y alimentador TP–TS.
+- Recupera la medición PAT más reciente asociada al trabajo (estado completado u observado), usando `technical.earthResistance` y `date`; no utiliza registros en borrador ni inventa valores.
+- Guarda el modelo generado dentro del registro existente `unifilar_configs`, sin cambiar la versión de IndexedDB ni modificar `dpms_calculations`.
+- El motor clasifica el esquema como preliminar, pendiente de verificación o validado; esta integración nunca marca automáticamente un esquema como validado.
+- La salida permite vista previa, descarga SVG e impresión/Guardar PDF desde el navegador.
 
-- Se elimina el redondeo global de números en IndexedDB y en la importación de respaldos.
-- Se elimina la reescritura automática de todos los registros al abrir/actualizar la base.
-- Se incorporan iconos PNG reales de 192×192 y 512×512 al manifiesto PWA.
-- Se corrigen el título y la versión declarada de la aplicación y de los respaldos.
-- Se actualiza el Service Worker a `sigestec-shell-v80`, con actualización de navegación desde red y fallback offline.
-- La limpieza del Service Worker queda limitada a cachés propias de SIGESTEC.
-- Se mantiene IndexedDB en versión 10: no hay cambios de estructura.
+### Limitaciones de esta integración
+- No se ha probado aún con la base IndexedDB real de Juan ni con el trabajo histórico de PAT medida.
+- La asignación de diferenciales se toma de los campos actuales de la pantalla; los diferenciales dedicados y varios ID con características distintas requieren ampliación del editor.
+- Curvas, polos, poder de ruptura, fases por circuito y secciones/calibres no se infieren: si faltan, el motor los deja como pendientes/errores.
+- La simbología continúa siendo IEC simplificada, pendiente de contraste formal con IRAM 4504.
+- La impresión PDF y el archivado en Documentación no se han validado en navegador real; la integración inicial solo conserva la impresión del SVG mediante la función del navegador.
 
-## Preservación funcional
+---
 
-No se reconstruyeron módulos ni se refactorizó `labor.js` en esta entrega. Se preservan las pantallas, formularios, cálculos, catálogos, vinculaciones y contratos de datos del Cambio 72. Los cambios funcionales se limitan a la persistencia sin pérdida de precisión, restauración de respaldos y ciclo de actualización PWA.
+# SIGESTEC — Cambio 106 · v0.5.94
 
-## Verificación
+## Configuración y verificación inicial de Supabase
 
-Consultar `docs/AUDITORIA-ESTABILIZACION.md` y ejecutar:
+Se incorpora en Configuración la carga local de la URL del proyecto y su clave pública (anon/publishable), con validación de formato y una comprobación de disponibilidad del endpoint de salud de Auth. La configuración se guarda en `sync_state`; no se incorpora al respaldo de negocio. La prueba solo confirma que el servicio responde y acepta la clave pública. No implementa login, no crea workspaces, no transmite registros y no habilita sincronización. No se modifica IndexedDB (permanece en v13) ni se alteran los módulos de negocio.
 
-```bash
-node --experimental-default-type=module tests/verify.mjs
-for f in src/*.js sw.js; do node --check --input-type=module < "$f" || exit 1; done
-```
+Ver `docs/CAMBIO-106-CONEXION-SUPABASE.md`.
 
-Las pruebas estáticas no equivalen a una prueba de instalación real en Android. La publicación debe confirmarse en GitHub Pages después del deployment.
+---
 
-## Advertencia sobre datos históricos
+# SIGESTEC — Cambio 105 · v0.5.93
 
-Versiones anteriores redondeaban todos los números al guardar. Los valores que ya hayan sido alterados no pueden recuperarse automáticamente. Para restaurar precisión perdida se necesita un respaldo anterior al redondeo o una fuente original verificable. Esta versión no modifica ni intenta adivinar esos datos.
+## Seguridad y respaldo · primera etapa
 
+Se fortalece el respaldo local con formato v2, manifiesto SHA-256, conteo de registros y verificación previa a la restauración. Se conserva la lectura de respaldos v1 anteriores. La restauración valida estructura, claves e identificadores duplicados antes de escribir y descarga primero una copia preventiva del estado actual. Se incorpora una revisión local de almacenes, duplicados y algunas relaciones principales. No se cambia IndexedDB (permanece en v12) ni se implementa autenticación: la aplicación sigue siendo local-first y sin control de acceso por usuario.
 
-# SIGESTEC · v0.5.69 · Cambio 75
+Ver `docs/CAMBIO-103-SEGURIDAD-RESPALDO.md`.
 
-## Cambio 75 — Identificación universal y ajuste de paleta de marca
+# SIGESTEC — Cambio 102 · v0.5.90
 
-- Se reemplaza el muestreo fijo 64×64 estirado y el ranking RGB simple por un analizador de color dedicado (`src/brand-colors.js`).
-- El análisis conserva la proporción de la imagen, trabaja con muestras representativas, ignora píxeles transparentes y reduce la influencia de fondos neutros/blancos/negros cuando encuentra colores cromáticos.
-- Se contemplan logotipos monocromáticos o con pocos colores: se conservan los tonos detectados y se completa la paleta con colores de respaldo estables.
-- La paleta ahora distingue color principal, secundario y acento, además de superficie clara y tono profundo. Los tres colores de marca se aplican a roles visibles de la interfaz.
-- Se incorporan controles manuales para ajustar los cinco colores antes de aplicar el tema.
-- Se corrige un defecto de aplicación: las variables CSS de acento se establecían y luego se eliminaban dentro de la misma función, por lo que el color identificado no llegaba a la interfaz.
-- Se mantiene compatibilidad con paletas guardadas por versiones anteriores (`main` + `contrast` + `soft` + `deep`), adaptándolas al nuevo esquema al leerlas. No se cambia IndexedDB ni se migran registros.
-- Se agrega el nuevo módulo al precache y se incrementa el Service Worker a `sigestec-shell-v82`.
+Se incorpora un centro de ayuda integrado con guías de uso, preguntas frecuentes con búsqueda y un recorrido inicial de cinco pasos. El recorrido aparece una sola vez por instalación/perfil local después de completar la identidad, puede omitirse y repetirse desde Ayuda. El contenido se incluye en la precarga offline. No se modifica IndexedDB ni se alteran los registros existentes.
 
-## Verificaciones del Cambio 75
+Ver `docs/CAMBIO-100-AYUDA-TUTORIALES.md`.
 
-- Pruebas unitarias del analizador: transparencias, logotipo multicolor, imagen con fondo neutro complejo, logo monocromático y normalización HEX.
-- Pruebas de integridad PWA heredadas actualizadas a v0.5.69/v82.
-- Validación sintáctica de todos los módulos JavaScript.
-- No se modifican clientes, inmuebles, trabajos, cálculos, catálogos ni estructura IndexedDB.
-- La extracción es heurística y local. Una imagen con fondo fotográfico complejo puede contener colores ajenos al logotipo; por eso se ofrecen ajustes manuales. No se promete una identificación semántica perfecta de cualquier imagen.
+---
 
+# SIGESTEC — Cambio 97 · v0.5.85
 
-## Cambio 75 · v0.5.69 — Editor de identidad de marca
+Se corrige la vinculación de mediciones y ensayos: cada registro queda asociado directamente a un cliente y un inmueble, mientras que el vínculo con un trabajo pasa a ser opcional. Los formularios permiten editar esas asociaciones, las fichas de cliente e inmueble reconocen los registros vinculados y los PDF resuelven los datos desde las relaciones directas. Se conserva la compatibilidad con mediciones históricas asociadas únicamente mediante trabajo.
 
-- La extracción devuelve hasta cinco colores representativos para permitir elegir prioridades y no imponer automáticamente los tonos intermedios del degradado.
-- Cada color detectado puede editarse y asignarse como Principal, Secundario, Acento, Superficie, Profundo o No usar.
-- Se conserva el logotipo normalizado en `settings/appearance.customPalette.logo` y se reconstruye la vista previa al volver a Configuración.
-- Se conserva la lista de colores detectados y sus asignaciones dentro de la misma preferencia existente; no cambia IndexedDB ni se crea un almacén nuevo.
-- El color secundario ahora se aplica también a los controles secundarios; el color de acento y los tonos de superficie mantienen funciones diferenciadas.
-- Caché del Service Worker: `sigestec-shell-v82`.
-- Pruebas: extracción cromática, transparencias, imágenes monocromáticas, sintaxis ES modules, manifiesto, PWA, rutas y persistencia numérica.
+Ver `docs/CAMBIO-95-LIMPIEZA-PDF.md`.
 
+---
 
-## Cambio 76 · v0.5.70 — Asignación coherente de colores
+# SIGESTEC — Cambio 94 · v0.5.82
 
-- Cada función (principal, secundario, acento, superficie y profundo) queda asignada a un solo color a la vez.
-- Si se asigna una función que ya utiliza otro color, las funciones se intercambian en lugar de sobrescribirse silenciosamente.
-- Los cambios de color y función actualizan la paleta y la vista previa inmediatamente.
-- Se conserva la persistencia del logotipo y de la paleta incorporada en el Cambio 75.
-- No se modifican módulos funcionales ni el esquema de IndexedDB.
-- Caché del Service Worker: `sigestec-shell-v83`.
-- Verificación: sintaxis ES modules, pruebas de regresión de colores, integridad del ZIP y comparación de módulos funcionales sin cambios. No se declara prueba de navegador real.
+Se extiende el núcleo documental común a presupuestos y listados de materiales. Ambos documentos capturan la identidad institucional al iniciar la impresión, incorporan el logotipo cuando existe y comparten estilos y pie de emisión. Se conservan los contenidos, cálculos y tablas propios de cada plantilla.
+
+Ver `docs/CAMBIO-94-INTEGRACION-PRESUPUESTOS-MATERIALES.md`.
+
+---
+
+# SIGESTEC — Cambio 93 · v0.5.81
+
+Se incorpora el núcleo documental inicial y se corrige la selección de oficios. Ver `docs/CAMBIO-93-NUCLEO-DOCUMENTAL-OFICIOS.md`.
+
+---
+
+# SIGESTEC — Cambio 90 · v0.5.79
+
+Corrección de navegación contextual y cabecera responsive. Ver `docs/CAMBIO-90-NAVEGACION-RESPONSIVE.md`.
+
+## Documentación de evolución
+
+- `docs/CAMBIO-92-AUDITORIA-MOTOR-DOCUMENTAL.md` — auditoría del sistema de documentos y especificación del motor común (sin cambios funcionales).
 
 
-## Cambio 77 · v0.5.71 — Selector híbrido de oficios
+## Cambio 93 — Núcleo documental y selección de oficios
 
-- Se incorpora un selector persistente de espacio de trabajo en la cabecera, disponible sin volver a Configuración.
-- Se agrega catálogo inicial de Electricidad, Aire acondicionado, Electrónica, Refrigeración, Plomería y Albañilería.
-- La activación de espacios se guarda en el registro existente `settings/workspaces`; no se modifica el esquema IndexedDB ni se reescriben datos históricos.
-- Electricidad permanece activo y disponible por defecto. Los demás espacios pueden habilitarse y seleccionarse, pero se identifican claramente como espacios iniciales cuyas herramientas específicas se incorporarán en sus respectivas etapas.
-- Los trabajos nuevos ofrecen únicamente los oficios habilitados y guardan `specialty` y `tradeId` con el mismo identificador seleccionado. Se corrige el comportamiento previo que forzaba `tradeId='electricity'` incluso si el trabajo tenía otra especialidad.
-- La lista de trabajos incorpora filtro por oficio; «Todos los oficios» permite consultar el conjunto completo sin ocultar registros.
-- Se conserva el acceso compartido a clientes e inmuebles. No se migran ni modifican trabajos existentes.
-- Se corrige la condición de filtrado documental para priorizar `specialty` sobre el `tradeId` histórico cuando ambos discrepan.
-- No se modifican módulos de cálculo, instrumentos, materiales, mano de obra ni plantillas documentales. La segmentación de esos catálogos queda para etapas posteriores, cuando se definan sus relaciones de oficio sin afectar registros actuales.
-- No se modifica el esquema de IndexedDB (permanece en versión 10).
-- Service Worker: `sigestec-shell-v84`.
-
-## Verificación Cambio 77
-- Sintaxis ES Modules de todos los archivos JavaScript.
-- Pruebas de regresión de persistencia, manifiesto, iconos, rutas e imports.
-- Pruebas estáticas específicas del selector, persistencia de oficios, filtro de trabajos y asignación correcta de `tradeId`.
-- Integridad del ZIP y comprobación de una única carpeta de versión.
-- No se declara prueba interactiva en navegador real.
+- Se incorpora un núcleo compartido para snapshot de identidad, marca institucional y pie de emisión en el paquete documental técnico.
+- La identidad utilizada en cada generación se copia a un snapshot de esquema 1; todavía no se persiste como historial inmutable en IndexedDB.
+- Electricidad deja de estar bloqueada en Configuración y puede desactivarse cuando permanece al menos otro oficio activo.
+- La normalización respeta listas vacías explícitas y no reactiva Electricidad silenciosamente.
+- IndexedDB v12 agrega el almacén documental histórico de forma aditiva.
 
 
-## Cambio 78 — v0.5.74
-- El botón de retorno en Gestión documental prioriza la clasificación documental y deja de mostrar Electricidad en Presupuestos.
-- Se simplifica el catálogo inicial de oficios: Electricidad, Refrigeración, Plomería y Albañilería.
-- Se elimina Electrónica de las opciones iniciales sin borrar registros históricos.
-- Aire acondicionado pasa a mostrarse como Refrigeración; los datos históricos con `air_conditioning` se normalizan al nuevo espacio sin reescribir trabajos existentes.
-- No se modifica el esquema IndexedDB.
+Cambio 99 (v0.5.87): biblioteca documental ampliada e historial de documentos emitidos en IndexedDB v12.
+
+
+## Cambio 101 — Generador de esquemas unifilares
+Se incorpora una opción independiente en Operaciones técnicas → Electricidad. Parte de un DPMS guardado, permite completar distribución de protecciones, conductores y PAT, conserva la configuración en IndexedDB y bloquea la generación si faltan campos obligatorios. Exporta SVG y permite imprimir/guardar como PDF.
+
+
+## Cambio 102 — Vinculación automática del alimentador al unifilar
+
+El generador recupera el dimensionamiento TP–TS guardado en DPMS y asociado al mismo registro: protección de referencia, sección según material seleccionado, longitud y tipo de tendido. La recuperación solo completa campos vacíos y conserva los valores complementarios cargados manualmente.
+
+
+## Cambio 104 · Preparación de sincronización
+
+SIGESTEC v0.5.92 incorpora el registro local de dispositivo y almacenes técnicos reservados para cola, estado y conflictos de sincronización. La conexión Supabase permanece desactivada hasta aprovisionar el proyecto remoto y validar políticas RLS.
+
+
+## Cambio 105 · Endurecimiento inicial Supabase
+
+SIGESTEC v0.5.93 incorpora una segunda migración SQL que crea automáticamente la membresía propietaria al crear un workspace y cierra las escrituras directas de registros/membresías desde clientes. Las escrituras remotas quedan bloqueadas hasta implementar una RPC transaccional con control de revisión e idempotencia. No hay conexión ni transferencia de datos desde la aplicación. Ver `docs/CAMBIO-105-ENDURECIMIENTO-SUPABASE.md`.
+
+## Cambio 112 · v0.6.6 — Acceso opcional y autenticación inicial
+- Se incorpora una pantalla de bienvenida para instalaciones nuevas con registro por correo, inicio de sesión, acceso Google y modo invitado.
+- El modo invitado no requiere conexión ni cuenta; mantiene el uso local y advierte que debe conservarse un respaldo local.
+- El registro por correo informa la confirmación obligatoria y el inicio de sesión rechaza cuentas cuyo correo no esté verificado.
+- Se incorpora la configuración pública del proyecto Supabase en la aplicación. Solo contiene URL y clave publishable; no incluye `service_role`.
+- Se procesa el retorno OAuth de Supabase para sesiones Google.
+- El diagnóstico de dispositivo y sincronización queda dentro de un desplegable técnico.
+- Se conserva IndexedDB y no se activa la transferencia de datos de negocio.
+- Apple queda visible como opción futura deshabilitada hasta configurar credenciales y probar el proveedor Apple en Supabase.
+
+
+### Configuración requerida en Supabase para el acceso
+1. En Authentication → Settings, mantener activada la confirmación de correo electrónico.
+2. Para habilitar registros de usuarios externos, configurar un proveedor SMTP propio. El servicio de correo predeterminado de Supabase tiene límites de prueba.
+3. No se requiere callback OAuth, dominio autorizado de Google ni configuración de Apple.
+4. La autenticación no habilita sincronización de datos. La transferencia sigue desactivada en este cambio.
+
+# SIGESTEC — Cambio 114 · v0.6.7 · Seguridad de plataforma
+
+Se incorpora identidad privilegiada separada de las cuentas de trabajo. El propietario/desarrollador se registra manualmente en Supabase `platform_admins`, nunca por coincidencia de correo ni desde el navegador. La pantalla privada de administración consulta el rol en PostgreSQL y exige TOTP de Supabase Auth (AAL2) para elevar privilegios. Se reserva el nombre de workspace `Electroclima` para esa identidad y se valida que el propietario de cada workspace coincida con `auth.uid()`.
+
+Aplicar la migración `supabase/migrations/20261205000400_sigestec_platform_owner_security.sql` después de 001, 002 y 003. Seguir `docs/CAMBIO-114-SEGURIDAD-PLATAFORMA.md` para el alta inicial segura y `docs/SEGURIDAD-GITHUB-SUPABASE.md` para endurecer las cuentas y el repositorio. No se habilita sincronización de negocio ni se incluyen claves secretas.
+
+
+## Cambio 116 · v0.6.9 — Acceso permanente por correo
+
+- Se agrega acceso permanente a «Cuenta y acceso» desde la cabecera.
+- Invitados pueden crear una cuenta o iniciar sesión con correo y contraseña después de completar la configuración inicial. La verificación del correo es obligatoria; se elimina Google OAuth de la interfaz.
+- Usuarios autenticados pueden consultar su cuenta y cerrar sesión.
+- Se agrega recuperación de contraseña por correo mediante Supabase Auth. No se requieren credenciales OAuth ni configuración de Google Cloud.
+- Cerrar sesión conserva los datos de trabajo en IndexedDB; solo elimina la sesión autenticada y la selección de workspace remoto almacenada en `sync_state`.
+- No se habilita sincronización ni importación automática de datos locales al workspace.
+- No se modifica el esquema IndexedDB ni se agrega una migración SQL.
+- Se incrementa la caché del Service Worker para distribuir el cambio.
+
+
+## Cambio 117 · v0.6.10 — Orden de arquitectura (presupuestos, trabajos y mediciones)
+
+- `labor.js` (143 KB) se divide en 8 archivos `labor*.js`; la biblioteca de materiales pasa a un archivo de datos.
+- `jobs.js` (101 KB) se divide en trabajos, mediciones, formularios técnicos, impresión de mediciones y documentación.
+- Sin cambios de comportamiento ni de datos: mismas pantallas e impresiones que v0.6.9 (ver `docs/CAMBIO-117-ORDEN-ARQUITECTURA.md`).
+- Se incrementa la caché del Service Worker (v124) y se precargan los módulos nuevos.
+
+## Cambio 118 · v0.6.11 — Mi perfil y orden de app.js y estilos
+
+- Nueva pantalla «Mi perfil» (cabecera, inicio y Configuración): cuenta y acceso, datos del usuario, logotipo y colores propios en un solo lugar, también como invitado.
+- Configuración queda con paletas predefinidas, oficios, respaldo y preferencias.
+- `app.js` se divide en app-context, account, settings, profile, backup y appearance; `styles.css` pasa a importar 7 hojas de `css/` en el mismo orden.
+- Ver `docs/CAMBIO-118-PERFIL-Y-ORDEN.md`. Caché del Service Worker v125.
+
+## Cambio 119 · v0.6.12 — Ingreso con Google, botón «Ingresar / Mi perfil» y mostrar contraseña
+
+- «Continuar con Google» (Supabase Auth, PKCE) en la pantalla de acceso y en Mi perfil; se mantienen la cuenta por correo con verificación y el modo invitado.
+- El botón de la cabecera dice «Ingresar» sin sesión y muestra iniciales o logo + «Mi perfil» con sesión.
+- Mostrar/ocultar contraseña al iniciar sesión y al crear cuenta.
+- Para habilitar Google: `docs/GUIA-GOOGLE-LOGIN.md`. Detalle: `docs/CAMBIO-119-GOOGLE-Y-ACCESO.md`. Caché del Service Worker v126.
+
+## Cambio 120 · v0.6.13 — Eliminar la cuenta
+
+- Mi perfil › Cuenta y acceso › «Eliminar mi cuenta»: hay que escribir ELIMINAR; borra en el servidor la cuenta, el acceso con Google y los espacios de trabajo propios.
+- Los datos del dispositivo se conservan (sigue como invitado), salvo que se marque «Borrar también todos los datos de SIGESTEC de este dispositivo».
+- Enlace a `privacidad.html` en la pantalla de acceso y en Mi perfil.
+- Requiere aplicar en Supabase `supabase/migrations/20261207000500_sigestec_delete_account.sql` (ver `docs/GUIA-ELIMINAR-CUENTA-SUPABASE.md`). Detalle: `docs/CAMBIO-120-ELIMINAR-CUENTA.md`. Caché del Service Worker v127.

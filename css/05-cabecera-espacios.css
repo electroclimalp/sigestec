@@ -1,0 +1,141 @@
+/* SIGESTEC · Espacios de trabajo, identidad comercial y cabecera. Cambio 118: separado de styles.css sin cambios, en el mismo orden. */
+/* Cambio 77 · selector persistente de espacios de trabajo */
+.workspace-control{display:flex;align-items:center;gap:6px;color:var(--header-text,#fff);font-size:12px;font-weight:600;white-space:nowrap}
+.workspace-control select{max-width:190px;min-width:125px;min-height:36px;padding:5px 28px 5px 9px;border:1px solid #ffffff55;border-radius:9px;background:var(--header,#19344e);color:#fff;font:inherit}
+.workspace-control select:disabled{opacity:.85;cursor:default}
+.trade-toggle{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--line)}
+.trade-toggle span{display:grid;gap:2px}
+.trade-toggle small{color:var(--muted);font-size:12px;font-weight:400}
+@media(max-width:650px){.workspace-control{gap:3px}.workspace-control span{display:none}.workspace-control select{max-width:130px;min-width:95px;font-size:11px;padding-inline:6px}}
+
+/* Cambio 86 · identidad comercial independiente de la paleta visual */
+.identity-logo-panel{margin-top:16px}
+.identity-logo-preview{display:flex;align-items:center;gap:14px;margin:14px 0;padding:12px;border:1px solid var(--line);border-radius:12px;background:var(--surface-soft)}
+.identity-logo-preview[hidden]{display:none}
+.identity-logo-preview img{display:block;width:150px;height:100px;object-fit:contain;padding:6px;border-radius:8px;background:#fff}
+.identity-logo-preview div{display:grid;gap:4px}
+.identity-logo-preview small{color:var(--muted)}
+.identity-logo-actions{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-top:12px}
+.identity-logo-actions .local-note{margin:0}
+@media(max-width:520px){.identity-logo-preview{align-items:flex-start;flex-direction:column}.identity-logo-preview img{width:100%;max-width:220px}}
+
+/* Cambio 87 · mostrar el logotipo institucional en toda la interfaz */
+.business-logo{display:block;flex:0 0 48px;width:48px;height:48px;object-fit:contain;border-radius:9px;background:#fff;padding:3px;box-shadow:0 3px 10px #0002}.business-logo[hidden]{display:none}.brand-mark[aria-hidden="true"]{display:grid;place-items:center;flex:0 0 48px;width:48px;height:48px;border-radius:12px}@media(max-width:520px){.business-logo{flex-basis:38px;width:38px;height:38px;padding:2px}.brand-mark[aria-hidden="true"]{flex-basis:38px;width:38px;height:38px}}
+
+
+/* Cambio 88 · identidad del espacio de trabajo y cabecera responsive */
+.topbar{width:100%;min-width:0;}
+.brand{flex:1 1 auto;min-width:0;}
+.brand-copy{min-width:0;}
+.brand-copy strong,.brand-copy .brand-subtitle{white-space:normal;overflow-wrap:normal;word-break:normal;}
+.top-actions{flex:0 1 auto;min-width:0;}
+.welcome{min-width:0;min-height:190px;gap:28px;}
+.welcome-copy{flex:1 1 auto;min-width:0;}
+.welcome-copy h1{overflow-wrap:anywhere;line-height:1.12;}
+.welcome-branding{flex:0 1 30%;min-width:130px;max-width:260px;display:flex;align-items:center;justify-content:center;}
+.welcome-logo{display:block;width:100%;max-width:240px;max-height:150px;object-fit:contain;border-radius:12px;background:#fff;padding:8px;box-shadow:0 8px 24px #0002;}
+@media(max-width:900px){
+  .topbar{height:auto;min-height:72px;padding:10px 16px;align-items:center;gap:12px;flex-wrap:wrap;}
+  .brand{flex:1 1 100%;}
+  .top-actions{width:100%;flex:1 1 100%;justify-content:flex-end;flex-wrap:wrap;}
+  .connection{white-space:normal;}
+  .workspace-control{min-width:0;}
+  .workspace-control select{max-width:min(42vw,190px);min-width:100px;}
+}
+@media(max-width:520px){
+  .topbar{padding:9px 11px;gap:8px;}
+  .brand{flex:1 1 100%;gap:9px;}
+  .brand-copy strong{font-size:16px;}
+  .brand .brand-subtitle{font-size:10px;max-width:none;}
+  .top-actions{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:7px;align-items:center;}
+  .home-shortcut{grid-column:1;min-width:42px;}
+  .connection{grid-column:2;justify-self:center;font-size:10px;text-align:center;}
+  .workspace-control{grid-column:1 / 3;grid-row:2;justify-content:flex-start;}
+  .workspace-control span{display:inline;}
+  .workspace-control select{width:100%;max-width:none;min-width:0;}
+  #settings-shortcut{grid-column:3;grid-row:1 / 3;align-self:center;}
+  .welcome{min-height:150px;padding:22px 18px;gap:12px;align-items:center;}
+  .welcome-copy{flex:1 1 58%;}
+  .welcome-copy h1{font-size:clamp(22px,7vw,30px);}
+  .welcome-branding{flex:0 1 38%;min-width:0;max-width:132px;}
+  .welcome-logo{max-height:105px;padding:5px;}
+}
+@media(max-width:360px){
+  .top-actions{grid-template-columns:42px minmax(0,1fr) 42px;}
+  .connection{font-size:9px;}
+  .workspace-control span{display:none;}
+  .welcome{align-items:flex-start;}
+  .welcome-branding{max-width:105px;}
+}
+
+
+/* Cambio 89 · identidad sin campos redundantes y cabecera móvil estable */
+.welcome-business-name{margin:8px 0 0;font-size:clamp(16px,2.2vw,22px);font-weight:700;line-height:1.25;color:var(--hero-text);opacity:.94}
+.identity-save-status.error{color:#b42318}
+@media(max-width:760px){
+  .topbar{display:flex;flex-direction:column;align-items:stretch;justify-content:center;gap:9px;width:100%;height:auto;min-height:0;padding:10px 12px}
+  .topbar .brand{display:flex;flex:0 0 auto;width:100%;min-width:0;align-items:center}
+  .topbar .brand-copy{flex:1 1 auto;min-width:0}
+  .topbar .top-actions{display:grid;grid-template-columns:44px minmax(0,1fr) 44px;grid-template-rows:44px auto;align-items:center;justify-content:stretch;gap:7px;width:100%;min-width:0}
+  .topbar .home-shortcut{grid-column:1;grid-row:1;width:44px;min-width:44px;height:44px}
+  .topbar .connection{grid-column:2;grid-row:1;justify-self:center;min-width:0;max-width:100%;white-space:normal;text-align:center;font-size:11px;line-height:1.2}
+  .topbar #settings-shortcut{grid-column:3;grid-row:1;width:44px;min-width:44px;height:44px;justify-self:end}
+  .topbar .workspace-control{grid-column:1 / 4;grid-row:2;display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:9px;width:100%;min-width:0;margin:0}
+  .topbar .workspace-control span{display:block;white-space:nowrap}
+  .topbar .workspace-control select{width:100%;min-width:0;max-width:none;margin:0}
+  .welcome{display:flex;align-items:center;min-width:0;gap:14px}
+  .welcome-copy{flex:1 1 60%;min-width:0}
+  .welcome-copy h1{overflow-wrap:break-word;word-break:normal}
+  .welcome-business-name{font-size:16px}
+  .welcome-branding{flex:0 1 36%;min-width:0;max-width:140px}
+  .welcome-logo{width:100%;max-width:140px;max-height:100px}
+}
+@media(max-width:390px){
+  .topbar .brand .brand-subtitle{font-size:10px}
+  .topbar .workspace-control{grid-template-columns:55px minmax(0,1fr);gap:6px}
+  .topbar .workspace-control span{font-size:11px}
+  .welcome{padding:18px 15px;gap:9px}
+  .welcome-copy{flex-basis:58%}
+  .welcome-copy h1{font-size:clamp(20px,6vw,25px)}
+  .welcome-business-name{font-size:14px}
+  .welcome-branding{flex-basis:38%;max-width:118px}
+}
+
+
+/* Cambio 90 · navegación sin duplicados y cabecera móvil compacta */
+@media(max-width:760px){
+  .topbar{display:flex;flex-direction:column;align-items:stretch;gap:8px;padding:9px 12px}
+  .topbar .brand{display:flex;flex:0 0 auto;width:100%;align-items:center;gap:10px}
+  .topbar .brand-mark{flex:0 0 42px;width:42px;height:42px}
+  .topbar .brand-copy{display:flex;flex-direction:column;justify-content:center;min-width:0;gap:2px}
+  .topbar .brand-copy strong{font-size:16px;line-height:1.15}
+  .topbar .brand .brand-subtitle{font-size:10px;line-height:1.2}
+  .topbar .top-actions{display:grid;grid-template-columns:minmax(0,1fr) 44px;grid-template-rows:42px auto;gap:7px;width:100%;align-items:center}
+  .topbar .connection{grid-column:1;grid-row:1;justify-self:start;white-space:nowrap;font-size:11px;text-align:left}
+  .topbar #settings-shortcut{grid-column:2;grid-row:1;width:42px;height:42px;min-width:42px;justify-self:end}
+  .topbar .workspace-control{grid-column:1 / 3;grid-row:2;display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:8px;width:100%;margin:0}
+  .topbar .workspace-control span{display:block;white-space:nowrap;font-size:11px}
+  .topbar .workspace-control select{width:100%;min-width:0;max-width:none;min-height:40px}
+}
+@media(max-width:390px){
+  .topbar{padding:8px 10px;gap:7px}
+  .topbar .brand-mark{flex-basis:40px;width:40px;height:40px}
+  .topbar .brand-copy strong{font-size:15px}
+  .topbar .brand .brand-subtitle{font-size:9px}
+  .topbar .connection{font-size:10px}
+}
+
+
+/* Cambio 91 · acceso global a Inicio junto a Configuración */
+.home-shortcut{display:inline-flex;align-items:center;justify-content:center;min-width:44px;min-height:44px;font-size:22px;text-decoration:none}
+.top-actions .home-shortcut{order:0}
+@media(min-width:761px){.top-actions{display:flex;align-items:center;gap:12px}.top-actions .home-shortcut{flex:0 0 44px}.top-actions #settings-shortcut{flex:0 0 44px}}
+@media(max-width:760px){
+  .topbar .top-actions{display:grid;grid-template-columns:44px minmax(0,1fr) 44px 44px;grid-template-rows:44px auto;gap:7px;width:100%;align-items:center}
+  .topbar .home-shortcut{grid-column:3;grid-row:1;width:42px;height:42px;min-width:42px;justify-self:center}
+  .topbar .connection{grid-column:1 / 3;grid-row:1;justify-self:start;white-space:nowrap;font-size:11px;text-align:left}
+  .topbar #settings-shortcut{grid-column:4;grid-row:1;width:42px;height:42px;min-width:42px;justify-self:end}
+  .topbar .workspace-control{grid-column:1 / 5;grid-row:2}
+}
+@media(max-width:390px){.topbar .top-actions{grid-template-columns:minmax(0,1fr) 40px 40px;grid-template-rows:42px auto}.topbar .connection{grid-column:1;grid-row:1}.topbar .home-shortcut{grid-column:2;width:40px;height:40px;min-width:40px}.topbar #settings-shortcut{grid-column:3;width:40px;height:40px;min-width:40px}.topbar .workspace-control{grid-column:1 / 4;grid-row:2}}
+
