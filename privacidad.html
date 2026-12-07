@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Política de privacidad · SIGESTEC</title>
+  <meta name="description" content="Política de privacidad de SIGESTEC, Sistema Integral de Gestión Técnica.">
+  <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+  <style>
+    :root{color-scheme:light;font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;color:#1c2b39;background:#f1f5f8}
+    body{margin:0;line-height:1.6}
+    header{background:#19344e;color:#fff;padding:22px 18px}
+    header .wrap{display:flex;align-items:center;gap:14px}
+    .mark{width:44px;height:44px;border-radius:12px;background:#0b7c80;display:grid;place-items:center;font-weight:800}
+    header strong{display:block;font-size:1.15rem}header small{opacity:.8}
+    .wrap{max-width:820px;margin:0 auto}
+    main{padding:28px 18px 48px}
+    article{background:#fff;border:1px solid #d4e0e9;border-radius:18px;padding:clamp(20px,4vw,40px)}
+    h1{margin:0 0 6px;font-size:clamp(1.6rem,4vw,2.2rem)}h2{margin:30px 0 8px;font-size:1.2rem;color:#19344e}
+    .muted{color:#586d80}ul{padding-left:22px}li{margin:4px 0}
+    a{color:#0b6f73}
+    .box{background:#eef6f5;border-radius:12px;padding:12px 16px}
+    footer{text-align:center;color:#586d80;font-size:.85rem;padding:0 18px 30px}
+  </style>
+</head>
+<body>
+  <header><div class="wrap"><div class="mark">SG</div><div><strong>SIGESTEC</strong><small>Sistema Integral de Gestión Técnica</small></div></div></header>
+  <main class="wrap">
+    <article>
+      <h1>Política de privacidad</h1>
+      <p class="muted">Última actualización: 7 de diciembre de 2026</p>
+
+      <p>SIGESTEC es una aplicación web para técnicos electricistas, de refrigeración y de otros oficios, que permite registrar clientes, inmuebles, trabajos, mediciones, presupuestos y documentación técnica. La desarrolla y administra <strong>Electroclima (Juan Pablo Roig)</strong>, en adelante «nosotros».</p>
+      <p class="box">En resumen: lo que cargás en SIGESTEC queda guardado <strong>en tu propio dispositivo</strong>. Si creás una cuenta, solo guardamos los datos necesarios para identificarte. No vendemos ni compartimos tus datos, y no usamos publicidad ni herramientas de seguimiento.</p>
+
+      <h2>1. Datos que guardás en tu dispositivo</h2>
+      <p>Clientes, inmuebles, trabajos, mediciones, presupuestos, listados de materiales, cálculos, protocolos, tus datos profesionales, tu logotipo y tus preferencias se guardan en el almacenamiento local de tu navegador (IndexedDB). No se envían a nuestros servidores. Por ahora SIGESTEC no sincroniza esos datos entre equipos. Si en el futuro se habilita la sincronización, actualizaremos esta política antes de activarla, y la sincronización será una opción que vos elijas.</p>
+      <p>Las copias de seguridad que descargues quedan en tu dispositivo, en el lugar que elijas.</p>
+
+      <h2>2. Cuenta de usuario (opcional)</h2>
+      <p>Podés usar SIGESTEC como invitado, sin cuenta. Si creás una cuenta, el registro y el inicio de sesión se gestionan con <strong>Supabase</strong>, nuestro proveedor de autenticación. Se guarda:</p>
+      <ul>
+        <li><strong>Con correo y contraseña:</strong> tu correo electrónico y tu contraseña. La contraseña se almacena cifrada y nadie puede leerla, tampoco nosotros. Te enviamos un correo para verificar la dirección y, si lo pedís, otro para restablecer la contraseña.</li>
+        <li><strong>Con Google:</strong> los datos básicos que Google comparte cuando aceptás: tu nombre, tu correo electrónico, tu foto de perfil pública y un identificador de tu cuenta de Google.</li>
+        <li>Datos técnicos de la sesión: fecha de alta y de último ingreso y un registro de seguridad de los accesos.</li>
+      </ul>
+      <p>Estos datos se usan solo para identificarte, mantener tu sesión iniciada y proteger tu cuenta.</p>
+
+      <h2>3. Uso de los datos de Google</h2>
+      <p>SIGESTEC solicita únicamente los permisos básicos de Google: <em>openid</em>, <em>email</em> y <em>profile</em>. No accede a tu Gmail, a tu Google Drive, a tus contactos ni a ningún otro servicio de Google. Usamos tu nombre y tu correo solo para crear e identificar tu cuenta y para proponerte esos datos al completar tu perfil. No los transferimos a terceros, no los usamos para publicidad y no los vendemos. El uso que SIGESTEC hace de la información recibida de las API de Google cumple la <a href="https://developers.google.com/terms/api-services-user-data-policy" target="_blank" rel="noopener noreferrer">Política de datos del usuario de los servicios de las API de Google</a>, incluidos los requisitos de uso limitado.</p>
+
+      <h2>4. Servicios de terceros</h2>
+      <ul>
+        <li><strong>Supabase:</strong> autenticación y cuentas de usuario.</li>
+        <li><strong>Google:</strong> solo si elegís «Continuar con Google».</li>
+        <li><strong>GitHub Pages:</strong> aloja los archivos de la aplicación. Como cualquier sitio web, puede registrar datos técnicos de las visitas, como la dirección IP.</li>
+        <li><strong>OpenStreetMap y Nominatim:</strong> solo si usás el mapa o la búsqueda de ubicación de un inmueble. En ese caso se envía la dirección que buscás para obtener las coordenadas. El mapa se carga desde unpkg.com.</li>
+      </ul>
+      <p>Cada uno de estos servicios tiene su propia política de privacidad.</p>
+
+      <h2>5. Cookies y seguimiento</h2>
+      <p>SIGESTEC no usa cookies de publicidad ni de seguimiento, ni herramientas de analítica. Usa el almacenamiento local del navegador para funcionar sin conexión y para mantener tu sesión.</p>
+
+      <h2>6. Conservación y eliminación</h2>
+      <ul>
+        <li>Los datos de tu dispositivo permanecen ahí hasta que los borres, ya sea desde la Papelera de SIGESTEC o borrando los datos del sitio en tu navegador.</li>
+        <li>Al cerrar sesión se borra la sesión del dispositivo, pero no tus datos de trabajo.</li>
+        <li>Tu cuenta se conserva mientras no pidas eliminarla. Para hacerlo, escribinos a <a href="mailto:electroclimalaplata@gmail.com">electroclimalaplata@gmail.com</a>. La eliminación desde la propia aplicación (Mi perfil › Cuenta y acceso) estará disponible en una próxima versión.</li>
+      </ul>
+
+      <h2>7. Seguridad</h2>
+      <p>Las comunicaciones con Supabase y Google usan conexiones cifradas (HTTPS). El acceso a la cuenta requiere correo verificado o una cuenta de Google. Tené en cuenta que los datos guardados en tu dispositivo dependen también de la seguridad de ese equipo.</p>
+
+      <h2>8. Tus derechos</h2>
+      <p>Podés solicitar el acceso, la rectificación, la actualización o la eliminación de tus datos personales escribiendo a <a href="mailto:electroclimalaplata@gmail.com">electroclimalaplata@gmail.com</a>. Respondemos dentro de los plazos de la Ley N.º 25.326 de Protección de los Datos Personales de la República Argentina.</p>
+      <p class="muted">El titular de los datos personales tiene la facultad de ejercer el derecho de acceso a los mismos en forma gratuita a intervalos no inferiores a seis meses, salvo que se acredite un interés legítimo al efecto, conforme lo establecido en el artículo 14, inciso 3 de la Ley N.º 25.326. La Agencia de Acceso a la Información Pública, en su carácter de Órgano de Control de la Ley N.º 25.326, tiene la atribución de atender las denuncias y reclamos que interpongan quienes resulten afectados en sus derechos por incumplimiento de las normas vigentes en materia de protección de datos personales.</p>
+
+      <h2>9. Menores de edad</h2>
+      <p>SIGESTEC está dirigida a profesionales y técnicos. No está pensada para menores de 13 años.</p>
+
+      <h2>10. Cambios en esta política</h2>
+      <p>Si cambiamos esta política, publicaremos la nueva versión en esta misma página con su fecha de actualización. Si el cambio es importante, por ejemplo si se habilita la sincronización de datos, lo avisaremos dentro de la aplicación.</p>
+
+      <h2>11. Contacto</h2>
+      <p>Electroclima (Juan Pablo Roig) · <a href="mailto:electroclimalaplata@gmail.com">electroclimalaplata@gmail.com</a></p>
+      <p><a href="./">← Volver a SIGESTEC</a></p>
+    </article>
+  </main>
+  <footer>SIGESTEC · Sistema Integral de Gestión Técnica</footer>
+</body>
+</html>
