@@ -24,7 +24,7 @@ async function authFetch(path, options={}) {
   const body = await response.json().catch(()=>({}));
   if (!response.ok) {
     const message = body.msg || body.message || body.error_description || body.error || `Supabase respondió HTTP ${response.status}.`;
-    throw new Error(message);
+    const error = new Error(message); error.status = response.status; error.code = body.code || ''; throw error;
   }
   return body;
 }
@@ -170,7 +170,8 @@ export async function deleteMyAccount(confirmation) {
     await remove('sync_state', SESSION_KEY); await remove('sync_state', ACTIVE_WORKSPACE_KEY);
     return result || { deleted:true };
   } catch (error) {
-    if (/delete_my_account|PGRST202|schema cache|404/i.test(error.message)) throw new Error('La eliminación de cuentas todavía no está habilitada en el servidor. Escribinos a electroclimalaplata@gmail.com y la hacemos manualmente.');
+    // Cambio 121: solo «función inexistente» (PGRST202 / 404) muestra el aviso; cualquier otro error se muestra tal cual.
+    if (error.code === 'PGRST202' || error.status === 404) throw new Error('La eliminación de cuentas todavía no está habilitada en el servidor. Escribinos a electroclimalaplata@gmail.com y la hacemos manualmente.');
     throw error;
   }
 }

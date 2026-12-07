@@ -1,4 +1,4 @@
-const CACHE = 'sigestec-shell-v127';
+const CACHE = 'sigestec-shell-v128';
 const CACHE_PREFIX = 'sigestec-';
 const ASSETS = [
   './', './index.html', './privacidad.html', './styles.css', './css/01-base-colores.css', './css/02-modulos.css', './css/03-identidad-responsive.css', './css/04-apariencia-temas.css',
@@ -22,6 +22,8 @@ self.addEventListener('activate', event => {
   })());
 });
 
+const SCOPE_PATH = new URL('./', self.location.href).pathname;
+
 self.addEventListener('fetch', event => {
   const request = event.request;
   if (request.method !== 'GET') return;
@@ -35,12 +37,15 @@ self.addEventListener('fetch', event => {
       try {
         const response = await fetch(request);
         if (response && response.ok) {
+          // Cambio 121: solo la propia app se guarda como index.html; otras páginas (privacidad.html, verificación
+          // de Google) se guardan con su nombre. Antes toda navegación pisaba index.html.
           const cache = await caches.open(CACHE);
-          await cache.put('./index.html', './privacidad.html', response.clone());
+          const isApp = url.pathname === SCOPE_PATH || url.pathname === SCOPE_PATH + 'index.html';
+          await cache.put(isApp ? './index.html' : request, response.clone());
         }
         return response;
       } catch (_) {
-        return (await caches.match('./index.html')) || (await caches.match('./'));
+        return (await caches.match(request, { ignoreSearch: true })) || (await caches.match('./index.html')) || (await caches.match('./'));
       }
     })());
     return;
