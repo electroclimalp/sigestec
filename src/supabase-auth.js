@@ -1,0 +1,176 @@
+import { get, put, remove } from './db.js';
+import { DEFAULT_SUPABASE_CONFIG } from './supabase-connection.js';
+
+const SESSION_KEY = 'auth-session';
+const ACTIVE_WORKSPACE_KEY = 'active-workspace';
+
+async function config() {
+  const row = await get('sync_state', 'connection');
+  return row?.value?.supabaseUrl && row?.value?.supabaseAnonKey ? row.value : DEFAULT_SUPABASE_CONFIG;
+}
+async function session() { return (await get('sync_state', SESSION_KEY))?.value || null; }
+async function saveSession(value) {
+  if (!value?.access_token || !value?.refresh_token) throw new Error('Supabase no devolvió una sesión completa.');
+  await put('sync_state', { key: SESSION_KEY, value: { access_token:value.access_token, refresh_token:value.refresh_token, expires_at: value.expires_at || (Math.floor(Date.now()/1000)+(value.expires_in||3600)), token_type:value.token_type||'bearer', user:value.user||null } });
+  return value;
+}
+async function authFetch(path, options={}) {
+  const cfg = await config();
+  const current = await session();
+  const headers = { apikey:cfg.supabaseAnonKey, 'Content-Type':'application/json', ...(options.headers||{}) };
+  if (options.auth !== false && current?.access_token) headers.Authorization = `Bearer ${current.access_token}`;
+  const { auth: _authMode, ...fetchOptions } = options;
+  const response = await fetch(`${cfg.supabaseUrl}${path}`, { ...fetchOptions, headers });
+  const body = await response.json().catch(()=>({}));
+  if (!response.ok) {
+    const message = body.msg || body.message || body.error_description || body.error || `Supabase respondió HTTP ${response.status}.`;
+    throw new Error(message);
+  }
+  return body;
+}
+async function refreshSession() {
+  const current = await session();
+  if (!current?.refresh_token) return null;
+  const cfg = await config();
+  const response = await fetch(`${cfg.supabaseUrl}/auth/v1/token?grant_type=refresh_token`, { method:'POST', headers:{ apikey:cfg.supabaseAnonKey, 'Content-Type':'application/json' }, body:JSON.stringify({refresh_token:current.refresh_token}) });
+  const body = await response.json().catch(()=>({}));
+  if (!response.ok) { await remove('sync_state',SESSION_KEY); return null; }
+  await saveSession(body); return body;
+}
+export async function getAuthSession({refresh=true}={}) {
+  let current = await session();
+  if (!current) return null;
+  if (refresh && current.expires_at <= Math.floor(Date.now()/1000)+60) current = await refreshSession();
+  return current;
+}
+export async function signUp(email,password) {
+  const body = await authFetch('/auth/v1/signup',{method:'POST',auth:false,body:JSON.stringify({email,password})});
+  if (body.access_token && body.user?.email_confirmed_at) await saveSession(body);
+  else if (body.access_token) { await remove('sync_state',SESSION_KEY); }
+  return { user:body.user||body, session:Boolean(body.access_token && body.user?.email_confirmed_at), confirmationRequired:!body.user?.email_confirmed_at };
+}
+export async function signIn(email,password) {
+  const body = await authFetch('/auth/v1/token?grant_type=password',{method:'POST',auth:false,body:JSON.stringify({email,password})});
+  if (!body.user?.email_confirmed_at) throw new Error('Tu correo todavía no está verificado. Revisá tu bandeja de entrada y confirmá la dirección antes de ingresar.');
+  await saveSession(body); return body;
+}
+export async function requestPasswordReset(email) {
+  const clean = String(email||'').trim();
+  if (!clean) throw new Error('Ingresá tu correo electrónico.');
+  await authFetch('/auth/v1/recover',{method:'POST',auth:false,body:JSON.stringify({email:clean})});
+  return true;
+}
+export async function signOut() {
+  const current = await session();
+  if (current?.access_token) {
+    try { await authFetch('/auth/v1/logout',{method:'POST'}); } finally { await remove('sync_state',SESSION_KEY); }
+  } else await remove('sync_state',SESSION_KEY);
+  await remove('sync_state',ACTIVE_WORKSPACE_KEY);
+}
+export async function getCurrentUser() {
+  const current = await getAuthSession();
+  if (!current) return null;
+  try { const body = await authFetch('/auth/v1/user',{method:'GET'}); return body; }
+  catch (error) { if (/401|invalid|expired/i.test(error.message)) { await remove('sync_state',SESSION_KEY); return null; } throw error; }
+}
+export async function listMyWorkspaces() {
+  const current = await getAuthSession(); if (!current) throw new Error('Iniciá sesión primero.');
+  return authFetch('/rest/v1/workspace_members?select=workspace_id,role,workspaces(id,name,owner_id,created_at)&order=created_at.asc',{method:'GET'});
+}
+export async function createWorkspace(name='Mi espacio de trabajo') {
+  const current = await getAuthSession(); if (!current?.user?.id) throw new Error('Iniciá sesión primero.');
+  const rows = await authFetch('/rest/v1/workspaces?select=id,name,owner_id,created_at',{method:'POST',headers:{Prefer:'return=representation'},body:JSON.stringify({name,owner_id:current.user.id})});
+  if (!Array.isArray(rows) || !rows[0]) throw new Error('Supabase no devolvió el espacio creado.');
+  await put('sync_state',{key:ACTIVE_WORKSPACE_KEY,value:{id:rows[0].id,name:rows[0].name,selectedAt:new Date().toISOString()}});
+  return rows[0];
+}
+export async function setActiveWorkspace(workspace) {
+  if (!workspace?.id) throw new Error('Espacio de trabajo inválido.');
+  await put('sync_state',{key:ACTIVE_WORKSPACE_KEY,value:{id:workspace.id,name:workspace.name||'Workspace',selectedAt:new Date().toISOString()}});
+}
+export async function getActiveWorkspace() { return (await get('sync_state',ACTIVE_WORKSPACE_KEY))?.value||null; }
+
+// Acceso de plataforma: la autorización efectiva siempre se resuelve en PostgreSQL.
+export async function getPlatformAccess() {
+  const current = await getAuthSession();
+  if (!current?.access_token) return null;
+  return authFetch('/rest/v1/rpc/get_my_platform_access', { method:'POST', body:'{}' });
+}
+export async function listMfaFactors() {
+  const body = await authFetch('/auth/v1/factors', { method:'GET' });
+  return body || {all:[],totp:[],phone:[]};
+}
+export async function enrollPlatformTotp() {
+  return authFetch('/auth/v1/factors', { method:'POST', body:JSON.stringify({factor_type:'totp',friendly_name:'SIGESTEC · Administrador de plataforma'}) });
+}
+export async function verifyPlatformTotp(factorId, code) {
+  if (!factorId || !/^\d{6}$/.test(String(code||'').trim())) throw new Error('Ingresá el código de seis dígitos de tu aplicación autenticadora.');
+  const challenge = await authFetch(`/auth/v1/factors/${encodeURIComponent(factorId)}/challenge`, { method:'POST', body:'{}' });
+  const verified = await authFetch(`/auth/v1/factors/${encodeURIComponent(factorId)}/verify`, { method:'POST', body:JSON.stringify({challenge_id:challenge.id,code:String(code).trim()}) });
+  if (verified.access_token && verified.refresh_token) await saveSession(verified);
+  return verified;
+}
+
+// Cambio 119 (v0.6.12): ingreso con Google por Supabase Auth con flujo PKCE (sin secretos en el navegador).
+// 1) startGoogleSignIn guarda un verificador aleatorio y redirige a /auth/v1/authorize.
+// 2) Google → Supabase → vuelve a esta misma página con ?code=…; completeOAuthRedirect lo canjea en /auth/v1/token?grant_type=pkce.
+// Si una cuenta por correo y Google comparten el mismo correo verificado, Supabase las vincula a la misma persona.
+const PKCE_KEY = 'oauth-pkce';
+const b64url = bytes => btoa(String.fromCharCode(...new Uint8Array(bytes))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+export async function isGoogleEnabled() {
+  const cfg = await config();
+  const response = await fetch(`${cfg.supabaseUrl}/auth/v1/settings`, { headers:{ apikey:cfg.supabaseAnonKey } });
+  if (!response.ok) throw new Error(`Supabase respondió HTTP ${response.status}.`);
+  const body = await response.json().catch(()=>({}));
+  return body?.external?.google === true;
+}
+export function oauthRedirectUrl(loc = window.location) { return `${loc.origin}${loc.pathname}`; }
+export async function startGoogleSignIn({ redirectTo = oauthRedirectUrl(), navigate = url => window.location.assign(url) } = {}) {
+  if (!(await isGoogleEnabled().catch(()=>false))) throw new Error('El ingreso con Google todavía no está habilitado en el servidor de SIGESTEC. Mientras tanto podés usar tu correo.');
+  const cfg = await config();
+  const verifier = b64url(crypto.getRandomValues(new Uint8Array(48)));
+  const challenge = b64url(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier)));
+  await put('sync_state', { key:PKCE_KEY, value:{ verifier, redirectTo, createdAt:new Date().toISOString() } });
+  const params = new URLSearchParams({ provider:'google', redirect_to:redirectTo, code_challenge:challenge, code_challenge_method:'s256' });
+  navigate(`${cfg.supabaseUrl}/auth/v1/authorize?${params}`);
+}
+// Devuelve null si la URL no trae una respuesta de inicio de sesión; si la trae, {signedIn:true,user} o {error}.
+export async function completeOAuthRedirect(href = window.location.href) {
+  const url = new URL(href);
+  const hash = new URLSearchParams(url.hash.replace(/^#/, ''));
+  const error = url.searchParams.get('error_description') || url.searchParams.get('error') || hash.get('error_description') || hash.get('error');
+  const code = url.searchParams.get('code');
+  if (!error && !code) return null;
+  if (error) { await remove('sync_state', PKCE_KEY); return { error: `No se pudo ingresar con Google: ${error.replace(/\+/g, ' ')}` }; }
+  const pending = (await get('sync_state', PKCE_KEY))?.value;
+  if (!pending?.verifier) return { error: 'El ingreso con Google no se pudo completar porque se inició en otra ventana o ya fue usado. Probá de nuevo.' };
+  try {
+    const body = await authFetch('/auth/v1/token?grant_type=pkce', { method:'POST', auth:false, body:JSON.stringify({ auth_code:code, code_verifier:pending.verifier }) });
+    await saveSession(body);
+    return { signedIn:true, user:body.user || null };
+  } catch (err) { return { error: `No se pudo ingresar con Google: ${err.message}` }; }
+  finally { await remove('sync_state', PKCE_KEY); }
+}
+// Limpia ?code=… / #error=… de la barra de direcciones sin recargar la página.
+export function cleanOAuthParams(loc = window.location, hist = window.history) {
+  const url = new URL(loc.href);
+  for (const k of ['code', 'error', 'error_code', 'error_description', 'state']) url.searchParams.delete(k);
+  if (/(^|&)(error|access_token)=/.test(url.hash.replace(/^#/, ''))) url.hash = '';
+  hist.replaceState(hist.state, '', url.pathname + url.search + url.hash);
+}
+export function authProviders(user) { return Array.isArray(user?.app_metadata?.providers) ? user.app_metadata.providers : (user?.app_metadata?.provider ? [user.app_metadata.provider] : []); }
+
+// Cambio 120 (v0.6.13): eliminar la propia cuenta. La función delete_my_account (migración 005) borra solo la cuenta
+// de quien llama y sus espacios de trabajo propios. Al terminar se borra la sesión local.
+export async function deleteMyAccount(confirmation) {
+  const current = await getAuthSession();
+  if (!current?.access_token) throw new Error('Iniciá sesión para eliminar tu cuenta.');
+  try {
+    const result = await authFetch('/rest/v1/rpc/delete_my_account', { method:'POST', body:JSON.stringify({ confirmation }) });
+    await remove('sync_state', SESSION_KEY); await remove('sync_state', ACTIVE_WORKSPACE_KEY);
+    return result || { deleted:true };
+  } catch (error) {
+    if (/delete_my_account|PGRST202|schema cache|404/i.test(error.message)) throw new Error('La eliminación de cuentas todavía no está habilitada en el servidor. Escribinos a electroclimalaplata@gmail.com y la hacemos manualmente.');
+    throw error;
+  }
+}

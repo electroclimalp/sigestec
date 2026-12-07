@@ -3,10 +3,20 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { normalizeStoredValue } from '../src/db.js';
+import { validateUnifilar, resolveFeederData } from '../src/unifilar.js';
 import { TRADE_CATALOG, normalizeWorkspaceConfig, tradeLabel, getJobTradeId, filterJobsByTrade } from '../src/workspaces.js';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const read = p => fs.readFileSync(path.join(root, p), 'utf8');
+// Cambio 117 (v0.6.10): labor.js y jobs.js se dividieron en varios módulos. Las comprobaciones de texto que
+// leen 'src/labor.js' o 'src/jobs.js' revisan el conjunto de archivos que antes formaban ese único archivo.
+const MODULE_GROUPS = {
+  'src/labor.js': ['src/labor.js', 'src/labor-shared.js', 'src/labor-catalog-data.js', 'src/labor-pricing.js', 'src/labor-print.js', 'src/labor-material-library.js', 'src/labor-material-library-data.js', 'src/labor-materials-ui.js'],
+  'src/app.js': ['src/app.js', 'src/app-context.js', 'src/account.js', 'src/local-wipe.js', 'src/profile.js', 'src/settings.js', 'src/backup.js', 'src/appearance.js'],
+  'styles.css': ['styles.css', ...fs.readdirSync(path.join(root, 'css')).filter(f => f.endsWith('.css')).sort().map(f => 'css/' + f)],
+  'src/jobs.js': ['src/jobs.js', 'src/jobs-shared.js', 'src/measurements.js', 'src/measurement-forms.js', 'src/measurement-print.js', 'src/documents-hub.js']
+};
+const readFile = p => fs.readFileSync(path.join(root, p), 'utf8');
+const read = p => (MODULE_GROUPS[p] || [p]).map(readFile).join('\n');
 const manifest = JSON.parse(read('manifest.webmanifest'));
 
 assert.equal(manifest.short_name, 'SIGESTEC');
@@ -23,49 +33,96 @@ for (const [size, file] of [[192, 'icons/icon-192.png'], [512, 'icons/icon-512.p
 }
 
 const index = read('index.html');
-assert.match(index, /v0\.5\.74/);
+assert.match(index, /v0\.6\.13/);
+assert.doesNotMatch(index, /id="business-logo"/, 'El logo de empresa no debe duplicarse en la cabecera SIGESTEC.');
 assert.match(index, /rel="manifest" href="manifest\.webmanifest"/);
 assert.match(index, /icons\/icon-192\.png/);
 
 const sw = read('sw.js');
-assert.match(sw, /sigestec-shell-v87/);
-for (const file of ['index.html', 'styles.css', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'src/app.js', 'src/workspaces.js', 'src/db.js', 'src/clients.js', 'src/properties.js', 'src/jobs.js', 'src/dpms.js', 'src/srt.js', 'src/instruments.js', 'src/labor.js']) {
+assert.match(sw, /sigestec-shell-v127/);
+for (const file of ['index.html', 'styles.css', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'src/app.js', 'src/sync.js', 'src/supabase-connection.js', 'src/unifilar.js', 'src/unifilar-engine.js', 'src/help.js', 'src/workspaces.js', 'src/db.js', 'src/clients.js', 'src/properties.js', 'src/jobs.js', 'src/dpms.js', 'src/srt.js', 'src/instruments.js', 'src/labor.js']) {
   assert.ok(sw.includes(`'./${file}'`), `El Service Worker no precarga ${file}`);
 }
+// Cambio 118: styles.css importa todas las hojas de css/ en orden y el Service Worker las precarga.
+{ const cssFiles = fs.readdirSync(path.join(root, 'css')).filter(f => f.endsWith('.css')).sort(); const main = readFile('styles.css');
+  assert.deepEqual([...main.matchAll(/@import url\('css\/([^']+)'\);/g)].map(m => m[1]), cssFiles, 'styles.css debe importar todas las hojas de css/ en orden.');
+  for (const f of cssFiles) assert.ok(sw.includes(`'./css/${f}'`), `El Service Worker no precarga css/${f}`); }
+// Cambio 117: todo módulo de src/ debe estar precargado por el Service Worker (si falta uno, la app no abre sin conexión).
+for (const file of fs.readdirSync(path.join(root, 'src')).filter(f => f.endsWith('.js'))) assert.ok(sw.includes(`'./src/${file}'`), `El Service Worker no precarga src/${file}`);
+// Cambio 117: ningún archivo de src/ vuelve a superar 40 KB salvo los pendientes de dividir y los de datos.
+const SIZE_EXCEPTIONS = new Set(['unifilar.js', 'dpms.js', 'unifilar-engine.js', 'labor-material-library-data.js']);
+for (const file of fs.readdirSync(path.join(root, 'src')).filter(f => f.endsWith('.js') && !SIZE_EXCEPTIONS.has(f))) assert.ok(fs.statSync(path.join(root, 'src', file)).size <= 40 * 1024, `src/${file} supera 40 KB: dividirlo antes de seguir agregando código.`);
 assert.match(sw, /key\.startsWith\(CACHE_PREFIX\)/, 'El Service Worker solo debe eliminar cachés propias.');
 assert.match(sw, /self\.skipWaiting\(\)/);
 assert.match(sw, /self\.clients\.claim\(\)/);
 
+const change89Css = read('styles.css');
+assert.match(change89Css, /@media\(max-width:900px\)[\s\S]*?\.top-actions\{width:100%/);
+assert.match(change89Css, /\.welcome-logo\{display:block/);
 const db = read('src/db.js');
 assert.match(db, /\.put\(value\)/, 'La persistencia debe guardar el valor sin normalización destructiva.');
 assert.doesNotMatch(db, /Math\.round\s*\(/, 'No debe existir redondeo global en la capa de persistencia.');
 assert.doesNotMatch(db, /openCursor\s*\(/, 'No debe reescribirse toda la base al abrirla.');
 assert.deepEqual(normalizeStoredValue({ powerFactor: 0.95, section: 0.75, voltage: 230.45 }), { powerFactor: 0.95, section: 0.75, voltage: 230.45 });
-assert.match(db, /const DB_VERSION = 10;/, 'No se debe incrementar el esquema si no hay cambios estructurales.');
+assert.match(db, /const DB_VERSION = 14;/, 'La versión del esquema sube de forma aditiva (v14 agrega la papelera).');
+for (const store of ['sync_state','sync_devices','sync_outbox','sync_conflicts']) assert.ok(db.includes(`contains('${store}')`), `Falta el almacén ${store}`);
+assert.match(read('src/sync.js'), /getOrCreateDevice/);
+assert.match(read('src/supabase-connection.js'), /auth\/v1\/health/);
+assert.match(read('src/supabase-auth.js'), /grant_type=password/);
+assert.match(read('src/supabase-auth.js'), /apply_sync_operation|workspace_members/);
+assert.ok(fs.existsSync(path.join(root,'supabase/migrations/20261201000300_sigestec_sync_rpc.sql')));
+const syncRpc = read('supabase/migrations/20261201000300_sigestec_sync_rpc.sql');
+assert.match(syncRpc, /create or replace function public\.apply_sync_operation/);
+assert.match(syncRpc, /pg_advisory_xact_lock/);
+assert.match(syncRpc, /sync_operation_receipts/);
+assert.match(syncRpc, /create or replace function public\.pull_sync_changes/);
+assert.match(syncRpc, /grant execute on function public\.apply_sync_operation/);
+assert.doesNotMatch(read('src/app.js'), /save-supabase-config|supabase-url|supabase-anon-key|supabase-login|supabase-create-workspace|Conexión con Supabase|Cuenta y espacio Electroclima/, 'La configuración y administración de Supabase no debe aparecer en Configuración.');
+// Cambio 119: Google vuelve a estar disponible (se había quitado en el Cambio 116), siempre con flujo PKCE.
+assert.match(read('src/app.js'), /Continuar con Google/); assert.match(read('src/app.js'), /access-google/); assert.match(read('src/app.js'), /account-google/);
+assert.match(read('src/app.js'), /Ingresar como invitado/);
+assert.ok(fs.existsSync(path.join(root,'supabase/migrations/20261201000100_sigestec_sync_foundation.sql')));
 
-const app = read('src/app.js');
-assert.match(app, /updateViaCache:\s*'none'/);
+const helpModule = read('src/help.js');
+assert.match(helpModule, /help-tour-completed/);
+assert.match(helpModule, /force=false/);
+assert.match(helpModule, /¿La sincronización entre dispositivos ya está disponible\?/);
+assert.match(helpModule, /Repetir recorrido inicial/);
+const change89App = read('src/app.js');
+assert.match(change89App, /showWelcomeTour\(root\)/);
+assert.match(change89App, /renderAccessGate/);
+assert.match(change89App, /Ingresar como invitado/);
+
+assert.match(change89App, /id === 'help'/);
+assert.match(index, /id="help-shortcut"/);
+assert.match(change89App, /updateViaCache:\s*'none'/);
+assert.match(index, /id="home-shortcut"/, 'La cabecera debe ofrecer acceso global al panel principal.');
 assert.match(index, /id="workspace-switcher"/, 'La cabecera debe incluir el selector persistente de oficio.');
-assert.match(app, /key:'workspaces'/, 'Los espacios de trabajo deben persistirse en settings sin migración.');
-assert.match(app, /normalizeWorkspaceConfig/, 'La selección de oficios debe normalizarse y garantizar un oficio activo.');
-assert.match(app, /data-active-trade/, 'Configuración debe permitir activar y desactivar oficios.');
-assert.match(app, /currentTrade/, 'Debe persistirse el oficio actualmente seleccionado.');
-assert.match(app, /renderLabor\(root,renderHome,\{tradeId:workspaceConfig\.currentTrade\}\)/, 'La navegación debe pasar el oficio activo al módulo de presupuestos.');
-assert.match(app, /area==='papers'.*Presupuestos/s, 'Cambiar el oficio dentro de Presupuestos debe refrescar el módulo.');
+assert.match(change89App, /key:'workspaces'/, 'Los espacios de trabajo deben persistirse en settings sin migración.');
+assert.match(change89App, /normalizeWorkspaceConfig/, 'La selección de oficios debe normalizarse.');
+assert.doesNotMatch(change89App, /t\.id==='electricity'\?'disabled'/, 'Electricidad debe ser seleccionable como los demás oficios.');
+assert.match(change89App, /data-active-trade/, 'Configuración debe permitir activar y desactivar oficios.');
+assert.match(read('src/jobs.js'), /captureDocumentSnapshot/, 'El paquete documental debe capturar una identidad de emisión.');
+assert.match(read('src/document-engine.js'), /schemaVersion: 1/, 'El motor documental debe versionar el snapshot de identidad.');
+assert.match(change89App, /currentTrade/, 'Debe persistirse el oficio actualmente seleccionado.');
+assert.match(change89App, /renderLabor\(root,renderHome,\{tradeId:(?:app\.)?workspaceConfig\.currentTrade\}\)/, 'La navegación debe pasar el oficio activo al módulo de presupuestos.');
+assert.match(change89App, /area==='papers'.*Presupuestos/s, 'Cambiar el oficio dentro de Presupuestos debe refrescar el módulo.');
 assert.match(read('src/jobs.js'), /gas:'Gas', construction:'Construcción', masonry:'Construcción'/, 'Los trabajos deben mostrar Gas y Construcción, conservando el alias histórico.');
 assert.match(read('src/labor.js'), /isElectricity\?catalog:\[\]/, 'El catálogo eléctrico no debe filtrarse a otros oficios.');
 assert.match(read('src/labor.js'), /tradeId:activeTradeId/, 'Los nuevos presupuestos y conceptos deben conservar su oficio.');
-assert.match(app, /registration\.update\(\)/);
-assert.match(app, /appVersion:'0\.5\.74'/);
-assert.match(app, /extractBrandPalette/);
-assert.match(app, /detectedColors/);
-assert.match(app, /palette\.logo/);
-assert.match(app, /data-color-role/);
-assert.match(app, /collision\.value=previous/, 'Al reasignar una función debe intercambiarse con la asignación anterior.');
-assert.match(app, /dataset\.previousRole/, 'Cada muestra debe recordar su función previa para permitir intercambios.');
-assert.match(app, /--accent-strong/);
-const papersCheck = app.indexOf("if (/presupuesto|document|expediente|carpeta de trabajo/.test(allText)) return 'papers';");
-const electricityCheck = app.indexOf("if (/medicion|inspeccion|ensayo|protocolo|dpms|cálculo|calculo|electricidad|trabajo ·/.test(allText)) return 'electricity';");
+assert.match(change89App, /registration\.update\(\)/);
+assert.match(change89App, /const personalName = identity\.name/);
+assert.match(change89App, /welcome-logo/);
+assert.doesNotMatch(change89App, /name="displayName"/, 'No debe mantenerse un tercer campo de nombre redundante.');
+assert.match(change89App, /extractBrandPalette/);
+assert.match(change89App, /detectedColors/);
+assert.match(change89App, /palette\.logo/);
+assert.match(change89App, /data-color-role/);
+assert.match(change89App, /collision\.value=previous/, 'Al reasignar una función debe intercambiarse con la asignación anterior.');
+assert.match(change89App, /dataset\.previousRole/, 'Cada muestra debe recordar su función previa para permitir intercambios.');
+assert.match(change89App, /--accent-strong/);
+const papersCheck = change89App.indexOf("if (/presupuesto|document|expediente|carpeta de trabajo/.test(allText)) return 'papers';");
+const electricityCheck = change89App.indexOf("if (/medicion|inspeccion|ensayo|protocolo|dpms|cálculo|calculo|electricidad|trabajo ·/.test(allText)) return 'electricity';");
 assert.ok(papersCheck >= 0 && papersCheck < electricityCheck, 'La navegación documental debe prevalecer sobre la palabra Electricidad en el subtítulo.');
 const jobs = read('src/jobs.js');
 assert.match(jobs, /tradeId:data\.specialty/, 'Cada trabajo nuevo debe guardar su oficio real, no forzarse a Electricidad.');
@@ -73,8 +130,8 @@ assert.match(jobs, /activeTrade/, 'La documentación debe respetar el oficio act
 assert.ok(jobs.indexOf('const activeTrade=workspace.currentTrade') < jobs.indexOf('const entries = ['), 'El oficio activo debe inicializarse antes de filtrar documentación.');
 assert.match(jobs, /job-trade-filter/, 'La lista de trabajos debe permitir filtrar por oficio.');
 assert.match(jobs, /get\('settings','workspaces'\)/, 'Los formularios de trabajo deben leer los oficios activos.');
-assert.match(app, /value\.customPalette\.contrast/, 'Debe adaptar paletas guardadas en versiones anteriores.');
-assert.doesNotMatch(app, /normalizeStoredValue/);
+assert.match(change89App, /value\.customPalette\.contrast/, 'Debe adaptar paletas guardadas en versiones anteriores.');
+assert.doesNotMatch(change89App, /normalizeStoredValue/);
 
 // Comprueba que todas las importaciones relativas apunten a archivos existentes.
 for (const file of fs.readdirSync(path.join(root, 'src')).filter(f => f.endsWith('.js'))) {
@@ -86,7 +143,7 @@ for (const file of fs.readdirSync(path.join(root, 'src')).filter(f => f.endsWith
 }
 
 assert.deepEqual(normalizeWorkspaceConfig({activeTrades:['electricity','air_conditioning','bad','refrigeration'],currentTrade:'air_conditioning'}),{activeTrades:['electricity','refrigeration'],currentTrade:'refrigeration'});
-assert.deepEqual(normalizeWorkspaceConfig({activeTrades:[],currentTrade:'plumbing'}),{activeTrades:['electricity'],currentTrade:'electricity'});
+assert.deepEqual(normalizeWorkspaceConfig({activeTrades:[],currentTrade:'plumbing'}),{activeTrades:[],currentTrade:''});
 assert.equal(tradeLabel('masonry'),'Construcción','Los registros históricos de albañilería deben agruparse en Construcción.');
 assert.equal(tradeLabel('air_conditioning'),'Refrigeración','El identificador histórico debe mostrarse como Refrigeración.');
 assert.equal(getJobTradeId({specialty:'air_conditioning',tradeId:'electricity'}),'refrigeration','Los trabajos históricos de aire acondicionado se agrupan en Refrigeración.');
@@ -107,3 +164,280 @@ const labor = read('src/labor.js');
 assert.match(labor, /<\/section><\/section>`:''}\s*<aside/, 'La sección de referencias debe cerrar su condición antes del panel del presupuesto.');
 assert.match(labor, /function printQuote\(q,region,clients,properties,jobs=\[\],tradeId='electricity'\)/, 'La impresión debe recibir el oficio sin depender del ámbito de renderLabor.');
 assert.match(labor, /const isElectricity=activeTrade==='electricity'/, 'La impresión debe determinar su oficio dentro de su propio ámbito.');
+
+
+// Cambio 86: identidad comercial con logotipo independiente de la paleta visual.
+assert.match(change89App, /identity-logo-file/);
+assert.match(change89App, /identity-logo-remove/);
+assert.match(change89App, /const logo=canvas\.toDataURL\('image\/png'\)/);
+assert.match(change89App, /key:'identity',value:identity/);
+assert.match(change89App, /const submitted=Object\.fromEntries\(new FormData\(form\)\)/);
+assert.match(change89App, /delete identity\.logo/);
+assert.match(change89App, /file\.size>5\*1024\*1024/);
+assert.match(change89App, /maxSide=1200/);
+assert.match(read('styles.css'), /identity-logo-preview/);
+
+// Cambio 87: el logo institucional debe mostrarse en la cabecera global y actualizarse al quitarlo.
+assert.match(change89App, /function updateBrand\(identity = \{\}\)/);
+assert.match(change89App, /updateBrand\(identity\);/);
+assert.match(read('styles.css'), /\.business-logo\{display:block/);
+assert.match(read('styles.css'), /object-fit:contain/);
+
+assert.match(change89App, /const personalName = identity\.name \|\| identity\.tradeName/);
+assert.match(change89App, /const businessName = identity\.tradeName/);
+assert.doesNotMatch(change89App, /name="displayName"/, 'La configuración no debe pedir un tercer nombre redundante.');
+assert.match(change89App, /button class="primary" type="submit">Guardar cambios/);
+assert.match(change89App, /const saved=await get\('settings','identity'\)/, 'El guardado debe verificar la persistencia.');
+assert.match(change89Css, /\.topbar #settings-shortcut\{grid-column:3;grid-row:1/);
+assert.match(change89Css, /\.topbar \.workspace-control\{grid-column:1 \/ 4;grid-row:2/);
+
+// Cambio 91: acceso global Inicio en cabecera y Atrás contextual en pantallas internas.
+assert.match(index, /id="home-shortcut"/, 'La cabecera debe ofrecer acceso global al panel principal.');
+assert.match(change89App, /if \(root\.querySelector\('\.welcome'\)\) return/, 'El panel principal no debe mostrar navegación Atrás/Inicio.');
+assert.match(change89App, /data-nav-back/, 'Las pantallas internas deben conservar navegación Atrás.');
+assert.doesNotMatch(change89App, /data-nav-root/, 'La navegación contextual no debe duplicar el acceso global Inicio.');
+assert.match(change89App, /legacy\.click\(\); else renderHome\(\)/, 'Atrás debe priorizar la navegación propia de cada módulo.');
+
+// Cambio 94: presupuestos y materiales consumen el motor documental común.
+const laborDocs = read('src/labor.js');
+assert.match(laborDocs, /from '\.\/document-engine\.js'/, 'Presupuestos y materiales deben importar el motor documental común.');
+assert.match(laborDocs, /captureDocumentSnapshot\(identityRecord\?\.value\|\|\{\},'material-list'\)/);
+assert.match(laborDocs, /captureDocumentSnapshot\(identityRecord\?\.value\|\|\{\},'quote'\)/);
+assert.match(laborDocs, /documentBrandMarkup\(snapshot,'Listado de materiales'\)/);
+assert.match(laborDocs, /documentBrandMarkup\(documentSnapshot\)/);
+assert.match(laborDocs, /documentFooterMarkup\(snapshot\)/);
+assert.match(laborDocs, /documentFooterMarkup\(documentSnapshot\)/);
+assert.ok(laborDocs.indexOf('const w=openDocumentPrintWindow()') < laborDocs.indexOf("const identityRecord=await get('settings','identity')", laborDocs.indexOf('async function printMaterialList')), 'La ventana de materiales debe abrirse antes de la lectura asíncrona.');
+const quoteStart = laborDocs.indexOf('async function printQuote');
+const quoteEnd = laborDocs.indexOf('function rootQuoteNotes()', quoteStart);
+const quoteBody = laborDocs.slice(quoteStart, quoteEnd);
+assert.equal((quoteBody.match(/const w=openDocumentPrintWindow\(\)/g)||[]).length, 1, 'La impresión de presupuestos debe abrir una única ventana mediante el motor común.');
+assert.ok(laborDocs.indexOf('const w=openDocumentPrintWindow()', quoteStart) < laborDocs.indexOf("const identityRecord=await get('settings','identity')", quoteStart), 'La ventana de presupuesto debe abrirse antes de la lectura asíncrona.');
+
+
+// Cambio 95: limpieza de encabezados y eliminación de identificadores internos en PDFs.
+const jobsDocs = read('src/jobs.js');
+assert.doesNotMatch(quoteBody, /Para Chubut y Río Negro se presentan valores regionales estimativos/, 'El PDF de presupuesto no debe incluir justificaciones regionales sobre los valores.');
+assert.match(quoteBody, /Los valores de mano de obra son orientativos y pueden variar/, 'El PDF de presupuesto debe aclarar de forma general que los valores son orientativos.');
+assert.match(quoteBody, /documentBrandMarkup\(documentSnapshot\)/, 'El presupuesto debe mostrar una única marca sin subtítulo redundante.');
+assert.doesNotMatch(jobsDocs, /DOCUMENTACIÓN TÉCNICA · ELECTRICIDAD/, 'El paquete técnico no debe duplicar el título de documentación técnica en la cabecera.');
+assert.doesNotMatch(jobsDocs, /record-reference|Registro \$\{esc\((?:e|r)\.id\)\}/, 'Los PDF no deben exponer UUID internos como registros.');
+assert.match(read('sw.js'), /sigestec-shell-v127/);
+
+// Cambio 96: configuración común de papel, orientación y márgenes en todas las salidas PDF.
+const printEngine=read('src/document-engine.js');
+assert.match(printEngine,/openDocumentPrintWindow/);
+assert.match(printEngine,/renderDocumentPrint/);
+assert.match(printEngine,/sp-paper/);
+assert.match(printEngine,/sp-orientation/);
+assert.match(printEngine,/sp-margin/);
+assert.match(printEngine,/window\.open\(window\.location\.href, '_blank'\)/,'La vista de impresión debe abrirse sobre una URL de SIGESTEC y evitar about:blank.');
+assert.match(jobsDocs,/renderDocumentPrint\(w,html/,'La documentación técnica debe usar el motor de impresión común.');
+assert.match(read('src/dpms.js'),/renderDocumentPrint/);
+assert.match(read('src/srt.js'),/renderDocumentPrint/);
+assert.match(read('src/jobs.js'),/Informe de demanda/,'DPMS debe usar un título alternativo descriptivo cuando no hay título personalizado.');
+
+// Cambio 97: mediciones vinculadas directamente a cliente e inmueble; el trabajo es opcional.
+assert.match(jobsDocs,/function chooseContextForMeasurement/,'El alta de ensayos debe solicitar cliente e inmueble, no exigir una carpeta de trabajo.');
+assert.match(jobsDocs,/Trabajo \(opcional\)/,'La asociación a un trabajo debe ser opcional.');
+assert.match(jobsDocs,/name=\"clientId\"/,'El formulario de medición debe permitir seleccionar el cliente.');
+assert.match(jobsDocs,/name=\"propertyId\"/,'El formulario de medición debe permitir seleccionar el inmueble.');
+assert.match(jobsDocs,/clientId:data\.clientId\|\|null/,'El registro debe persistir el vínculo directo con el cliente.');
+assert.match(jobsDocs,/propertyId:data\.propertyId\|\|null/,'El registro debe persistir el vínculo directo con el inmueble.');
+assert.match(jobsDocs,/clientMap\.get\(r\.clientId\|\|job\.clientId\)/,'La exportación debe resolver primero el cliente directo y mantener compatibilidad con registros históricos.');
+assert.match(jobsDocs,/propertyMap\.get\(r\.propertyId\|\|job\.propertyId\)/,'La exportación debe resolver primero el inmueble directo y mantener compatibilidad histórica.');
+assert.match(jobsDocs,/showMeasurementDetail\(root,jobMap\.get\(record\.jobId\)\|\|null/,'Los ensayos sin trabajo deben poder abrirse desde el historial.');
+assert.match(read('src/clients.js'),/allMeasurements\.filter\(x => x\.clientId === id \|\| propertyIds\.has\(x\.propertyId\) \|\| jobIds\.has\(x\.jobId\)\)/,'La ficha del cliente debe contar mediciones vinculadas directamente.');
+assert.match(read('src/properties.js'),/allMeasurements\.filter\(x => x\.propertyId === id \|\| jobIds\.has\(x\.jobId\)\)/,'La ficha del inmueble debe contar mediciones vinculadas directamente.');
+assert.match(db,/const DB_VERSION = 14;/,'La versión actual incorpora almacenes locales de sincronización.');
+
+// Cambio 98: exportación integral por expediente, cliente e inmueble, con identidad profesional arriba y firma libre abajo.
+assert.match(jobsDocs,/exportRelatedDocuments\(\{jobId:job\.id\}\)/,'La carpeta de trabajo debe permitir exportar toda su documentación.');
+assert.match(read('src/clients.js'),/exportRelatedDocuments\(\{clientId:id\}\)/,'La exportación integral debe poder acotarse al cliente.');
+assert.match(read('src/properties.js'),/exportRelatedDocuments\(\{propertyId:id\}\)/,'La exportación integral debe poder acotarse al inmueble.');
+assert.match(jobsDocs,/kind:'quote'/,'El paquete integral debe incluir presupuestos.');
+assert.match(jobsDocs,/kind:'material-list'/,'El paquete integral debe incluir listados de materiales.');
+assert.match(jobsDocs,/professional-data/,'Los datos del profesional y la empresa deben ubicarse en la zona superior.');
+assert.match(jobsDocs,/Firma y aclaración/,'La zona inferior debe conservar únicamente la firma y fecha.');
+assert.match(read('src/clients.js'),/exportRelatedDocuments/);
+assert.match(read('src/properties.js'),/exportRelatedDocuments/);
+
+// Cambio 99: biblioteca completa e historial documental persistente.
+const db99=read('src/db.js');
+assert.match(db99,/createObjectStore\('document_archives'/);
+assert.match(db99,/createObjectStore\('document_archives'/);
+const engine99=read('src/document-engine.js');
+assert.match(engine99,/archiveDocument\(archiveRecord\)/); // Cambio 108: el historial se guarda sin copias idénticas
+const jobs99=read('src/jobs.js');
+assert.match(jobs99,/kind:'quote'/);
+assert.match(jobs99,/kind:'material-list'/);
+assert.match(jobs99,/all\('document_archives'\)/);
+assert.match(read('src/db.js'), /createIndex\('clientId'/, 'El historial debe poder consultarse por cliente.');
+assert.match(read('src/db.js'), /createIndex\('propertyId'/, 'El historial debe poder consultarse por inmueble.');
+assert.match(read('src/document-engine.js'), /identitySnapshot: defaults\.identitySnapshot/);
+assert.match(read('src/document-engine.js'), /sourceRecordId: defaults\.sourceRecordId/);
+assert.match(read('src/jobs.js'), /option value="quote"/);
+assert.match(read('src/jobs.js'), /option value="material-list"/);
+assert.match(read('src/jobs.js'), /option value="archive"/);
+
+const unifilar = read('src/unifilar.js');
+assert.match(unifilar,/export function validateUnifilar/);
+assert.match(unifilar,/unifilar_configs/);
+assert.match(unifilar,/disabled=!result.valid/);
+assert.match(change89App,/open-unifilar/);
+assert.match(db,/const DB_VERSION = 14;/);
+
+const invalidUnifilar = validateUnifilar({}, { result: { circuitDetails: [] } });
+assert.equal(invalidUnifilar.valid, false, 'No debe habilitarse un esquema sin datos complementarios.');
+assert.ok(invalidUnifilar.errors.length >= 10, 'Debe informar los datos faltantes de alimentación, PAT y DPMS.');
+const validConfig = { supplyProtection:40, feederSection:10, feederLength:25, feederMaterial:'Cobre', feederInstallation:'Aéreo', mainIDCurrent:25, earthSystem:'TT', earthConductor:6, earthElectrodeType:'Jabalina', earthElectrodeLength:2, earthElectrodeCount:1, earthResistance:20, earthMeasurementDate:'2026-12-01', circuits:[{name:'IUG 1',breaker:10,section:1.5,protection:'ID 1',symbol:'lamp'}] };
+assert.equal(validateUnifilar(validConfig,{result:{circuitDetails:[{}]}}).valid,true,'Debe habilitarse con todos los datos obligatorios completos.');
+
+// El unifilar recupera TP–TS del DPMS exacto sin pisar valores manuales.
+const feederSettings=[{key:'voltage-drop:job-1',value:[{id:'vd-1',input:{installation:'aerial',distance:25},result:{dpms:{recordId:'dpms-1'},protection:{rating:40},cu:{section:10},al:{section:16}}}]}];
+assert.deepEqual(resolveFeederData({feederMaterial:'Cobre'},feederSettings,'job-1','dpms-1'),{feederMaterial:'Cobre',supplyProtection:'40',feederSection:'10',feederLength:'25',feederInstallation:'Aéreo'});
+assert.equal(resolveFeederData({feederMaterial:'Aluminio'},feederSettings,'job-1','dpms-1').feederSection,'16');
+assert.equal(resolveFeederData({feederMaterial:'Cobre',feederSection:'6',feederLength:'12'},feederSettings,'job-1','dpms-1').feederSection,'6','No debe sobrescribir una sección manual.');
+assert.equal(resolveFeederData({},feederSettings,'job-otro','dpms-1').feederSection,undefined,'No debe vincular datos de otro trabajo.');
+
+// Cambio 103: respaldo verificable, compatibilidad y revisión de integridad.
+assert.match(change89App, /formatVersion:2/);
+assert.match(change89App, /SHA-256/);
+assert.match(change89App, /verifyBackupIntegrity/);
+assert.match(change89App, /validateBackupStructure/);
+assert.match(change89App, /previo-restauracion/);
+assert.match(change89App, /checkDataIntegrity/);
+assert.match(change89App, /formatVersion===1/);
+assert.match(index, /application-version\" content=\"0\.6\.13/);
+console.log('OK: respaldo SHA-256, validación previa, compatibilidad v1 y revisión de integridad.');
+
+const hardening = read('supabase/migrations/20261201000200_sigestec_rls_hardening.sql');
+assert.match(hardening, /trg_workspace_owner_membership/);
+assert.match(hardening, /revoke insert, update, delete on public\.sync_records/);
+assert.match(hardening, /revoke insert, update, delete on public\.workspace_members/);
+assert.match(read('docs/CAMBIO-105-ENDURECIMIENTO-SUPABASE.md'), /No se transmiten datos/);
+console.log('OK: endurecimiento estático de permisos Supabase.');
+
+// Papelera (Cambio 108): almacén aditivo, incluido en el respaldo como opcional en cualquier versión de formato.
+assert.ok(db.includes("contains('trash')"), 'Falta el almacén trash.');
+assert.match(db, /onversionchange/, 'La conexión debe cerrarse ante un cambio de versión para no bloquear actualizaciones.');
+assert.match(db, /export async function transact/, 'Falta el helper de transacciones atómicas.');
+const appSource = read('src/app.js');
+assert.match(appSource, /BACKUP_STORES = \[[^\]]*'trash'\]/, 'La papelera debe incluirse en el respaldo.');
+assert.match(appSource, /name==='trash'\)\) continue/, 'Los respaldos v2 anteriores (sin papelera) deben seguir pudiendo restaurarse.');
+console.log('OK: papelera (almacén aditivo, conexión única, transacciones atómicas, compatibilidad de respaldos).');
+
+// Papelera (Cambio 108 parte 2): ninguna acción "Eliminar" de los módulos borra directamente; todas pasan por la papelera.
+for (const [file, store] of [['src/jobs.js', 'measurements'], ['src/srt.js', 'srt_protocols'], ['src/instruments.js', 'instruments'], ['src/labor.js', 'labor_custom_items'], ['src/labor.js', 'material_lists'], ['src/labor.js', 'labor_quotes'], ['src/dpms.js', 'dpms_calculations']]) {
+  assert.doesNotMatch(read(file), new RegExp(`remove\\('${store}'`), `${file} todavía borra ${store} sin pasar por la papelera.`);
+}
+assert.doesNotMatch(read('src/labor.js'), /remove\('materials',b\.dataset/, 'Eliminar material de la biblioteca debe pasar por la papelera.');
+assert.doesNotMatch(read('src/dpms.js'), /Eliminar definitivamente SOLO este dimensionamiento/, 'El dimensionamiento TP–TS debe pasar por la papelera.');
+for (const [file, kind] of [['src/jobs.js', 'measurement'], ['src/srt.js', 'srt'], ['src/instruments.js', 'instrument'], ['src/labor.js', 'customItem'], ['src/labor.js', 'material'], ['src/labor.js', 'materialList'], ['src/labor.js', 'quote'], ['src/dpms.js', 'dpms'], ['src/dpms.js', 'voltageDrop'], ['src/unifilar.js', 'unifilar']]) {
+  assert.match(read(file), new RegExp(`moveToTrash\\('${kind}'`), `${file} no envía ${kind} a la papelera.`);
+}
+assert.match(appSource, /\{id:'trash', title:'Papelera'/, 'Falta la entrada Papelera en el menú principal.');
+assert.match(read('sw.js'), /'\.\/src\/trash-ui\.js'/);
+console.log('OK: papelera conectada en todos los módulos y en el menú principal.');
+
+// Cambio 108 parte 3: el historial de documentos no se duplica y todo documento se puede eliminar; borradores del unifilar.
+const docEngine = read('src/document-engine.js');
+assert.match(docEngine, /archiveDocument\(archiveRecord\)/, 'El historial debe guardarse sin duplicar copias idénticas.');
+assert.match(docEngine, /defaults\.archive !== false/, 'Reabrir una copia histórica no debe crear otra.');
+const jobsSrc = read('src/jobs.js');
+assert.match(jobsSrc, /archive:false/, 'Abrir una copia histórica debe pasar archive:false.');
+assert.match(jobsSrc, /data-document-delete/, 'Cada documento de la documentación debe poder eliminarse.');
+assert.match(jobsSrc, /document-delete-selected/); assert.match(jobsSrc, /trashDuplicateArchives/);
+const uniSrc = read('src/unifilar.js');
+for (const id of ['unifilar-save', 'unifilar-discard', 'unifilar-delete', 'unifilar-purge']) assert.ok(uniSrc.includes(`id="${id}"`), `Falta el botón ${id}.`);
+assert.doesNotMatch(uniSrc, /unifilar-add-circuit'\)\.onclick=async\(\)=>\{[^}]*put\('unifilar_configs'/, 'Agregar circuito no debe guardar solo.');
+console.log('OK: historial sin copias repetidas, eliminar documentos y borradores del unifilar.');
+
+// Cambio 108 parte 4: tableros editables del unifilar (las pruebas de comportamiento están en tests/unifilar-config.test.mjs).
+for (const name of ['migrateConfig', 'mergeCircuits', 'dpmsChanges', 'rcdCoordination', 'buildEngineModel']) assert.match(uniSrc, new RegExp(`export function ${name}`), `Falta ${name}.`);
+assert.match(uniSrc, /id="unifilar-add-rcd"/); assert.match(uniSrc, /data-field="tpRcdEnabled"/); assert.match(uniSrc, /data-field="tsMainEnabled"/);
+assert.doesNotMatch(uniSrc, /sensitivity:30,/, 'La sensibilidad no puede estar fija en el código.');
+console.log('OK: tableros editables del unifilar.');
+
+// Cambio 108 parte 5 (v0.6.0): instalación real (pruebas de comportamiento en tests/unifilar-config.test.mjs y tests/e2e-instalacion-real.cjs).
+const engSrc = read('src/unifilar-engine.js');
+assert.match(engSrc, /ENGINE_VERSION = '1\.1\.0'/, 'El motor debe ser v1.1.0.');
+for (const t of ['transfer', 'spd', 'voltageProtector', 'terminal']) assert.match(engSrc, new RegExp(`'${t}'`), `El motor no conoce ${t}.`);
+for (const name of ['splitCircuit', 'unsplitCircuit', 'proposeDistribution']) assert.match(uniSrc, new RegExp(`export function ${name}`), `Falta ${name}.`);
+assert.match(uniSrc, /export const COMPONENT_TYPES/); assert.match(uniSrc, /id="unifilar-propose"/); assert.match(uniSrc, /data-add-comp=/); assert.match(uniSrc, /data-field="tsBusLabel"/);
+assert.doesNotMatch(read('src/dpms.js'), /unifilar-engine|COMPONENT_TYPES/, 'El motor DPMS no se toca.');
+console.log('OK: instalación real del unifilar (motor 1.1.0, distribución editable y componentes).');
+
+// Cambio 108 cierre (v0.6.1): revisión orientativa según AEA 90364 (pruebas de comportamiento en tests/aea-review.test.mjs).
+const aeaSrc = read('src/aea-review.js');
+for (const name of ['aeaReview', 'rcdTripLimits', 'insulationReference', 'measurementConsistency']) assert.match(aeaSrc, new RegExp(`export function ${name}`), `Falta ${name}.`);
+assert.ok(read('sw.js').includes("'./src/aea-review.js'"), 'El Service Worker debe precargar aea-review.js.');
+assert.doesNotMatch(aeaSrc, /\bcumple\b/i, 'La revisión AEA nunca afirma que algo cumple.');
+assert.match(uniSrc, /aeaReview\(config,dpms\)/); assert.match(read('src/jobs.js'), /measurementConsistency\(type,t\)/);
+assert.doesNotMatch(read('src/dpms.js'), /aea-review/, 'El motor DPMS no se toca.');
+console.log('OK: revisión orientativa según AEA 90364 (unifilar y mediciones).');
+
+// Cambio 109 (v0.6.2): copia de respaldo automática en mediciones, SRT, presupuestos y listados (pruebas con clics en tests/e2e-autoguardado.cjs).
+const fa = read('src/form-autosave.js');
+for (const name of ['readAutosave', 'writeAutosave', 'clearAutosave', 'createAutosaver', 'bindRecoverBar']) assert.match(fa, new RegExp(`export (async )?function ${name}`), `Falta ${name}.`);
+assert.ok(read('sw.js').includes("'./src/form-autosave.js'"), 'El Service Worker debe precargar form-autosave.js.');
+for (const [file, module] of [['src/jobs.js', 'measurement'], ['src/srt.js', 'srt'], ['src/labor.js', 'quote'], ['src/labor.js', 'material-list']]) assert.match(read(file), new RegExp(`autosaveKeyFor\\('${module}'`), `${file}: falta la copia de respaldo de ${module}.`);
+assert.doesNotMatch(read('src/db.js'), /form-autosave/, 'La copia de respaldo usa settings: sin almacenes nuevos.');
+assert.match(read('src/db.js'), /DB_VERSION = 14/, 'Sin migración: DB_VERSION sigue en 14.');
+console.log('OK: copia de respaldo automática en mediciones, SRT, presupuestos y listados.');
+
+// Cambio 110 (v0.6.3): TSG, 2.º TS y subtableros + prueba de TS trifásico con transferencia tetrapolar
+// (pruebas de comportamiento en tests/unifilar-boards.test.mjs y tests/e2e-tableros-multiples.cjs).
+const ub = read('src/unifilar-boards.js');
+for (const fn of ['resolveBoards', 'validateBoards', 'boardOfRcd', 'boardOfCircuit', 'boardKind', 'feedsFrom', 'newBoard']) assert.match(ub, new RegExp(`export (const|function) ${fn}\\b`), `unifilar-boards.js: falta ${fn}.`);
+assert.ok(read('sw.js').includes("'./src/unifilar-boards.js'"), 'El Service Worker debe precargar unifilar-boards.js.');
+assert.match(read('src/unifilar.js'), /Agregar TSG/, 'El editor del unifilar debe ofrecer agregar un TSG.');
+assert.doesNotMatch(ub, /\bcumple\b/i, 'Nunca declarar cumplimiento.');
+assert.match(read('src/db.js'), /DB_VERSION = 14/, 'Sin migración: DB_VERSION sigue en 14.');
+console.log('OK: TSG, 2.º TS y subtableros (v0.6.3).');
+
+// Cambio 114: el rol de plataforma debe depender de autorización SQL y MFA AAL2.
+const platformSql = read('supabase/migrations/20261205000400_sigestec_platform_owner_security.sql');
+assert.match(platformSql, /create table if not exists public\.platform_admins/);
+assert.match(platformSql, /revoke all on public\.platform_admins from public, anon, authenticated/);
+assert.match(platformSql, /auth\.jwt\(\)->>'aal'.*'aal2'/s);
+assert.match(platformSql, /RESERVED_WORKSPACE_NAME/);
+assert.match(platformSql, /owner_id is distinct from auth\.uid\(\)/);
+assert.match(read('src/supabase-auth.js'), /get_my_platform_access/);
+assert.match(read('src/supabase-auth.js'), /factors/);
+assert.match(read('src/app.js'), /renderPlatformAdmin/);
+assert.match(read('src/app.js'), /verifyPlatformTotp/);
+assert.match(read('docs/CAMBIO-114-SEGURIDAD-PLATAFORMA.md'), /CORREO_PROPIETARIO_ELECTROCLIMA/);
+
+
+// Cambio 116: acceso permanente desde cualquier sesión sin borrar datos locales.
+assert.match(index, /id="account-shortcut"/);
+assert.match(read('src/app.js'), /id === 'account'/);
+assert.match(read('src/app.js'), /async function renderAccountAccess/);
+assert.match(read('src/app.js'), /requestPasswordReset/);
+assert.match(read('src/app.js'), /await signOut\(\)/);
+assert.match(read('src/app.js'), /access-mode',value:'guest'/);
+assert.match(read('src/supabase-auth.js'), /export async function signOut/);
+assert.match(read('src/supabase-auth.js'), /export async function requestPasswordReset/);
+assert.match(read('docs/CAMBIO-116-ACCESO-PERMANENTE-CUENTA.md'), /No se modifica ninguna política ni migración SQL/);
+console.log('OK: acceso permanente, login/alta/recuperación, cierre de sesión y conservación local (verificación estática).');
+
+// Cambio 119 (v0.6.12): Google con PKCE, botón de cuenta en la cabecera y contraseña visible.
+{ const auth = read('src/supabase-auth.js'), appAll = read('src/app.js');
+  assert.match(auth, /code_challenge_method:'s256'/); assert.match(auth, /grant_type=pkce/); assert.match(auth, /auth_code:code, code_verifier:pending\.verifier/);
+  assert.doesNotMatch(auth, /client_secret|service_role/i, 'El navegador no debe contener secretos.');
+  assert.match(auth, /\/auth\/v1\/settings/, 'Antes de redirigir, verificar que Google esté habilitado en Supabase.');
+  assert.match(appAll, /completeOAuthRedirect\(\)/); assert.match(appAll, /cleanOAuthParams\(\)/);
+  assert.match(appAll, /password-toggle/); assert.match(appAll, /'Mi perfil' : 'Ingresar'/);
+  assert.doesNotMatch(index, /♙/, 'El botón de cuenta ya no usa el símbolo anterior.'); assert.match(index, /class="icon-button account-button" id="account-shortcut"/);
+  console.log('OK: Google (PKCE), botón Ingresar/Mi perfil y mostrar contraseña (verificación estática).'); }
+
+// Cambio 120 (v0.6.13): eliminar la propia cuenta.
+{ const sql = read('supabase/migrations/20261207000500_sigestec_delete_account.sql'), appAll = read('src/app.js'), auth = read('src/supabase-auth.js');
+  assert.match(sql, /security definer/); assert.match(sql, /set search_path = ''/); assert.match(sql, /caller uuid := auth\.uid\(\)/);
+  assert.doesNotMatch(sql, /delete_my_account\([^)]*uuid/, 'La función no debe recibir el id de otro usuario.');
+  assert.match(sql, /platform_admins/); assert.match(sql, /confirmation is distinct from 'ELIMINAR'/);
+  assert.match(sql, /revoke all on function public\.delete_my_account\(text\) from public, anon;/); assert.match(sql, /grant execute on function public\.delete_my_account\(text\) to authenticated;/);
+  assert.match(auth, /\/rest\/v1\/rpc\/delete_my_account/); assert.match(appAll, /account-delete-confirm/); assert.match(appAll, /wipeLocalData/);
+  assert.match(read('privacidad.html'), /Eliminar mi cuenta/); assert.match(appAll, /privacidad\.html/);
+  console.log('OK: eliminar cuenta (función segura, confirmación escrita, datos locales opcionales) y política de privacidad enlazada.'); }

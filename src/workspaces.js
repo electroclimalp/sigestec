@@ -11,9 +11,8 @@ const TRADE_IDS = new Set(TRADE_CATALOG.map(item=>item.id));
 export function normalizeWorkspaceConfig(value={}) {
   const source=Array.isArray(value.activeTrades)?value.activeTrades:['electricity'];
   const activeTrades=[...new Set(source.map(canonicalTradeId).filter(id=>TRADE_IDS.has(id)))];
-  if(!activeTrades.length)activeTrades.push('electricity');
   const requested=canonicalTradeId(value.currentTrade);
-  const currentTrade=activeTrades.includes(requested)?requested:activeTrades[0];
+  const currentTrade=activeTrades.includes(requested)?requested:(activeTrades[0]||'');
   return {activeTrades,currentTrade};
 }
 export function tradeLabel(id){

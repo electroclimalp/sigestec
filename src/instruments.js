@@ -1,4 +1,5 @@
 import { all, put, remove } from './db.js';
+import { moveToTrash } from './trash-ui.js';
 const esc = v => String(v ?? '').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const categories = [
  ['pat','Telurímetro / PAT'],['insulation','Megóhmetro'],['rcd','Comprobador de diferenciales'],['continuity','Continuidad'],['voltage','Multímetro'],['clamp','Pinza amperométrica'],['phase','Secuencia de fases'],['hvac','Instrumentos de climatización'],['other','Otros']
@@ -12,7 +13,7 @@ export async function renderInstruments(root, back=()=>{}) {
  root.querySelector('#back-instruments').onclick=back; root.querySelector('#new-instrument').onclick=()=>editInstrument(root,null,()=>renderInstruments(root,back));
  root.querySelectorAll('[data-edit-instrument]').forEach(b=>b.onclick=()=>editInstrument(root,records.find(x=>x.id===b.dataset.editInstrument),()=>renderInstruments(root,back)));
  root.querySelectorAll('[data-toggle-instrument]').forEach(b=>b.onclick=async()=>{const r=records.find(x=>x.id===b.dataset.toggleInstrument);if(!r)return;r.active=r.active===false; r.updatedAt=new Date().toISOString();await put('instruments',r);renderInstruments(root,back);});
- root.querySelectorAll('[data-delete-instrument]').forEach(b=>b.onclick=async()=>{const r=records.find(x=>x.id===b.dataset.deleteInstrument);if(r&&confirm(`¿Eliminar «${r.name}» de la biblioteca? Las mediciones anteriores conservarán su identificación histórica.`)){await remove('instruments',r.id);renderInstruments(root,back);}});
+ root.querySelectorAll('[data-delete-instrument]').forEach(b=>b.onclick=async()=>{const r=records.find(x=>x.id===b.dataset.deleteInstrument);if(r&&await moveToTrash('instrument',r.id,`«${r.name}» de la biblioteca`,{note:'Las mediciones anteriores conservarán su identificación histórica.'}))renderInstruments(root,back);});
 }
 function editInstrument(root,record,done){
  const v=record||{}, overlay=document.createElement('div');overlay.className='modal-backdrop';

@@ -1,0 +1,362 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><title>Pruebas de la papelera · SIGESTEC</title>
+<style>body{font:14px Arial,sans-serif;margin:16px;color:#17324d}.ok{color:#166534}.fail{color:#b91c1c;font-weight:700}li{margin:3px 0}#ui{display:none}pre{background:#f3f6fa;padding:8px;white-space:pre-wrap}</style></head>
+<body><h1>Pruebas de la papelera</h1>
+<p>Usan una base de datos descartable (<code>sigestec-trash-test-…</code>) que se borra al terminar. No tocan los datos reales de SIGESTEC.</p>
+<ul id="log"></ul><p id="summary"><b>Ejecutando…</b></p><div id="ui" class="panel"></div>
+<script type="module">
+import * as DB from '../src/db.js';
+import * as T from '../src/trash.js';
+import { renderTrash, moveToTrash } from '../src/trash-ui.js';
+import { archiveDocument, archiveFingerprint } from '../src/document-engine.js';
+
+const NAME = 'sigestec-trash-test-' + Date.now();
+DB.useDatabase(NAME);
+const { put, get, all, remove, transact, reqp } = DB;
+const log = document.getElementById('log'); const results = [];
+const sort = v => Array.isArray(v) ? v.map(sort) : v && typeof v === 'object' ? Object.fromEntries(Object.keys(v).sort().map(k => [k, sort(v[k])])) : v;
+const same = (a, b) => JSON.stringify(sort(a)) === JSON.stringify(sort(b));
+const assert = (cond, msg) => { if (!cond) throw new Error(msg || 'aserción falsa'); };
+const eq = (a, b, msg) => assert(same(a, b), `${msg || 'distinto'}: esperado ${JSON.stringify(b)} · obtenido ${JSON.stringify(a)}`);
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+async function test(name, fn) {
+  try { await fn(); results.push({ name, ok: true }); log.insertAdjacentHTML('beforeend', `<li class="ok">✔ ${name}</li>`); }
+  catch (e) { results.push({ name, ok: false, error: String(e.message || e) }); log.insertAdjacentHTML('beforeend', `<li class="fail">✘ ${name}<pre>${String(e.stack || e)}</pre></li>`); }
+}
+
+const STORES = ['clients', 'properties', 'jobs', 'dpms_calculations', 'measurements', 'srt_protocols', 'instruments', 'materials', 'material_lists', 'labor_custom_items', 'labor_quotes', 'unifilar_configs', 'settings', 'document_archives', 'trash'];
+async function wipe() { await transact(STORES, 'readwrite', s => { STORES.forEach(n => s[n].clear()); }); }
+const snapshot = async () => Object.fromEntries(await Promise.all(STORES.map(async n => [n, await all(n)])));
+async function seed() {
+  await wipe();
+  const rows = {
+    clients: [{ id: 'c1', name: 'Laura Garaycochea', createdAt: '2026-01-01' }, { id: 'c2', name: 'Cliente sin nada' }],
+    properties: [{ id: 'p1', clientId: 'c1', name: 'Terreno El Hoyo' }],
+    jobs: [{ id: 'j1', code: 'TR-2026-0001', name: 'Obra nueva', clientId: 'c1', propertyId: 'p1' }, { id: 'j2', code: 'TR-2026-0002', name: 'Ampliación', clientId: 'c1', propertyId: 'p1' }],
+    dpms_calculations: [{ id: 'd1', jobId: 'j1', propertyId: 'p1', input: { supply: 'single' }, result: { totalVA: 8561.1 } }, { id: 'd2', jobId: 'j2', propertyId: 'p1' }],
+    measurements: [{ id: 'm1', jobId: 'j1', clientId: 'c1', propertyId: 'p1', title: 'PAT 12,4 Ω' }, { id: 'm2', jobId: null, clientId: 'c1', propertyId: 'p1', title: 'Medición suelta' }],
+    srt_protocols: [{ id: 's1', jobId: 'j1', company: 'Establecimiento X' }],
+    unifilar_configs: [{ id: 'd1', jobId: 'j1', dpmsId: 'd1', config: { circuits: [1, 2, 3] } }],
+    settings: [{ key: 'identity', value: { name: 'Electroclima' } }, { key: 'voltage-drop:j1', value: [{ id: 'v1', result: { dpms: { recordId: 'd1' } } }] }],
+    labor_quotes: [{ id: 'q1', clientId: 'c1', propertyId: 'p1', jobId: 'j2', title: 'Presupuesto 1' }],
+    material_lists: [{ id: 'ml1', clientId: 'c1', name: 'Listado casa' }],
+    instruments: [{ id: 'i1', name: 'Telurímetro' }]
+  };
+  for (const [store, list] of Object.entries(rows)) for (const r of list) await put(store, r);
+  return rows;
+}
+// cadena cliente → inmueble → trabajo sin documentos asociados
+async function seedChain() {
+  await wipe();
+  await put('clients', { id: 'cA', name: 'Cliente A' });
+  await put('properties', { id: 'pA', clientId: 'cA', name: 'Inmueble A' });
+  await put('jobs', { id: 'jA', code: 'TR-2026-0007', name: 'Trabajo A', clientId: 'cA', propertyId: 'pA' });
+}
+
+/* ───────────── Conexión y actualización de versión ───────────── */
+await test('v13 con datos → v14: conserva los registros, agrega la papelera y NO se cuelga si otra ventana no cierra su conexión', async () => {
+  const name = NAME + '-upg'; DB.useDatabase(name);
+  const raw = await new Promise((res, rej) => { const r = indexedDB.open(name, 13); r.onupgradeneeded = () => { r.result.createObjectStore('clients', { keyPath: 'id' }); STORES.filter(n => !['clients', 'trash'].includes(n)).forEach(n => r.result.createObjectStore(n, { keyPath: n === 'settings' ? 'key' : 'id' })); }; r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
+  await new Promise(res => { const tx = raw.transaction('clients', 'readwrite'); tx.objectStore('clients').put({ id: 'viejo', name: 'Dato de la v13' }); tx.oncomplete = res; });
+  let blocked = 0; const onBlocked = () => blocked++; addEventListener('sigestec-db-blocked', onBlocked);
+  const opening = all('clients');                                   // nuestra app intenta abrir v14 con la ventana "vieja" todavía conectada
+  const state = await Promise.race([opening.then(() => 'abrió'), sleep(600).then(() => 'esperando')]);
+  assert(state === 'esperando', 'debería esperar mientras la otra conexión siga abierta');
+  assert(blocked >= 1, 'debería avisar el bloqueo con el evento sigestec-db-blocked');
+  raw.close();                                                      // el usuario cierra la otra ventana
+  const rows = await Promise.race([opening, sleep(3000).then(() => { throw new Error('no se completó la actualización'); })]);
+  eq(rows.map(r => r.id), ['viejo'], 'registro de la v13');
+  const db = await DB.openDB(); assert(db.objectStoreNames.contains('trash'), 'falta el almacén trash'); assert(db.version === 14, 'versión ' + db.version);
+  removeEventListener('sigestec-db-blocked', onBlocked);
+  DB.useDatabase(NAME);
+});
+
+await test('una ventana con la versión actual se cierra sola cuando otra necesita actualizar (no la bloquea)', async () => {
+  const name = NAME + '-ver'; DB.useDatabase(name); await all('clients');
+  let outdated = 0; const onOut = () => outdated++; addEventListener('sigestec-db-outdated', onOut);
+  const t0 = performance.now();
+  const next = await new Promise((res, rej) => { const r = indexedDB.open(name, 99); r.onblocked = () => rej(new Error('quedó bloqueada')); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
+  assert(performance.now() - t0 < 1500, 'tardó demasiado');
+  assert(outdated === 1, 'debería avisar sigestec-db-outdated');
+  let err = null; try { await all('clients'); } catch (e) { err = e; }
+  assert(err && err.name === 'VersionError', 'la ventana vieja debe fallar claramente, no colgarse: ' + err);
+  next.close(); removeEventListener('sigestec-db-outdated', onOut); DB.useDatabase(NAME);
+});
+
+/* ───────────── Papelera ───────────── */
+await test('mover un trabajo a la papelera se lleva sus dependientes (DPMS, mediciones, SRT, unifilar, TP–TS) y deja el resto intacto', async () => {
+  await seed(); await wipe(); const rows = await seed();
+  await remove('labor_quotes', 'q1');                              // quitamos el bloqueo para este caso
+  const r = await T.trashRecord('job', 'j1');
+  assert(r.ok, JSON.stringify(r));
+  eq(r.cascade, { dpms_calculations: 1, measurements: 1, srt_protocols: 1, unifilar_configs: 1, settings: 1 }, 'dependientes');
+  const s = await snapshot();
+  eq(s.jobs.map(x => x.id), ['j2']); eq(s.dpms_calculations.map(x => x.id), ['d2']); eq(s.measurements.map(x => x.id), ['m2']);
+  eq(s.srt_protocols, []); eq(s.unifilar_configs, []); eq(s.settings.map(x => x.key), ['identity']);
+  eq(s.clients.length, 2); eq(s.trash.length, 1);
+});
+
+await test('restaurar deja TODO exactamente como estaba antes de eliminar', async () => {
+  const rows = await seed(); await remove('labor_quotes', 'q1');
+  const before = await snapshot();
+  const r = await T.trashRecord('job', 'j1'); const t = (await T.listTrash())[0];
+  const back = await T.restoreFromTrash(t.id);
+  assert(back.ok, JSON.stringify(back));
+  const after = await snapshot();
+  eq(after.trash, [], 'papelera'); delete before.trash; delete after.trash;
+  eq(after, before, 'datos');
+});
+
+await test('las reglas de bloqueo actuales se mantienen: cliente/inmueble/trabajo con relaciones no se eliminan y no cambia nada', async () => {
+  await seed(); const before = await snapshot();
+  for (const [kind, id] of [['client', 'c1'], ['property', 'p1'], ['job', 'j2']]) { const r = await T.trashRecord(kind, id); assert(!r.ok && r.reason === 'blocked' && r.blockers.length, kind + ': ' + JSON.stringify(r)); }
+  eq(await snapshot(), before, 'sin cambios');
+  const ok = await T.trashRecord('client', 'c2'); assert(ok.ok, 'el cliente sin relaciones sí se elimina');
+});
+
+await test('canTrash avisa del bloqueo y de lo que se lleva el trabajo, sin modificar nada', async () => {
+  await seed(); const before = await snapshot();
+  const b = await T.canTrash('client', 'c1'); assert(!b.ok && b.reason === 'blocked' && /inmueble/.test(b.message), JSON.stringify(b));
+  await remove('labor_quotes', 'q1'); const before2 = await snapshot();
+  const j = await T.canTrash('job', 'j1'); assert(j.ok, JSON.stringify(j)); eq(j.cascade, { dpms_calculations: 1, measurements: 1, srt_protocols: 1, unifilar_configs: 1, settings: 1 });
+  eq(await snapshot(), before2, 'canTrash no escribe'); eq((await T.canTrash('job', 'nadie')).reason, 'not-found');
+});
+
+await test('eliminar un registro suelto (medición, instrumento, cálculo DPMS con su unifilar) y restaurarlo', async () => {
+  await seed(); const before = await snapshot();
+  assert((await T.trashRecord('measurement', 'm2')).ok); assert((await T.trashRecord('instrument', 'i1')).ok);
+  const d = await T.trashRecord('dpms', 'd1'); assert(d.ok); eq(d.cascade, { unifilar_configs: 1 });
+  eq((await all('unifilar_configs')).length, 0);
+  for (const e of await T.listTrash()) assert((await T.restoreFromTrash(e.id)).ok);
+  const after = await snapshot(); delete after.trash; delete before.trash; eq(after, before);
+});
+
+await test('restaurar un trabajo cuyo cliente/inmueble también está en la papelera: pide restaurar los padres, y con withParents lo hace todo junto y en orden', async () => {
+  await seedChain();
+  for (const [k, id] of [['job', 'jA'], ['property', 'pA'], ['client', 'cA']]) assert((await T.trashRecord(k, id)).ok, k);
+  const job = (await T.listTrash()).find(e => e.kind === 'job');
+  const r = await T.restoreFromTrash(job.id); assert(!r.ok && r.reason === 'parent-in-trash', JSON.stringify(r)); eq((await all('jobs')).length, 0, 'no debe restaurar nada a medias');
+  const ok = await T.restoreFromTrash(job.id, { withParents: true }); assert(ok.ok, JSON.stringify(ok)); eq(ok.restored.map(x => x.kind), ['client', 'property', 'job'], 'orden padres→hijo');
+  eq((await all('clients')).length + (await all('properties')).length + (await all('jobs')).length, 3); eq(await all('trash'), []);
+});
+
+await test('no se puede eliminar definitivamente un padre sin avisar de los que dependen de él; con cascade se va todo junto', async () => {
+  await seedChain();
+  for (const [k, id] of [['job', 'jA'], ['property', 'pA'], ['client', 'cA']]) await T.trashRecord(k, id);
+  const client = (await T.listTrash()).find(e => e.kind === 'client');
+  const r = await T.purgeFromTrash(client.id); assert(!r.ok && r.reason === 'has-trashed-dependents' && r.dependents.length === 2, JSON.stringify(r)); eq((await all('trash')).length, 3);
+  const ok = await T.purgeFromTrash(client.id, { cascade: true }); assert(ok.ok && ok.purged === 3, JSON.stringify(ok)); eq(await all('trash'), []);
+});
+
+await test('si el padre fue eliminado definitivamente por otra vía, restaurar el hijo se rechaza con un mensaje claro y no escribe nada', async () => {
+  await seedChain(); await T.trashRecord('job', 'jA'); await T.trashRecord('property', 'pA'); await T.trashRecord('client', 'cA');
+  const client = (await all('trash')).find(e => e.kind === 'client'); await remove('trash', client.id);
+  const job = (await T.listTrash()).find(e => e.kind === 'job');
+  const r = await T.restoreFromTrash(job.id, { withParents: true }); assert(!r.ok && r.reason === 'parent-purged', JSON.stringify(r)); eq((await all('jobs')).length, 0);
+});
+
+await test('código de trabajo repetido al restaurar: se bloquea por defecto, y se puede conservar o renumerar', async () => {
+  await seedChain(); await T.trashRecord('job', 'jA');
+  eq(await T.trashedJobCodes(), ['TR-2026-0007'], 'códigos reservados');
+  await put('jobs', { id: 'jNuevo', code: 'TR-2026-0007', name: 'Creado después (nextCode reutilizó el código)', clientId: 'cA', propertyId: 'pA' });
+  const t = (await T.listTrash())[0];
+  const r = await T.restoreFromTrash(t.id); assert(!r.ok && r.reason === 'code-conflict' && r.code === 'TR-2026-0007', JSON.stringify(r));
+  const rn = await T.restoreFromTrash(t.id, { onCodeConflict: 'renumber' }); assert(rn.ok, JSON.stringify(rn)); eq(rn.renumbered, [{ from: 'TR-2026-0007', to: 'TR-2026-0008' }]);
+  eq((await get('jobs', 'jA')).code, 'TR-2026-0008');
+  await T.trashRecord('job', 'jA'); const t2 = (await T.listTrash())[0];
+  const keep = await T.restoreFromTrash(t2.id, { onCodeConflict: 'keep' }); assert(keep.ok, JSON.stringify(keep));
+});
+
+await test('atomicidad: si algo falla a mitad de la operación no queda NADA a medias', async () => {
+  await seed(); const before = await snapshot();
+  let err = null; try { await transact(['clients', 'trash'], 'readwrite', async s => { s.clients.delete('c1'); s.trash.put({ id: 'x', kind: 'client' }); throw new Error('falla simulada'); }); } catch (e) { err = e; }
+  assert(err && /falla simulada/.test(err.message)); eq(await snapshot(), before, 'después de falla lógica');
+  err = null; try { await transact(['clients', 'trash'], 'readwrite', async s => { s.clients.delete('c1'); s.trash.put({ sinId: true }); }); } catch (e) { err = e; }
+  assert(err && err.name === 'DataError', String(err)); eq(await snapshot(), before, 'después de DataError');
+});
+
+await test('trampa conocida: esperar algo que no es IndexedDB dentro de la transacción la cierra antes de tiempo; transact lo informa como error (no como éxito)', async () => {
+  await seed(); const before = await snapshot();
+  let err = null; try { await transact(['clients', 'trash'], 'readwrite', async s => { s.trash.put({ id: 'y', kind: 'client' }); await sleep(20); s.clients.delete('c1'); }); } catch (e) { err = e; }
+  assert(err && err.name === 'TransactionInactiveError', 'debe rechazar y no dar éxito: ' + err);
+  eq(await all('clients'), before.clients, 'la parte posterior al await no se aplicó');
+  assert((await all('trash')).length === 1, 'lo ya confirmado antes del await no se puede deshacer: por eso trash.js jamás espera nada ajeno a IndexedDB');
+});
+
+await test('operaciones simultáneas: 5 eliminaciones en paralelo y un doble clic sobre el mismo registro', async () => {
+  await wipe(); for (let i = 1; i <= 5; i++) await put('instruments', { id: 'in' + i, name: 'Instrumento ' + i });
+  const rs = await Promise.all([1, 2, 3, 4, 5].map(i => T.trashRecord('instrument', 'in' + i))); assert(rs.every(r => r.ok)); eq((await all('trash')).length, 5); eq(await all('instruments'), []);
+  await wipe(); await put('instruments', { id: 'dup', name: 'Doble clic' });
+  const two = await Promise.all([T.trashRecord('instrument', 'dup'), T.trashRecord('instrument', 'dup')]);
+  assert(two.filter(r => r.ok).length === 1 && two.filter(r => r.reason === 'not-found').length === 1, JSON.stringify(two)); eq((await all('trash')).length, 1, 'una sola copia en la papelera');
+});
+
+await test('vaciar la papelera, eliminar definitivamente una entrada y vencimiento por días', async () => {
+  await wipe(); for (let i = 1; i <= 3; i++) await put('instruments', { id: 'v' + i, name: 'V' + i });
+  for (let i = 1; i <= 3; i++) await T.trashRecord('instrument', 'v' + i);
+  const list = await T.listTrash(); const old = list[2];
+  await transact(['trash'], 'readwrite', async s => { const e = await reqp(s.trash.get(old.id)); e.deletedAt = new Date(Date.now() - 40 * 86400000).toISOString(); s.trash.put(e); });
+  eq((await T.purgeExpired(30)).purged, 1, 'vencidos'); eq((await all('trash')).length, 2);
+  const one = (await T.listTrash())[0]; assert((await T.purgeFromTrash(one.id)).ok); eq((await all('trash')).length, 1);
+  eq((await T.emptyTrash()).purged, 1); eq(await all('trash'), []);
+  const gone = await T.restoreFromTrash(one.id); assert(!gone.ok && gone.reason === 'not-found');
+});
+
+await test('reconcileTrash: lo que vuelve a estar activo (p. ej. al importar un respaldo) sale de la papelera', async () => {
+  await seed(); const c2 = await get('clients', 'c2'); await T.trashRecord('client', 'c2'); await put('clients', c2);
+  eq((await T.reconcileTrash()).removed, 1); eq(await all('trash'), []);
+});
+
+await test('pantalla de la papelera: lista, restaura y elimina definitivamente', async () => {
+  await seed(); await remove('labor_quotes', 'q1'); await T.trashRecord('job', 'j1'); await T.trashRecord('instrument', 'i1');
+  const root = document.getElementById('ui'); root.style.display = 'block'; window.confirm = () => true; window.alert = m => { window.__lastAlert = m; };
+  await renderTrash(root, () => {});
+  assert(root.querySelectorAll('.history-row').length === 2, 'filas'); assert(/TR-2026-0001/.test(root.textContent) && /incluye/.test(root.textContent), 'texto');
+  root.querySelector('[data-restore]').click(); await sleep(250);
+  assert(root.querySelectorAll('.history-row').length === 1, 'tras restaurar');
+  root.querySelector('[data-purge]').click(); await sleep(250);
+  assert(/vacía/.test(root.textContent), 'tras eliminar definitivamente');
+  eq((await all('instruments')).map(i => i.id), ['i1'], 'el instrumento restaurado volvió a su lugar'); eq((await all('jobs')).map(j => j.id), ['j2'], 'el trabajo eliminado definitivamente no vuelve'); eq(await all('trash'), []);
+  root.style.display = 'none';
+});
+
+/* ───────────── Cambio 108 parte 2: todos los módulos ───────────── */
+await test('parte 2: presupuesto, listado, ítem, material, SRT, medición e instrumento van y vuelven idénticos', async () => {
+  await seed();
+  await put('labor_custom_items', { id: 'ci1', name: 'Colocación de tablero', price: 1000 });
+  await put('materials', { id: 'mat1', name: 'Cable 2,5 mm²', isLibrary: true });
+  const before = await snapshot();
+  for (const [kind, id] of [['quote', 'q1'], ['materialList', 'ml1'], ['customItem', 'ci1'], ['material', 'mat1'], ['srt', 's1'], ['measurement', 'm1'], ['instrument', 'i1']]) {
+    const r = await T.trashRecord(kind, id); assert(r.ok, `${kind}: ${r.message}`);
+  }
+  eq((await all('trash')).length, 7, 'siete entradas');
+  eq(await all('labor_quotes'), []); eq(await all('material_lists'), []); eq(await all('labor_custom_items'), []);
+  for (const e of await T.listTrash()) { const r = await T.restoreFromTrash(e.id); assert(r.ok, `${e.kind}: ${r.message}`); }
+  eq(await snapshot(), before, 'todo vuelve exactamente igual');
+});
+
+await test('parte 2: unifilar suelto; si después se elimina su DPMS, restaurar el unifilar pide el DPMS', async () => {
+  await seed(); const before = await snapshot();
+  const u = await T.trashRecord('unifilar', 'd1'); assert(u.ok, u.message); eq(await get('unifilar_configs', 'd1'), null);
+  eq((await get('dpms_calculations', 'd1')).id, 'd1', 'el DPMS no se toca');
+  const d = await T.trashRecord('dpms', 'd1'); assert(d.ok); eq(d.cascade, {}, 'el unifilar ya no estaba: no viaja dos veces');
+  const r = await T.restoreFromTrash(u.trashId); assert(!r.ok && r.reason === 'parent-in-trash', 'pide el DPMS');
+  const r2 = await T.restoreFromTrash(u.trashId, { withParents: true }); assert(r2.ok, r2.message);
+  eq(await snapshot(), before);
+});
+
+await test('parte 2: dimensionamiento TP–TS: sale UNO de la lista, vuelve a su lugar y en orden', async () => {
+  await seed();
+  const list = [{ id: 'v2', createdAt: '2026-05-02T10:00:00Z', input: { distance: 30 } }, { id: 'v1', createdAt: '2026-05-01T10:00:00Z', input: { distance: 25 }, result: { dpms: { recordId: 'd1' } } }];
+  await put('settings', { key: 'voltage-drop:j1', value: list }); const before = await snapshot();
+  const miss = await T.trashRecord('voltageDrop', 'v1'); assert(!miss.ok && miss.reason === 'missing-job', 'exige el trabajo');
+  const r = await T.trashRecord('voltageDrop', 'v1', { jobId: 'j1' }); assert(r.ok, r.message);
+  eq((await get('settings', 'voltage-drop:j1')).value.map(x => x.id), ['v2'], 'el otro dimensionamiento queda');
+  assert((await T.canTrash('voltageDrop', 'v2')).ok);
+  const back = await T.restoreFromTrash(r.trashId); assert(back.ok, back.message);
+  eq(await snapshot(), before, 'lista idéntica y en el mismo orden');
+  const again = await T.trashRecord('voltageDrop', 'v1', { jobId: 'j1' }); await put('settings', { key: 'voltage-drop:j1', value: list });
+  eq((await T.reconcileTrash()).removed, 1, 'reconcileTrash reconoce el elemento de la lista'); assert(again.ok);
+});
+
+await test('parte 2: TP–TS en la papelera y después su trabajo: restaurar con padres devuelve todo junto', async () => {
+  await seed();
+  await put('settings', { key: 'voltage-drop:j1', value: [{ id: 'v2', createdAt: '2026-05-02' }, { id: 'v1', createdAt: '2026-05-01' }] }); const before = await snapshot();
+  const v = await T.trashRecord('voltageDrop', 'v2', { jobId: 'j1' }); const j = await T.trashRecord('job', 'j1'); assert(v.ok && j.ok);
+  const blockedPurge = await T.purgeFromTrash(j.trashId); assert(!blockedPurge.ok && blockedPurge.reason === 'has-trashed-dependents', 'avisa que el TP–TS depende del trabajo');
+  const r = await T.restoreFromTrash(v.trashId); assert(!r.ok && r.reason === 'parent-in-trash');
+  const r2 = await T.restoreFromTrash(v.trashId, { withParents: true }); assert(r2.ok, r2.message);
+  eq(await snapshot(), before);
+});
+
+await test('parte 2: material con el mismo nombre ya activo (biblioteca re-sembrada): avisa, y se puede restaurar igual', async () => {
+  await wipe(); await put('materials', { id: 'library-v5-0001', name: 'Caño corrugado 3/4"', isLibrary: true });
+  const r = await T.trashRecord('material', 'library-v5-0001'); assert(r.ok);
+  await put('materials', { id: 'otro', name: 'caño  corrugado 3/4"' });
+  const c = await T.restoreFromTrash(r.trashId); assert(!c.ok && c.reason === 'name-conflict', 'detecta el duplicado');
+  eq((await all('materials')).length, 1, 'no escribió nada');
+  const k = await T.restoreFromTrash(r.trashId, { onNameConflict: 'keep' }); assert(k.ok); eq((await all('materials')).length, 2);
+});
+
+await test('parte 2: listTrash informa módulo de origen y estado actual de cada relación', async () => {
+  await seed();
+  const m = await T.trashRecord('measurement', 'm2');                     // relacionada con c1 y p1 (activos)
+  await remove('labor_quotes', 'q1'); await remove('material_lists', 'ml1'); await T.trashRecord('measurement', 'm1');
+  const j = await T.trashRecord('job', 'j2'); assert(j.ok, j.message);    // j2 queda en papelera
+  await put('measurements', { id: 'm3', jobId: 'j1', clientId: 'c1', propertyId: 'p1', title: 'Aislación' });
+  const m3 = await T.trashRecord('measurement', 'm3');
+  const jj = await T.trashRecord('job', 'j1'); await T.purgeFromTrash(jj.trashId, { cascade: true }); // j1 eliminado definitivamente
+  const list = await T.listTrash(); const byRec = Object.fromEntries(list.map(e => [e.recordId, e]));
+  eq(byRec.m2.module, 'Mediciones e inspecciones'); eq(byRec.m2.relations.map(r => [r.title, r.status, r.label]), [['Cliente', 'active', 'Laura Garaycochea'], ['Inmueble', 'active', 'Terreno El Hoyo']]);
+  assert(!byRec.m3, 'm3 se eliminó junto con su trabajo');
+  eq(byRec.j2.module, 'Expedientes de trabajo'); assert(m.ok && m3.ok);
+  await put('measurements', { id: 'm4', jobId: 'j2', title: 'Medición de j2' }); await T.restoreFromTrash(j.trashId); await T.trashRecord('measurement', 'm4'); await T.trashRecord('job', 'j2');
+  const l2 = await T.listTrash(); const m4 = l2.find(e => e.recordId === 'm4'), j2 = l2.find(e => e.recordId === 'j2');
+  eq(m4.relations.map(r => r.status), ['trash'], 'el trabajo también está en la papelera'); eq(j2.dependents.map(d => d.label), ['Medición de j2']);
+});
+
+await test('parte 2: moveToTrash (acción Eliminar de los módulos): bloqueo, cancelar y aceptar', async () => {
+  await seed(); const alerts = []; window.alert = m => alerts.push(m);
+  window.confirm = () => true; assert(!(await moveToTrash('client', 'c1', 'el cliente')), 'cliente con relaciones'); assert(/conserva relaciones/.test(alerts[0]));
+  window.confirm = () => false; assert(!(await moveToTrash('quote', 'q1', 'este presupuesto'))); eq((await all('labor_quotes')).length, 1, 'cancelar no cambia nada');
+  let asked = ''; window.confirm = m => { asked = m; return true; };
+  assert(await moveToTrash('dpms', 'd1', 'SOLO este cálculo', { note: 'No se elimina el trabajo.' })); assert(/1 esquema\(s\) unifilar/.test(asked) && /No se elimina el trabajo\./.test(asked), asked);
+  eq(await get('dpms_calculations', 'd1'), null); eq(await get('unifilar_configs', 'd1'), null);
+});
+
+await test('parte 2: pantalla muestra origen y relaciones; vaciar exige escribir VACIAR', async () => {
+  await seed(); await T.trashRecord('measurement', 'm2'); await T.trashRecord('srt', 's1');
+  const root = document.getElementById('ui'); root.style.display = 'block';
+  await renderTrash(root, () => {});
+  assert(/Origen: Mediciones e inspecciones/.test(root.textContent) && /Relacionado con: Cliente: Laura Garaycochea/.test(root.textContent), root.textContent);
+  window.prompt = () => 'no'; root.querySelector('#trash-empty').click(); await sleep(200); eq((await all('trash')).length, 2, 'sin la palabra no vacía');
+  window.prompt = () => 'vaciar'; root.querySelector('#trash-empty').click(); await sleep(250); eq(await all('trash'), []);
+  root.style.display = 'none';
+});
+
+/* ───────────── Cambio 108 parte 3: historial de documentos ───────────── */
+const doc = (body, when) => `<html><head><title>Informe DPMS</title></head><body>${body}<footer class="sigestec-document-footer">Emitido por SIGESTEC · ${when}</footer></body></html>`;
+const arch = (id, html, extra = {}) => ({ id, schemaVersion: 1, documentType: 'dpms-report', title: 'Informe DPMS', emittedAt: extra.emittedAt || new Date().toISOString(), html, sourceRecordId: 'd1', jobId: 'j1', ...extra });
+await test('parte 3: abrir el mismo documento varias veces NO crea copias; si cambia el contenido, sí', async () => {
+  await wipe();
+  eq(archiveFingerprint(doc('A', '1 dic 2026 10:00')), archiveFingerprint(doc('A', '2 dic 2026 18:30')), 'la fecha de emisión no cuenta');
+  assert(await archiveDocument(arch('a1', doc('A', '1 dic'))), 'primera emisión se guarda');
+  eq(await archiveDocument(arch('a2', doc('A', '2 dic'))), null, 'idéntica: no se guarda');
+  eq(await archiveDocument(arch('a3', doc('A', '3 dic'), { emittedAt: '2026-12-03T00:00:00.000Z' })), null);
+  assert(await archiveDocument(arch('a4', doc('B', '4 dic'))), 'contenido distinto: nueva copia histórica');
+  assert(await archiveDocument(arch('a5', doc('A', '5 dic'), { sourceRecordId: 'd2' })), 'mismo contenido de OTRO registro: se guarda');
+  eq((await all('document_archives')).map(r => r.id).sort(), ['a1', 'a4', 'a5']);
+  await Promise.all([1, 2, 3].map(i => archiveDocument(arch('p' + i, doc('C', i)))));
+  eq((await all('document_archives')).filter(r => r.id.startsWith('p')).length, 1, 'tres aperturas simultáneas: una sola copia');
+});
+
+await test('parte 3: copias repetidas viejas → una entrada por documento en la papelera; restaurar las devuelve todas', async () => {
+  await wipe();
+  for (let i = 1; i <= 5; i++) await put('document_archives', arch('x' + i, doc('X', 'día ' + i), { emittedAt: `2026-11-0${i}T10:00:00.000Z` }));
+  for (let i = 1; i <= 3; i++) await put('document_archives', arch('y' + i, doc('Y', 'día ' + i), { emittedAt: `2026-11-0${i}T10:00:00.000Z`, sourceRecordId: 'm9' }));
+  await put('document_archives', arch('z1', doc('Z', 'único')));
+  const before = await snapshot();
+  const groups = await T.findDuplicateArchives(); eq(groups.length, 2); eq(groups.map(g => g.keep.id).sort(), ['x1', 'y1'], 'se conserva la más antigua');
+  const r = await T.trashDuplicateArchives(); eq([r.groups, r.removed], [2, 6]);
+  eq((await all('document_archives')).map(a => a.id).sort(), ['x1', 'y1', 'z1']);
+  const entries = await T.listTrash(); eq(entries.length, 2, 'dos entradas, no seis');
+  assert(entries.some(e => /^4 copias repetidas de «Informe DPMS»/.test(e.label)), entries.map(e => e.label).join(' | '));
+  eq((await T.findDuplicateArchives()).length, 0);
+  for (const e of entries) assert((await T.restoreFromTrash(e.id)).ok);
+  eq(await snapshot(), before, 'restaurar devuelve todas las copias');
+});
+
+await test('parte 3: una copia histórica suelta se elimina y se restaura', async () => {
+  await wipe(); await put('document_archives', arch('h1', doc('H', 'x'))); const before = await snapshot();
+  const r = await T.trashRecord('archive', 'h1'); assert(r.ok, r.message); eq(await all('document_archives'), []);
+  eq((await T.listTrash())[0].module, 'Documentación · Historial emitido');
+  assert((await T.restoreFromTrash(r.trashId)).ok); eq(await snapshot(), before);
+});
+
+/* ───────────── Cierre ───────────── */
+DB.useDatabase('cierre');
+for (const n of [NAME, NAME + '-upg', NAME + '-ver', 'cierre']) await new Promise(res => { const r = indexedDB.deleteDatabase(n); r.onsuccess = r.onerror = r.onblocked = () => res(); });
+const failed = results.filter(r => !r.ok);
+document.getElementById('summary').innerHTML = failed.length ? `<b class="fail">${failed.length} prueba(s) fallaron de ${results.length}.</b>` : `<b class="ok">${results.length} pruebas aprobadas.</b>`;
+window.__trashTests = { done: true, total: results.length, failed: failed.length, results };
+</script></body></html>
