@@ -3,6 +3,7 @@
 // los datos se guardan en este dispositivo (settings 'identity' y 'appearance').
 // Las paletas predefinidas, el tamaño de texto y el estilo de botones siguen en Configuración.
 import { get, put } from './db.js';
+import { syncProfileCardHtml } from './sync-ui.js';
 import { extractBrandPalette, buildBrandPalette } from './brand-colors.js';
 import { getCurrentUser } from './supabase-auth.js';
 import { app, safe, initials } from './app-context.js';
@@ -33,10 +34,12 @@ export async function renderProfile(notice='') {
     <section class="panel settings-panel profile-summary" id="profile-summary">${summaryHtml(v, user, isGuest)}</section>
     <nav class="profile-index" aria-label="Secciones de Mi perfil"><a href="#profile-account">Cuenta y acceso</a><a href="#profile-data">Mis datos</a><a href="#profile-logo">Logotipo</a><a href="#profile-colors">Mis colores</a></nav>
     <section class="panel settings-panel profile-section" id="profile-account"><p class="eyebrow">CUENTA Y ACCESO</p><div id="account-panel"></div></section>
+    ${user ? `<section class="panel settings-panel profile-section" id="profile-sync">${await syncProfileCardHtml()}</section>` : ''}
     <section class="panel settings-panel profile-section" id="profile-data"><p class="eyebrow">MIS DATOS</p><h2>Datos del profesional o empresa</h2><p class="muted">Identifican al profesional o empresa y aparecen en los documentos que generes.</p><form id="settings-form"><label>Nombre del profesional / titular<input name="name" required maxlength="120" value="${safe(v.name)}"></label><label>Nombre comercial<input name="tradeName" maxlength="120" value="${safe(v.tradeName)}"></label><div class="form-grid"><label>CUIT / DNI<input name="taxId" maxlength="30" value="${safe(v.taxId)}"></label><label>Teléfono<input name="phone" maxlength="40" value="${safe(v.phone)}"></label></div><label>Email<input name="email" type="email" maxlength="120" value="${safe(v.email || (!v.email && user?.email) || '')}"></label><label>Domicilio<input name="address" maxlength="180" value="${safe(v.address)}"></label><div class="modal-actions"><button class="primary" type="submit">Guardar cambios</button></div></form><p class="local-note">Los datos se almacenan localmente en este navegador.</p></section>
     <section class="panel settings-panel identity-logo-panel profile-section" id="profile-logo"></section>
     <section class="panel settings-panel appearance-panel profile-section" id="profile-colors"></section>`;
   root.querySelector('#account-back').onclick = renderHome;
+  root.querySelector('#open-sync')?.addEventListener('click', () => app.navigate('sync'));
   root.querySelectorAll('.profile-index a').forEach(a => a.onclick = e => { e.preventDefault(); root.querySelector(a.getAttribute('href'))?.scrollIntoView({behavior:'smooth', block:'start'}); });
   const refreshSummary = async () => { const latest = (await get('settings','identity'))?.value || {}; root.querySelector('#profile-summary').innerHTML = summaryHtml(latest, user, isGuest); };
 

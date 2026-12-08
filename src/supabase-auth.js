@@ -66,6 +66,17 @@ export async function signOut() {
     try { await authFetch('/auth/v1/logout',{method:'POST'}); } finally { await remove('sync_state',SESSION_KEY); }
   } else await remove('sync_state',SESSION_KEY);
   await remove('sync_state',ACTIVE_WORKSPACE_KEY);
+  await disableSyncConfig();
+}
+// Cambio 122: al cerrar sesión o eliminar la cuenta, este equipo deja de sincronizar (los datos locales quedan).
+async function disableSyncConfig() {
+  const row = await get('sync_state','sync-config');
+  if (row?.value?.enabled) await put('sync_state',{key:'sync-config',value:{...row.value,enabled:false,disabledAt:new Date().toISOString()}});
+}
+// Cambio 122: llamada a una función RPC de Supabase con la sesión actual (la usa sync.js).
+export async function callRpc(name, args={}) {
+  const current = await getAuthSession(); if (!current?.access_token) { const e = new Error('Iniciá sesión para sincronizar.'); e.code='AUTH_REQUIRED'; throw e; }
+  return authFetch(`/rest/v1/rpc/${encodeURIComponent(name)}`, { method:'POST', body:JSON.stringify(args) });
 }
 export async function getCurrentUser() {
   const current = await getAuthSession();
@@ -167,7 +178,7 @@ export async function deleteMyAccount(confirmation) {
   if (!current?.access_token) throw new Error('Iniciá sesión para eliminar tu cuenta.');
   try {
     const result = await authFetch('/rest/v1/rpc/delete_my_account', { method:'POST', body:JSON.stringify({ confirmation }) });
-    await remove('sync_state', SESSION_KEY); await remove('sync_state', ACTIVE_WORKSPACE_KEY);
+    await remove('sync_state', SESSION_KEY); await remove('sync_state', ACTIVE_WORKSPACE_KEY); await disableSyncConfig();
     return result || { deleted:true };
   } catch (error) {
     // Cambio 121: solo «función inexistente» (PGRST202 / 404) muestra el aviso; cualquier otro error se muestra tal cual.

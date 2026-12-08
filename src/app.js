@@ -16,6 +16,8 @@ import { runScheduledBackup } from './backup.js';
 import { renderAccessGate, renderPlatformAdmin } from './account.js';
 import { renderProfile } from './profile.js';
 import { renderSetup, renderSettings } from './settings.js';
+import { installSyncIndicator, renderSync } from './sync-ui.js';
+import { startAutoSync } from './sync.js';
 
 // Cambio 118 (v0.6.11): app.js quedó con el arranque, la navegación y el inicio. Cuenta y acceso: account.js;
 // configuración: settings.js; respaldo: backup.js; apariencia: appearance.js; estado compartido: app-context.js.
@@ -52,7 +54,7 @@ async function init() {
   document.querySelector('#account-shortcut').onclick = () => navigate('account');
   document.querySelector('#settings-shortcut').onclick = () => navigate('settings');
   document.querySelector('#help-shortcut').onclick = () => navigate('help');
-  window.addEventListener('online', updateConnection); window.addEventListener('offline', updateConnection); updateConnection();
+  installSyncIndicator();  // Cambio 122: el indicador de conexión muestra también el estado de la sincronización
   if ('serviceWorker' in navigator) {
     navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' })
       .then(registration => registration.update())
@@ -88,9 +90,9 @@ async function init() {
   else if (!identity?.value?.completed && !accessMode?.value && !user) await renderAccessGate();
   else if (!identity?.value?.completed) { await renderSetup(); }
   else { updateBrand(identity.value); await renderHome(); await showWelcomeTour(root); }
+  startAutoSync();
   await runScheduledBackup();
 }
-function updateConnection() { document.querySelector('#connection-state').textContent = navigator.onLine ? '● Local · Con conexión' : '● Sin conexión'; }
 // Cambio 119: el botón de la cabecera sirve para ingresar (sin sesión) y para abrir Mi perfil (con sesión).
 const PERSON_ICON = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/><path d="M10 17l5-5-5-5"/><path d="M15 12H3"/></svg>';
 async function updateAccountButton(identity, user = app.currentUser) {
@@ -132,6 +134,7 @@ async function navigate(id) {
     return;
   }
   if (id === 'settings') return renderSettings();
+  if (id === 'sync') return renderSync();
   if (id === 'account' || id === 'profile') return renderProfile();
   if (id === 'platform-admin') return renderPlatformAdmin();
   if (id === 'trash') return renderTrash(root, renderHome);

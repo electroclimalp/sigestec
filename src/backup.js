@@ -145,6 +145,8 @@ export async function importBackup(event) {
       tx.oncomplete=resolve; tx.onerror=()=>reject(tx.error||new Error('Falló la restauración.')); tx.onabort=()=>reject(tx.error||new Error('La restauración fue cancelada.'));
     });
     const {reconcileTrash}=await import('./trash.js'); const reconciled=await reconcileTrash();
+    // Cambio 122: la restauración escribe sin pasar por la cola de sincronización; la próxima sincronización compara todo.
+    await (await import('./sync.js')).requestFullReconcile().catch(()=>{});
     status.textContent=`Restauración completada: ${total} registros incorporados. ${integrity.message} Se descargó un respaldo preventivo del estado anterior.${reconciled.removed?` ${reconciled.removed} elemento(s) de la papelera volvieron a estar activos y se quitaron de ella.`:''} Recargá SIGESTEC.`;
   } catch(error) { console.error(error); status.textContent=`No se restauró el archivo: ${error.message}`; }
   finally { event.target.value=''; }
