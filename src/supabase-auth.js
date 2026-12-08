@@ -90,10 +90,14 @@ export async function listMyWorkspaces() {
 }
 export async function createWorkspace(name='Mi espacio de trabajo') {
   const current = await getAuthSession(); if (!current?.user?.id) throw new Error('Iniciá sesión primero.');
-  const rows = await authFetch('/rest/v1/workspaces?select=id,name,owner_id,created_at',{method:'POST',headers:{Prefer:'return=representation'},body:JSON.stringify({name,owner_id:current.user.id})});
-  if (!Array.isArray(rows) || !rows[0]) throw new Error('Supabase no devolvió el espacio creado.');
-  await put('sync_state',{key:ACTIVE_WORKSPACE_KEY,value:{id:rows[0].id,name:rows[0].name,selectedAt:new Date().toISOString()}});
-  return rows[0];
+  // Cambio 122 (v0.6.16): el ID se genera aquí y se pide return=minimal. Con return=representation, PostgreSQL
+  // revisa la política de lectura (is_workspace_member) en el mismo INSERT, antes de que la membresía creada por el
+  // trigger sea visible, y rechaza con «new row violates row-level security policy for table "workspaces"».
+  const id = crypto.randomUUID();
+  await authFetch('/rest/v1/workspaces',{method:'POST',headers:{Prefer:'return=minimal'},body:JSON.stringify({id,name,owner_id:current.user.id})});
+  const workspace = { id, name, owner_id:current.user.id, role:'owner', created_at:new Date().toISOString() };
+  await put('sync_state',{key:ACTIVE_WORKSPACE_KEY,value:{id,name,selectedAt:new Date().toISOString()}});
+  return workspace;
 }
 export async function setActiveWorkspace(workspace) {
   if (!workspace?.id) throw new Error('Espacio de trabajo inválido.');
