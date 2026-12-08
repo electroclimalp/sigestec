@@ -196,3 +196,16 @@ Aplicar la migración `supabase/migrations/20261205000400_sigestec_platform_owne
 - Los datos del dispositivo se conservan (sigue como invitado), salvo que se marque «Borrar también todos los datos de SIGESTEC de este dispositivo».
 - Enlace a `privacidad.html` en la pantalla de acceso y en Mi perfil.
 - Requiere aplicar en Supabase `supabase/migrations/20261207000500_sigestec_delete_account.sql` (ver `docs/GUIA-ELIMINAR-CUENTA-SUPABASE.md`). Detalle: `docs/CAMBIO-120-ELIMINAR-CUENTA.md`. Caché del Service Worker v127.
+
+## Cambio 121 · v0.6.14 — Corrección del enlace de privacidad
+
+- El service worker ya no responde con la app al abrir `privacidad.html`. Mensajes de error reales al eliminar cuenta. Incluye el archivo de verificación de Google. Detalle: `docs/CAMBIO-121-CORRECCION-PRIVACIDAD-SW.md`. Caché del Service Worker v128.
+
+## Cambio 122 · v0.6.15 — Sincronización entre dispositivos (parte 1) y cabecera móvil
+
+- Mi perfil › Sincronización entre equipos (o tocando el indicador de la cabecera): activar, sincronizar ahora, conflictos.
+- Cola de cambios en la misma transacción que cada escritura; sincronización automática; funciona sin conexión.
+- Conflictos: nunca se pisa nada; el usuario elige qué versión conservar.
+- Viajan los datos de trabajo, unifilares y dimensionamientos TP–TS. Todavía no: perfil/logotipo, numeración de presupuestos, documentos archivados.
+- Cabecera móvil ordenada (Mi perfil y «?» ya no se superponen). Política de privacidad actualizada.
+- Sin SQL nuevo. Detalle: `docs/CAMBIO-122-SINCRONIZACION.md`. Caché del Service Worker v129.

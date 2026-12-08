@@ -33,13 +33,13 @@ for (const [size, file] of [[192, 'icons/icon-192.png'], [512, 'icons/icon-512.p
 }
 
 const index = read('index.html');
-assert.match(index, /v0\.6\.13/);
+assert.match(index, /v0\.6\.15/);
 assert.doesNotMatch(index, /id="business-logo"/, 'El logo de empresa no debe duplicarse en la cabecera SIGESTEC.');
 assert.match(index, /rel="manifest" href="manifest\.webmanifest"/);
 assert.match(index, /icons\/icon-192\.png/);
 
 const sw = read('sw.js');
-assert.match(sw, /sigestec-shell-v127/);
+assert.match(sw, /sigestec-shell-v129/);
 for (const file of ['index.html', 'styles.css', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'src/app.js', 'src/sync.js', 'src/supabase-connection.js', 'src/unifilar.js', 'src/unifilar-engine.js', 'src/help.js', 'src/workspaces.js', 'src/db.js', 'src/clients.js', 'src/properties.js', 'src/jobs.js', 'src/dpms.js', 'src/srt.js', 'src/instruments.js', 'src/labor.js']) {
   assert.ok(sw.includes(`'./${file}'`), `El Service Worker no precarga ${file}`);
 }
@@ -222,7 +222,7 @@ assert.match(quoteBody, /Los valores de mano de obra son orientativos y pueden v
 assert.match(quoteBody, /documentBrandMarkup\(documentSnapshot\)/, 'El presupuesto debe mostrar una única marca sin subtítulo redundante.');
 assert.doesNotMatch(jobsDocs, /DOCUMENTACIÓN TÉCNICA · ELECTRICIDAD/, 'El paquete técnico no debe duplicar el título de documentación técnica en la cabecera.');
 assert.doesNotMatch(jobsDocs, /record-reference|Registro \$\{esc\((?:e|r)\.id\)\}/, 'Los PDF no deben exponer UUID internos como registros.');
-assert.match(read('sw.js'), /sigestec-shell-v127/);
+assert.match(read('sw.js'), /sigestec-shell-v129/);
 
 // Cambio 96: configuración común de papel, orientación y márgenes en todas las salidas PDF.
 const printEngine=read('src/document-engine.js');
@@ -308,7 +308,7 @@ assert.match(change89App, /validateBackupStructure/);
 assert.match(change89App, /previo-restauracion/);
 assert.match(change89App, /checkDataIntegrity/);
 assert.match(change89App, /formatVersion===1/);
-assert.match(index, /application-version\" content=\"0\.6\.13/);
+assert.match(index, /application-version\" content=\"0\.6\.15/);
 console.log('OK: respaldo SHA-256, validación previa, compatibilidad v1 y revisión de integridad.');
 
 const hardening = read('supabase/migrations/20261201000200_sigestec_rls_hardening.sql');
@@ -441,3 +441,34 @@ console.log('OK: acceso permanente, login/alta/recuperación, cierre de sesión 
   assert.match(auth, /\/rest\/v1\/rpc\/delete_my_account/); assert.match(appAll, /account-delete-confirm/); assert.match(appAll, /wipeLocalData/);
   assert.match(read('privacidad.html'), /Eliminar mi cuenta/); assert.match(appAll, /privacidad\.html/);
   console.log('OK: eliminar cuenta (función segura, confirmación escrita, datos locales opcionales) y política de privacidad enlazada.'); }
+
+// Cambio 121 (v0.6.14): el service worker no pisa index.html con otras páginas, y «función no habilitada» solo ante PGRST202/404.
+{
+  const swText = read('sw.js'); const authText = read('src/supabase-auth.js');
+  assert.doesNotMatch(swText, /cache\.put\('\.\/index\.html',\s*'/, 'cache.put con argumentos extra');
+  assert.match(swText, /isApp \? '\.\/index\.html' : request/);
+  assert.match(swText, /caches\.match\(request, \{ ignoreSearch: true \}\)/);
+  assert.match(authText, /error\.code === 'PGRST202' \|\| error\.status === 404/);
+  assert.doesNotMatch(authText, /delete_my_account\|PGRST202\|schema cache/);
+  assert.ok(fs.existsSync(path.join(root,'google10df0681af15f53b.html')), 'falta el archivo de verificación de Google');
+  assert.equal(read('google10df0681af15f53b.html').trim(), 'google-site-verification: google10df0681af15f53b.html');
+  console.log('OK: service worker respeta privacidad.html y errores reales al eliminar cuenta (Cambio 121).');
+}
+
+// Cambio 122 (v0.6.15): sincronización entre dispositivos.
+{
+  const dbText = read('src/db.js'), syncText = read('src/sync.js'), ent = read('src/sync-entities.js'), ui = read('src/sync-ui.js'), swText = read('sw.js');
+  assert.match(dbText, /import \{ isSyncStore, entityFor, entityKey, SYNC_CONFIG_KEY \} from '\.\/sync-entities\.js'/);
+  assert.match(dbText, /SYNC_TX_STORES = \['sync_state', 'sync_outbox'\]/, 'La cola se escribe en la misma transacción que el dato.');
+  assert.match(dbText, /\{ silent = false \} = \{\}/);
+  assert.match(syncText, /apply_sync_operation/); assert.match(syncText, /pull_sync_changes/);
+  assert.match(syncText, /PULL_OVERLAP_MS/); assert.match(syncText, /export async function resolveConflict/);
+  assert.doesNotMatch(syncText, /service_role/i);
+  assert.match(ent, /'unifilar_configs'/); assert.match(ent, /'voltage-drop:'/); assert.match(ent, /lib:/);
+  assert.match(ui, /Quedarme con la de este equipo/); assert.match(ui, /Usar la del otro equipo/);
+  for (const f of ['./src/sync-entities.js', './src/sync-ui.js', './css/08-sincronizacion.css', './css/09-cabecera-movil.css']) assert.ok(swText.includes(f), `sw.js debe cachear ${f}`);
+  assert.ok(fs.existsSync(path.join(root, 'css/08-sincronizacion.css')));
+  assert.match(read('src/app.js'), /if \(id === 'sync'\) return renderSync\(\)/);
+  assert.match(read('src/backup.js'), /requestFullReconcile/);
+  console.log('OK: sincronización entre dispositivos (verificación estática, Cambio 122).');
+}

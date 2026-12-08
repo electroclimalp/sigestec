@@ -1,0 +1,22 @@
+/* SIGESTEC · Cambio 122 (v0.6.15): sincronización entre equipos. */
+.topbar .connection[role="button"]{cursor:pointer;border-radius:8px;padding:2px 6px}
+.topbar .connection[role="button"]:hover,.topbar .connection[role="button"]:focus-visible{background:color-mix(in srgb,var(--header-text,#fff) 14%,transparent);outline:none}
+.topbar .connection[data-sync="ok"]{color:#8fe0b5}
+.topbar .connection[data-sync="pending"],.topbar .connection[data-sync="running"]{color:#ffd48a}
+.topbar .connection[data-sync="conflict"],.topbar .connection[data-sync="error"]{color:#ffb4a8;font-weight:700}
+.sync-facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin:14px 0}
+.sync-facts div{border:1px solid var(--line,#e3e9ee);border-radius:12px;padding:10px 12px}
+.sync-facts dt{font-size:11px;color:var(--muted,#637587);font-weight:700;text-transform:uppercase;letter-spacing:.04em}
+.sync-facts dd{margin:4px 0 0;font-weight:700;overflow-wrap:anywhere}
+.sync-list{margin:8px 0 0;padding-left:20px;line-height:1.6;font-size:14px}
+.sync-errors{border:1px solid color-mix(in srgb,var(--danger,#b42318) 40%,transparent);border-radius:12px;padding:10px 14px;margin:10px 0;background:color-mix(in srgb,var(--danger,#b42318) 5%,transparent)}
+.sync-errors ul{margin:6px 0 10px;padding-left:18px;font-size:13px}
+.sync-conflict-list{display:grid;gap:14px;margin-top:14px}
+.sync-conflict{border:1px solid var(--line,#e3e9ee);border-radius:14px;padding:14px 16px}
+.sync-conflict h3{margin:0 0 4px}
+.sync-diff{width:100%;border-collapse:collapse;font-size:13px;margin:10px 0}
+.sync-diff th,.sync-diff td{border-bottom:1px solid var(--line,#e9eff3);padding:6px 8px;text-align:left;vertical-align:top;overflow-wrap:anywhere}
+.sync-diff thead th{font-size:11px;color:var(--muted,#637587);text-transform:uppercase}
+.sync-notice{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:50;display:flex;align-items:center;gap:10px;flex-wrap:wrap;max-width:min(560px,calc(100vw - 24px));background:var(--surface,#fff);color:var(--text,#172536);border:1px solid var(--line,#d9e0e7);border-radius:14px;padding:10px 12px 10px 16px;box-shadow:0 12px 34px #0d1d3030;font-size:14px}
+.sync-notice .icon-button{background:var(--accent-soft,#edf2f6);color:inherit}
+@media (max-width:640px){.sync-diff{font-size:12px}.sync-notice{bottom:10px}}

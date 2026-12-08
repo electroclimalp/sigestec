@@ -1,0 +1,198 @@
+// E2E Cambio 122 (v0.6.15): sincronización entre dos dispositivos con Supabase simulado.
+// Dos navegadores independientes (A y B) con la misma cuenta. El servidor simulado reproduce las reglas de las RPC
+// apply_sync_operation (revisión, idempotencia por operation_id, tombstones) y pull_sync_changes (cursor updated_at).
+// Uso: node tests/e2e-sincronizacion.cjs <carpeta raíz de SIGESTEC>
+const { chromium } = require('playwright'); const http = require('http'); const fs = require('fs'); const path = require('path'); const os = require('os');
+const root = process.argv[2];
+const types = { '.html':'text/html', '.js':'text/javascript', '.css':'text/css', '.json':'application/json', '.webmanifest':'application/manifest+json', '.png':'image/png' };
+const srv = http.createServer((q, r) => { let p = path.join(root, decodeURIComponent(q.url.split('?')[0])); if (p.endsWith('/')) p += 'index.html'; fs.readFile(p, (e, d) => { if (e) { r.writeHead(404); r.end(); return; } r.writeHead(200, { 'content-type': types[path.extname(p)] || 'application/octet-stream' }); r.end(d); }); });
+const results = []; const check = (name, ok, extra = '') => { results.push(ok); console.log((ok ? 'OK  ' : 'FAIL') + ' ' + name + (ok ? '' : ' :: ' + extra)); };
+
+// ---------- Supabase simulado ----------
+const user = { id: 'u1', email: 'juan@ejemplo.com', email_confirmed_at: '2026-12-07T10:00:00Z', user_metadata: {}, app_metadata: { provider: 'email', providers: ['email'] } };
+const server = { workspaces: [], records: new Map(), receipts: new Map(), applyCalls: 0, dropNextApplyResponse: false, clock: Date.parse('2026-12-08T00:00:00Z') };
+const now = () => new Date(server.clock += 1000).toISOString();
+function apply(b) {
+  const opKey = `${b.p_workspace_id}|${b.p_operation_id}`;
+  if (server.receipts.has(opKey)) return { ...server.receipts.get(opKey), idempotent: true };
+  const k = `${b.p_workspace_id}|${b.p_entity_type}|${b.p_entity_id}`; const cur = server.records.get(k);
+  let result;
+  if (cur && b.p_base_revision !== cur.revision) result = { status: 'conflict', operationId: b.p_operation_id, entityType: b.p_entity_type, entityId: b.p_entity_id, expectedRevision: b.p_base_revision, currentRevision: cur.revision, currentPayload: cur.payload, currentDeletedAt: cur.deleted_at };
+  else if (!cur && b.p_base_revision !== null && b.p_base_revision !== 0) result = { status: 'conflict', operationId: b.p_operation_id, currentRevision: 0, currentPayload: null, currentDeletedAt: null };
+  else {
+    const rev = cur ? cur.revision + 1 : 1; const at = now(); const deleted = b.p_operation === 'delete' ? at : null;
+    server.records.set(k, { workspace_id: b.p_workspace_id, entity_type: b.p_entity_type, entity_id: b.p_entity_id, revision: rev, payload: b.p_operation === 'delete' ? (cur?.payload || {}) : b.p_payload, deleted_at: deleted, updated_by: user.id, updated_at: at });
+    result = { status: 'applied', operationId: b.p_operation_id, entityType: b.p_entity_type, entityId: b.p_entity_id, revision: rev, deletedAt: deleted, updatedAt: at };
+  }
+  server.receipts.set(opKey, result); return result;
+}
+function pull(b) {
+  return [...server.records.values()].filter(r => r.workspace_id === b.p_workspace_id && r.updated_at >= b.p_since).sort((a, c) => a.updated_at.localeCompare(c.updated_at)).slice(0, Math.min(b.p_limit || 500, 1000))
+    .map(({ workspace_id, ...r }) => r);
+}
+const remote = (type, id) => server.records.get(`${server.workspaces[0]?.id}|${type}|${id}`);
+
+async function routeSupabase(ctx, dev) {
+  await ctx.route(/supabase\.co|mock-supabase/, async r => {
+    if (dev.offline) return r.abort('internetdisconnected');
+    const u = new URL(r.request().url()); const req = r.request(); const body = JSON.parse(req.postData() || '{}');
+    const json = (status, data) => r.fulfill({ status, contentType: 'application/json', body: JSON.stringify(data) });
+    if (u.pathname === '/auth/v1/settings') return json(200, { external: { google: false, email: true } });
+    if (u.pathname === '/auth/v1/token') return json(200, { access_token: 'acc-' + dev.name, refresh_token: 'ref', expires_in: 3600, token_type: 'bearer', user });
+    if (u.pathname === '/auth/v1/user') return json(200, user);
+    if (u.pathname === '/auth/v1/logout') return r.fulfill({ status: 204, body: '' });
+    if (/get_my_platform_access/.test(u.pathname)) return json(200, null);
+    if (u.pathname === '/rest/v1/workspace_members') return json(200, server.workspaces.map(w => ({ workspace_id: w.id, role: 'owner', workspaces: w })));
+    if (u.pathname === '/rest/v1/workspaces' && req.method() === 'POST') { const w = { id: '11111111-2222-4333-8444-555555555555', name: body.name, owner_id: body.owner_id, created_at: now() }; server.workspaces.push(w); return json(201, [w]); }
+    if (u.pathname === '/rest/v1/rpc/apply_sync_operation') {
+      server.applyCalls++; const res = apply(body);
+      if (server.dropNextApplyResponse) { server.dropNextApplyResponse = false; return r.abort('connectionreset'); }  // se aplicó, pero la respuesta se pierde
+      return json(200, res);
+    }
+    if (u.pathname === '/rest/v1/rpc/pull_sync_changes') return json(200, pull(body));
+    return json(404, { message: 'no simulado: ' + u.pathname });
+  });
+}
+
+srv.listen(0, async () => {
+  const url = `http://localhost:${srv.address().port}/`;
+  const browser = await chromium.launch();
+  const errors = [];
+  async function device(name) {
+    const ctx = await browser.newContext({ serviceWorkers: 'block', viewport: { width: 1280, height: 900 } });
+    const dev = { name, ctx, offline: false };
+    await routeSupabase(ctx, dev);
+    const page = await ctx.newPage(); dev.page = page;
+    page.on('pageerror', e => errors.push(`${name}: ${e}`));
+    page.on('console', m => { if (m.type() === 'error' && !/status of 40[0-4]|ERR_INTERNET_DISCONNECTED|ERR_CONNECTION_RESET|Failed to load resource/.test(m.text())) errors.push(`${name}: ${m.text()}`); });
+    page.on('dialog', d => d.accept());
+    await page.goto(url); await page.waitForSelector('#access-login');
+    await page.click('#access-login'); await page.fill('#access-auth-form [name=email]', user.email); await page.fill('#access-auth-form [name=password]', 'clave-segura'); await page.click('#access-auth-form [type=submit]');
+    await page.waitForSelector('#setup-form', { timeout: 10000 }); await page.fill('#setup-form [name=name]', `Juan ${name}`); await page.click('#setup-form button[type=submit]'); await page.waitForTimeout(600);
+    await page.evaluate(() => document.querySelectorAll('.modal-overlay,.overlay,[class*="tour"]').forEach(n => n.remove()));
+    return dev;
+  }
+  const ev = (dev, fn, arg) => dev.page.evaluate(fn, arg);
+  const put = (dev, store, value) => ev(dev, async ([s, v]) => { const { put } = await import('/src/db.js'); await put(s, v); }, [store, value]);
+  const get = (dev, store, key) => ev(dev, async ([s, k]) => { const { get } = await import('/src/db.js'); return get(s, k); }, [store, key]);
+  const allOf = (dev, store) => ev(dev, async s => { const { all } = await import('/src/db.js'); return all(s); }, store);
+  const sync = dev => ev(dev, async () => { const { syncNow } = await import('/src/sync.js'); return syncNow({ reason: 'test' }); });
+  const status = dev => ev(dev, async () => { const { getSyncStatus } = await import('/src/sync.js'); const s = await getSyncStatus(); return { ...s, errors: s.errors.length }; });
+  const client = (id, name, extra = {}) => ({ id, type: 'person', firstName: name, lastName: 'Prueba', createdAt: '2026-12-01T10:00:00Z', updatedAt: new Date().toISOString(), ...extra });
+
+  try {
+    const A = await device('A');
+    await put(A, 'clients', client('c1', 'Ana'));
+    await put(A, 'settings', { key: 'voltage-drop:job1', value: [{ id: 'vd1', length: 25 }] });
+    await put(A, 'settings', { key: 'identity-test-local', value: 'no viaja' });
+    check('sin sincronización activa no se anota nada en la cola', (await allOf(A, 'sync_outbox')).length === 0);
+
+    // Activar desde la pantalla (click en el indicador de la cabecera).
+    await A.page.click('#connection-state'); await A.page.waitForSelector('#sync-enable');
+    await A.page.click('#sync-enable'); await A.page.waitForSelector('#sync-now', { timeout: 10000 });
+    const sA = await status(A);
+    check('A: activar crea el espacio y sube lo que ya tenía (cliente y dimensionamiento TP–TS)', server.workspaces.length === 1 && remote('clients', 'c1')?.revision === 1 && !!remote('settings', 'voltage-drop:job1') && sA.pending === 0 && sA.enabled, JSON.stringify(sA));
+    check('A: las demás claves de configuración no viajan', !remote('settings', 'identity-test-local'));
+    check('A: la cabecera dice «Sincronizado»', /Sincronizado/.test(await A.page.textContent('#connection-state')));
+
+    const B = await device('B');
+    await put(B, 'clients', client('c2', 'Beto'));
+    await ev(B, async () => { const { syncProfileCardHtml } = await import('/src/sync-ui.js'); return syncProfileCardHtml(); });
+    await B.page.click('#account-shortcut'); await B.page.waitForSelector('#open-sync');
+    check('Mi perfil (con sesión) muestra la tarjeta de sincronización desactivada', /Desactivada en este equipo/.test(await B.page.textContent('#profile-sync')));
+    await B.page.click('#open-sync'); await B.page.click('#sync-enable'); await B.page.waitForSelector('#sync-now', { timeout: 10000 });
+    check('B: al activar recibe lo de A y sube lo suyo', !!(await get(B, 'clients', 'c1')) && !!(await get(B, 'settings', 'voltage-drop:job1')) && remote('clients', 'c2')?.revision === 1);
+    await sync(A);
+    check('A: recibe el cliente creado en B', (await get(A, 'clients', 'c2'))?.firstName === 'Beto');
+
+    // Edición normal y sincronización automática (unos segundos después del cambio).
+    await put(A, 'clients', { ...(await get(A, 'clients', 'c1')), phone: '2944-111111' });
+    check('A: el cambio queda en la cola en la misma escritura', (await allOf(A, 'sync_outbox')).length === 1);
+    await A.page.waitForTimeout(5500);
+    check('A: se subió solo (sincronización automática)', remote('clients', 'c1')?.revision === 2 && (await allOf(A, 'sync_outbox')).length === 0, JSON.stringify(remote('clients', 'c1')));
+    await sync(B);
+    check('B: recibe la edición de A', (await get(B, 'clients', 'c1'))?.phone === '2944-111111');
+
+    // Conflicto: los dos editan el mismo cliente.
+    await put(A, 'clients', { ...(await get(A, 'clients', 'c2')), firstName: 'Beto A' });
+    await put(B, 'clients', { ...(await get(B, 'clients', 'c2')), firstName: 'Beto B' });
+    await sync(A); const rB = await sync(B);
+    check('B: el mismo registro editado en dos equipos genera un conflicto y no pisa nada', rB.conflicts === 1 && (await get(B, 'clients', 'c2')).firstName === 'Beto B' && remote('clients', 'c2').payload.firstName === 'Beto A', JSON.stringify(rB));
+    await B.page.click('#connection-state'); await B.page.waitForSelector('.sync-conflict');
+    const cardText = await B.page.textContent('.sync-conflict');
+    check('B: la pantalla muestra el conflicto con el campo distinto y las dos opciones', /firstName/.test(cardText) && /Beto B/.test(cardText) && /Beto A/.test(cardText) && /Quedarme con la de este equipo/.test(cardText) && /Usar la del otro equipo/.test(cardText));
+    check('B: la cabecera avisa el conflicto', /conflicto/.test(await B.page.textContent('#connection-state')));
+    await B.page.click('.sync-conflict [data-keep="local"]'); await B.page.waitForTimeout(1500);
+    check('B: «quedarme con la mía» la sube con la revisión correcta', remote('clients', 'c2').payload.firstName === 'Beto B' && (await status(B)).conflicts === 0, JSON.stringify(remote('clients', 'c2')));
+    await sync(A);
+    check('A: recibe la versión elegida en B', (await get(A, 'clients', 'c2')).firstName === 'Beto B');
+
+    // Conflicto inverso: elegir la del otro equipo.
+    await put(A, 'clients', { ...(await get(A, 'clients', 'c2')), email: 'a@a.com' });
+    await put(B, 'clients', { ...(await get(B, 'clients', 'c2')), email: 'b@b.com' });
+    await sync(A); await sync(B);
+    await B.page.click('[data-nav-back]'); await B.page.click('#connection-state'); await B.page.waitForSelector('.sync-conflict');
+    await B.page.click('.sync-conflict [data-keep="remote"]'); await B.page.waitForTimeout(1200);
+    check('B: «usar la del otro equipo» aplica la versión remota', (await get(B, 'clients', 'c2')).email === 'a@a.com' && (await status(B)).conflicts === 0);
+
+    // Baja con la papelera: no revive en el otro equipo.
+    await ev(A, async () => { const t = await import('/src/trash.js'); const fn = t.moveToTrash || t.trashRecord || t.deleteToTrash; if (!fn) throw new Error('sin función de papelera: ' + Object.keys(t).join(',')); await fn('client', 'c1'); });
+    await sync(A);
+    check('A: mandar a la papelera sube una baja (tombstone)', !!remote('clients', 'c1')?.deleted_at);
+    await sync(B);
+    check('B: el registro borrado en A desaparece y no revive', !(await get(B, 'clients', 'c1')) && !remote('clients', 'c1')?.payload?.__revived);
+    await ev(A, async () => { const t = await import('/src/trash.js'); const list = await t.listTrash(); const e = list.find(x => x.recordId === 'c1' || x.record?.id === 'c1' || String(x.id).includes('c1')); await t.restoreFromTrash(e.id); });
+    await sync(A); await sync(B);
+    check('Restaurar desde la papelera en A lo vuelve a crear en B', !remote('clients', 'c1')?.deleted_at && !!(await get(B, 'clients', 'c1')));
+
+    // Sin conexión: se sigue trabajando y queda en espera.
+    A.offline = true; await A.ctx.setOffline(true);
+    await put(A, 'clients', client('c3', 'Ceci'));
+    const off = await sync(A); const sOff = await status(A);
+    check('A sin conexión: guarda local, avisa y deja el cambio en espera', off.offline === true && sOff.pending === 1 && !!(await get(A, 'clients', 'c3')) && /Sin conexión/.test(await A.page.textContent('#connection-state')), JSON.stringify({ off, sOff }));
+    A.offline = false; await A.ctx.setOffline(false); await A.page.waitForTimeout(1500);
+    check('A: al volver la conexión se sube solo', !!remote('clients', 'c3') && (await status(A)).pending === 0);
+
+    // Respuesta perdida: el servidor aplicó pero el equipo no se enteró; después se edita de nuevo.
+    server.dropNextApplyResponse = true;
+    await put(A, 'clients', { ...(await get(A, 'clients', 'c3')), phone: '1' }); await sync(A);
+    const revAfterDrop = remote('clients', 'c3').revision;
+    await put(A, 'clients', { ...(await get(A, 'clients', 'c3')), phone: '2' }); const rDrop = await sync(A);
+    check('Respuesta perdida: no inventa un conflicto contra sí mismo y sube la última versión', rDrop.conflicts === 0 && remote('clients', 'c3').payload.phone === '2' && remote('clients', 'c3').revision === revAfterDrop + 1 && (await status(A)).conflicts === 0, JSON.stringify({ rDrop, revAfterDrop, now: remote('clients', 'c3').revision }));
+    server.dropNextApplyResponse = true;
+    await put(A, 'clients', { ...(await get(A, 'clients', 'c3')), phone: '3' }); await sync(A); const rSame = await sync(A);
+    check('Respuesta perdida sin nueva edición: el reintento usa el mismo operation_id (idempotente, sin duplicar)', remote('clients', 'c3').payload.phone === '3' && rSame.conflicts === 0 && (await status(A)).pending === 0);
+
+    // Borrado en un equipo y edición en otro: conflicto, aceptar la eliminación.
+    await sync(B);
+    await ev(A, async () => { const { remove } = await import('/src/db.js'); await remove('clients', 'c3'); });
+    await put(B, 'clients', { ...(await get(B, 'clients', 'c3')), notes: 'editado en B' });
+    await sync(A); await sync(B);
+    const conf = await ev(B, async () => (await (await import('/src/sync.js')).listConflicts()).map(c => ({ id: c.id, remoteDeleted: c.remoteDeleted })));
+    check('Borrado en A y editado en B: conflicto marcado como eliminación', conf.length === 1 && conf[0].remoteDeleted, JSON.stringify(conf));
+    await ev(B, async id => (await import('/src/sync.js')).resolveConflict(id, 'remote'), conf[0].id); await B.page.waitForTimeout(800);
+    check('B: aceptar la eliminación lo borra en B', !(await get(B, 'clients', 'c3')));
+
+    // Unifilares y biblioteca de materiales con IDs distintos en cada equipo.
+    await put(A, 'unifilar_configs', { id: 'u-1', jobId: 'job1', circuits: [{ id: 'k1', name: 'IUG' }], updatedAt: new Date().toISOString() });
+    await ev(B, async () => { const { put } = await import('/src/db.js'); const { MATERIAL_LIBRARY } = await import('/src/labor-material-library-data.js'); await put('materials', { id: 'mat-viejo', name: MATERIAL_LIBRARY[3].name, isLibrary: true, category: 'x', unit: 'u', price: null }); });
+    for (const d of [A, B]) await ev(d, async () => { const { ensureMaterialLibrary } = await import('/src/labor-material-library.js'); await ensureMaterialLibrary(); });
+    check('la biblioteca de materiales sin cambios no se sube (es la semilla de cada equipo)', ![...server.records.keys()].some(k => k.includes('|materials|')));
+    const target = await ev(A, async () => { const { all, put } = await import('/src/db.js'); const { MATERIAL_LIBRARY } = await import('/src/labor-material-library-data.js'); const m = (await all('materials')).find(x => x.name === MATERIAL_LIBRARY[10].name); await put('materials', { ...m, price: 1234 }); return m; });
+    await sync(A); await sync(B);
+    const bMats = await allOf(B, 'materials');
+    const bTarget = bMats.find(m => m.name === target.name); const bSameId = bMats.find(m => m.id === target.id);
+    check('B: recibe el unifilar', (await get(B, 'unifilar_configs', 'u-1'))?.circuits?.[0]?.name === 'IUG');
+    check('Material de biblioteca editado en A: llega a B por nombre aunque los IDs locales difieran, sin pisar otro', bTarget?.price === 1234 && bMats.filter(m => m.name === target.name).length === 1 && (bSameId?.name === target.name || bSameId?.price !== 1234), JSON.stringify({ target: target.id, bTarget: bTarget?.id, bSameId: bSameId?.name }));
+
+    // Cierre de sesión: deja de sincronizar.
+    await ev(A, async () => { const { signOut } = await import('/src/supabase-auth.js'); await signOut(); });
+    await put(A, 'clients', client('c9', 'Después del cierre'));
+    check('Al cerrar sesión se desactiva: los cambios ya no se anotan', (await allOf(A, 'sync_outbox')).length === 0 && !(await status(A)).enabled);
+    check('sin errores de JavaScript en los dos equipos', errors.length === 0, errors.join(' | '));
+  } catch (e) { check('la prueba terminó sin excepciones', false, e.stack || String(e)); }
+  await browser.close(); srv.close();
+  const failed = results.filter(x => !x).length;
+  console.log(failed ? `\n${failed} de ${results.length} comprobaciones fallaron.` : `\nOK: ${results.length} comprobaciones de sincronización.`);
+  process.exit(failed ? 1 : 0);
+});

@@ -43,3 +43,4 @@ $$;
 
 revoke all on function public.delete_my_account(text) from public, anon;
 grant execute on function public.delete_my_account(text) to authenticated;
+notify pgrst, 'reload schema';

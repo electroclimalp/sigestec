@@ -22,6 +22,7 @@ srv.listen(0, async () => {
     if (/get_my_platform_access/.test(u.pathname)) return r.fulfill({ status: 200, contentType: 'application/json', body: 'null' });
     if (u.pathname === '/rest/v1/rpc/delete_my_account') { rpcCalls.push({ body: JSON.parse(req.postData() || '{}'), auth: req.headers()['authorization'] || '' });
       if (rpcMode === 'missing') return r.fulfill({ status: 404, contentType: 'application/json', body: JSON.stringify({ code: 'PGRST202', message: 'Could not find the function public.delete_my_account(confirmation) in the schema cache' }) });
+      if (rpcMode === 'denied') return r.fulfill({ status: 403, contentType: 'application/json', body: JSON.stringify({ code: '42501', message: 'permission denied for function delete_my_account' }) });
       signedIn = false; return r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ deleted: true, workspaces_deleted: 0 }) }); }
     return r.fulfill({ status: 401, contentType: 'application/json', body: '{"msg":"sin sesión"}' }); });
   const text = sel => page.$eval(sel, n => n.textContent).catch(() => '');
@@ -49,6 +50,9 @@ srv.listen(0, async () => {
   check('servidor sin la función SQL: mensaje claro con el correo de contacto, la sesión sigue', /todavía no está habilitada en el servidor/.test(await text('#account-delete-status')) && /electroclimalaplata@gmail\.com/.test(await text('#account-delete-status')) && (await dbState()).session && (await text('#account-shortcut .account-label')) === 'Mi perfil');
   check('envía confirmation=ELIMINAR con el token de la sesión', rpcCalls[0]?.body?.confirmation === 'ELIMINAR' && /^Bearer acc-/.test(rpcCalls[0]?.auth || ''), JSON.stringify(rpcCalls[0]));
 
+  rpcMode = 'denied';
+  await page.click('#account-delete-button'); await page.waitForTimeout(600);
+  check('otro error del servidor (permiso): muestra el error real, no «no habilitada»', /permission denied for function delete_my_account/.test(await text('#account-delete-status')) && !/todavía no está habilitada/.test(await text('#account-delete-status')));
   rpcMode = 'ok';
   await page.click('#account-delete-button'); await page.waitForTimeout(900);
   const s1 = await dbState();
