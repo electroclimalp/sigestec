@@ -33,13 +33,13 @@ for (const [size, file] of [[192, 'icons/icon-192.png'], [512, 'icons/icon-512.p
 }
 
 const index = read('index.html');
-assert.match(index, /v0\.6\.20/);
+assert.match(index, /v0\.6\.21/);
 assert.doesNotMatch(index, /id="business-logo"/, 'El logo de empresa no debe duplicarse en la cabecera SIGESTEC.');
 assert.match(index, /rel="manifest" href="manifest\.webmanifest"/);
 assert.match(index, /icons\/icon-192\.png/);
 
 const sw = read('sw.js');
-assert.match(sw, /sigestec-shell-v135/);
+assert.match(sw, /sigestec-shell-v136/);
 for (const file of ['index.html', 'styles.css', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'src/app.js', 'src/sync.js', 'src/supabase-connection.js', 'src/unifilar.js', 'src/unifilar-engine.js', 'src/help.js', 'src/workspaces.js', 'src/db.js', 'src/clients.js', 'src/properties.js', 'src/jobs.js', 'src/dpms.js', 'src/srt.js', 'src/instruments.js', 'src/labor.js']) {
   assert.ok(sw.includes(`'./${file}'`), `El Service Worker no precarga ${file}`);
 }
@@ -222,7 +222,7 @@ assert.match(quoteBody, /Los valores de mano de obra son orientativos y pueden v
 assert.match(quoteBody, /documentBrandMarkup\(documentSnapshot\)/, 'El presupuesto debe mostrar una única marca sin subtítulo redundante.');
 assert.doesNotMatch(jobsDocs, /DOCUMENTACIÓN TÉCNICA · ELECTRICIDAD/, 'El paquete técnico no debe duplicar el título de documentación técnica en la cabecera.');
 assert.doesNotMatch(jobsDocs, /record-reference|Registro \$\{esc\((?:e|r)\.id\)\}/, 'Los PDF no deben exponer UUID internos como registros.');
-assert.match(read('sw.js'), /sigestec-shell-v135/);
+assert.match(read('sw.js'), /sigestec-shell-v136/);
 
 // Cambio 96: configuración común de papel, orientación y márgenes en todas las salidas PDF.
 const printEngine=read('src/document-engine.js');
@@ -308,7 +308,7 @@ assert.match(change89App, /validateBackupStructure/);
 assert.match(change89App, /previo-restauracion/);
 assert.match(change89App, /checkDataIntegrity/);
 assert.match(change89App, /formatVersion===1/);
-assert.match(index, /application-version\" content=\"0\.6\.20/);
+assert.match(index, /application-version\" content=\"0\.6\.21/);
 console.log('OK: respaldo SHA-256, validación previa, compatibilidad v1 y revisión de integridad.');
 
 const hardening = read('supabase/migrations/20261201000200_sigestec_rls_hardening.sql');
@@ -539,4 +539,15 @@ console.log('OK: acceso permanente, login/alta/recuperación, cierre de sesión 
   for (const f of ['src/cloud-backup.js', 'src/cloud-backup-ui.js']) assert.match(read('sw.js'), new RegExp(`'\\./${f.replace(/[./]/g, m => '\\' + m)}'`));
   assert.match(read('privacidad.html'), /copia de seguridad<\/strong> completa y comprimida/);
   console.log('OK: copia automática en la nube (Cambio 126).');
+}
+
+// Cambio 127 (v0.6.21): botón «Compartir» en documentos y unifilar.
+{
+  const eng = read('src/document-engine.js'); const share = read('src/document-share.js');
+  assert.match(eng, /id="sp-share"/); assert.match(eng, /src\/document-share\.js/);
+  assert.match(share, /navigator\.canShare/); assert.match(share, /export async function shareSvgAsPdf/); assert.match(share, /wa\.me/);
+  assert.match(read('src/unifilar.js'), /id="unifilar-share"/);
+  for (const f of ['src/vendor/html2canvas.min.js', 'src/vendor/jspdf.umd.min.js', 'src/vendor/LICENSE-jspdf.txt', 'src/vendor/LICENSE-html2canvas.txt']) assert.ok(fs.existsSync(path.join(root, f)), `Falta ${f}`);
+  assert.match(read('sw.js'), /'\.\/src\/document-share\.js'/);
+  console.log('OK: botón «Compartir» en documentos y unifilar (Cambio 127).');
 }

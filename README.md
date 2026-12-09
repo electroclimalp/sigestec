@@ -243,3 +243,9 @@ Aplicar la migración `supabase/migrations/20261205000400_sigestec_platform_owne
 - Como en WhatsApp: con la sincronización activa, SIGESTEC guarda solo una copia completa y comprimida de tus datos en tu cuenta (por defecto una vez por semana) y conserva las últimas 5. Se hace, se ve y se restaura en Configuración › Respaldo de datos › Copia en la nube.
 - Una copia por cuenta: si ya la hizo otro de tus equipos, este no hace otra.
 - Sin SQL nuevo (usa el del Cambio 125). Detalle: `docs/CAMBIO-126-COPIA-EN-LA-NUBE.md`. Caché del Service Worker v135.
+
+## Cambio 127 · v0.6.21 — Botón «Compartir»
+
+- Documentos y unifilar tienen «Compartir». En el celular se abre el menú del teléfono (WhatsApp, correo, Drive, impresora) con el PDF. En una PC sin ese menú, se descarga el PDF y aparecen botones para WhatsApp y correo.
+- «Imprimir / Guardar PDF» sigue igual. Bibliotecas nuevas en `src/vendor/` (html2canvas y jsPDF, MIT).
+- Sin SQL. Detalle: `docs/CAMBIO-127-COMPARTIR.md`. Caché del Service Worker v136.

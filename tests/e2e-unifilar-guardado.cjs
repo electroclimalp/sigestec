@@ -40,6 +40,11 @@ srv.listen(0, async () => {
     check('«Generar» guarda el unifilar (con el modelo y la fecha de generación)', !!rec?.model && !!rec?.generatedAt && rec.config.earthElectrodeType === 'Anillo', JSON.stringify({ g: rec?.generatedAt, t: rec?.config?.earthElectrodeType }));
     check('«Generar» muestra el esquema con el aviso de que quedó guardado', !!(await page.$('#unifilar-output img')) && /Guardado el/.test(await page.textContent('#unifilar-output')));
     const svg1 = await page.evaluate(async () => { const r = await (await import('/src/db.js')).get('unifilar_configs', 'd1'); const { generateUnifilar } = await import('/src/unifilar-engine.js'); return generateUnifilar(r.model, { watermark: true }).svg.length; });
+    // Cambio 127: «Compartir» el unifilar (equipo sin menú de compartir: descarga el PDF).
+    const [udl] = await Promise.all([page.waitForEvent('download', { timeout: 30000 }), page.click('#unifilar-share')]);
+    const updf = path.join(os.tmpdir(), udl.suggestedFilename()); await udl.saveAs(updf);
+    check('Cambio 127 · «Compartir» en el unifilar arma un PDF con el esquema (sin cambiar el dibujo)', /^Unifilar-TR-2026-0001-.*\.pdf$/.test(udl.suggestedFilename()) && fs.statSync(updf).size > 20000 && !(await page.$eval('#unifilar-share-panel', n => n.hidden)), `${udl.suggestedFilename()} ${fs.statSync(updf).size}`);
+    console.log('PDF unifilar:', updf);
     // Salir y volver a entrar.
     await page.evaluate(async () => { const { renderUnifilar } = await import('/src/unifilar.js'); await renderUnifilar(document.querySelector('#app'), () => {}); });
     await page.selectOption('#unifilar-source', 'd1'); await page.waitForTimeout(800);
