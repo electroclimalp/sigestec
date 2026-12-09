@@ -47,7 +47,32 @@ export function regionInfo(region){
  const refs=region.sourceRefs|| (region.sourceLabel?[region.sourceLabel]:['Lista personalizada']);
  return {date:region.sourceDate||'Sin fecha de referencia',refs:refs.map(cleanRegionalLabel)};
 }
+// Cambio 123 (v0.6.17): con la sincronización activa y conexión, antes de numerar se traen los presupuestos de los
+// otros equipos (hasta 6 s), así el número siguiente tiene en cuenta los que ya existen allá.
+async function refreshFromOtherDevices(){
+ try{
+  if(typeof navigator!=='undefined'&&navigator.onLine===false)return;
+  const sync=await import('./sync.js');const cfg=await sync.getSyncConfig();
+  if(!cfg?.enabled)return;
+  await Promise.race([sync.syncNow({reason:'quote-number'}),new Promise(resolve=>setTimeout(resolve,6000))]);
+ }catch(_){/* sin sincronización se numera con lo local */}
+}
+// Números repetidos (dos equipos numeraron sin conexión al mismo tiempo).
+export function duplicateQuoteNumbers(quotes=[]){
+ const seen=new Map();
+ for(const q of quotes){const n=String(q?.number||'').trim();if(!n)continue;seen.set(n,(seen.get(n)||0)+1);}
+ return new Set([...seen].filter(([,count])=>count>1).map(([n])=>n));
+}
+export async function renumberQuote(id){
+ const q=await get('labor_quotes',id);
+ if(!q)throw new Error('No se encontró el presupuesto.');
+ const number=await nextQuoteNumber(q.date||new Date().toISOString().slice(0,10));
+ const updated={...q,number,previousNumbers:[...(q.previousNumbers||[]),q.number].filter(Boolean),updatedAt:new Date().toISOString()};
+ await put('labor_quotes',updated);
+ return updated;
+}
 export async function nextQuoteNumber(dateValue){
+ await refreshFromOtherDevices();
  const year=String(dateValue||new Date().toISOString().slice(0,10)).slice(0,4);
  const key=`labor_quote_sequence_${year}`;
  const setting=await get('settings',key);

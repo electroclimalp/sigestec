@@ -33,13 +33,13 @@ for (const [size, file] of [[192, 'icons/icon-192.png'], [512, 'icons/icon-512.p
 }
 
 const index = read('index.html');
-assert.match(index, /v0\.6\.15/);
+assert.match(index, /v0\.6\.18/);
 assert.doesNotMatch(index, /id="business-logo"/, 'El logo de empresa no debe duplicarse en la cabecera SIGESTEC.');
 assert.match(index, /rel="manifest" href="manifest\.webmanifest"/);
 assert.match(index, /icons\/icon-192\.png/);
 
 const sw = read('sw.js');
-assert.match(sw, /sigestec-shell-v129/);
+assert.match(sw, /sigestec-shell-v133/);
 for (const file of ['index.html', 'styles.css', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'src/app.js', 'src/sync.js', 'src/supabase-connection.js', 'src/unifilar.js', 'src/unifilar-engine.js', 'src/help.js', 'src/workspaces.js', 'src/db.js', 'src/clients.js', 'src/properties.js', 'src/jobs.js', 'src/dpms.js', 'src/srt.js', 'src/instruments.js', 'src/labor.js']) {
   assert.ok(sw.includes(`'./${file}'`), `El Service Worker no precarga ${file}`);
 }
@@ -86,7 +86,7 @@ assert.ok(fs.existsSync(path.join(root,'supabase/migrations/20261201000100_siges
 const helpModule = read('src/help.js');
 assert.match(helpModule, /help-tour-completed/);
 assert.match(helpModule, /force=false/);
-assert.match(helpModule, /¿La sincronización entre dispositivos ya está disponible\?/);
+assert.match(helpModule, /¿Cómo paso mis datos a otro equipo\?/);
 assert.match(helpModule, /Repetir recorrido inicial/);
 const change89App = read('src/app.js');
 assert.match(change89App, /showWelcomeTour\(root\)/);
@@ -169,7 +169,7 @@ assert.match(labor, /const isElectricity=activeTrade==='electricity'/, 'La impre
 // Cambio 86: identidad comercial con logotipo independiente de la paleta visual.
 assert.match(change89App, /identity-logo-file/);
 assert.match(change89App, /identity-logo-remove/);
-assert.match(change89App, /const logo=canvas\.toDataURL\('image\/png'\)/);
+assert.match(change89App, /let logo=canvas\.toDataURL\('image\/png'\)/);
 assert.match(change89App, /key:'identity',value:identity/);
 assert.match(change89App, /const submitted=Object\.fromEntries\(new FormData\(form\)\)/);
 assert.match(change89App, /delete identity\.logo/);
@@ -222,7 +222,7 @@ assert.match(quoteBody, /Los valores de mano de obra son orientativos y pueden v
 assert.match(quoteBody, /documentBrandMarkup\(documentSnapshot\)/, 'El presupuesto debe mostrar una única marca sin subtítulo redundante.');
 assert.doesNotMatch(jobsDocs, /DOCUMENTACIÓN TÉCNICA · ELECTRICIDAD/, 'El paquete técnico no debe duplicar el título de documentación técnica en la cabecera.');
 assert.doesNotMatch(jobsDocs, /record-reference|Registro \$\{esc\((?:e|r)\.id\)\}/, 'Los PDF no deben exponer UUID internos como registros.');
-assert.match(read('sw.js'), /sigestec-shell-v129/);
+assert.match(read('sw.js'), /sigestec-shell-v133/);
 
 // Cambio 96: configuración común de papel, orientación y márgenes en todas las salidas PDF.
 const printEngine=read('src/document-engine.js');
@@ -308,7 +308,7 @@ assert.match(change89App, /validateBackupStructure/);
 assert.match(change89App, /previo-restauracion/);
 assert.match(change89App, /checkDataIntegrity/);
 assert.match(change89App, /formatVersion===1/);
-assert.match(index, /application-version\" content=\"0\.6\.15/);
+assert.match(index, /application-version\" content=\"0\.6\.18/);
 console.log('OK: respaldo SHA-256, validación previa, compatibilidad v1 y revisión de integridad.');
 
 const hardening = read('supabase/migrations/20261201000200_sigestec_rls_hardening.sql');
@@ -471,4 +471,45 @@ console.log('OK: acceso permanente, login/alta/recuperación, cierre de sesión 
   assert.match(read('src/app.js'), /if \(id === 'sync'\) return renderSync\(\)/);
   assert.match(read('src/backup.js'), /requestFullReconcile/);
   console.log('OK: sincronización entre dispositivos (verificación estática, Cambio 122).');
+}
+
+// Cambio 122 · corrección v0.6.16: crear el espacio sin return=representation (RLS de lectura en el mismo INSERT).
+{ const auth = read('src/supabase-auth.js'); const fn = auth.slice(auth.indexOf('export async function createWorkspace'), auth.indexOf('export async function setActiveWorkspace'));
+  assert.match(fn, /return=minimal/); assert.doesNotMatch(fn, /Prefer:'return=representation'/); assert.match(fn, /crypto\.randomUUID\(\)/);
+  console.log('OK: el espacio de trabajo se crea con ID propio y return=minimal (v0.6.16).'); }
+
+// Cambio 123 (v0.6.17): perfil y oficios activos sincronizados; numeración de presupuestos entre equipos.
+{ const ent = read('src/sync-entities.js'), pricing = read('src/labor-pricing.js'), labor = read('src/labor.js');
+  assert.match(ent, /SETTINGS_SYNC_KEYS = Object\.freeze\(\['identity', 'workspaces'\]\)/);
+  assert.match(ent, /MAX_SYNC_LOGO_CHARS/); assert.match(ent, /export function mergeIncoming/); assert.match(ent, /export function outgoingPayload/);
+  assert.match(pricing, /export function duplicateQuoteNumbers/); assert.match(pricing, /export async function renumberQuote/); assert.match(pricing, /refreshFromOtherDevices\(\)/);
+  assert.match(labor, /data-renumber/);
+  const { duplicateQuoteNumbers } = await import(new URL('../src/labor-pricing.js', import.meta.url).href).catch(() => ({}));
+  if (duplicateQuoteNumbers) assert.deepEqual([...duplicateQuoteNumbers([{ number: '0001/2026' }, { number: '0001/2026' }, { number: '0002/2026' }])], ['0001/2026']);
+  console.log('OK: perfil, logotipo y oficios activos sincronizados; números de presupuesto repetidos detectados (Cambio 123).'); }
+
+// Cambio 124 (v0.6.18): unifilar guardado, electrodo PAT, conflictos legibles, respaldo sin copia duplicada, textos.
+{ const uni = read('src/unifilar.js'), ui = read('src/sync-ui.js'), bk = read('src/backup.js'), help = read('src/help.js'), sy = read('src/sync.js');
+  assert.match(uni, /config\.earthElectrodeType=config\.earthElectrodeType\|\|normalizeElectrodeType\(/, 'La medición PAT no debe pisar el electrodo elegido.');
+  assert.match(uni, /async function saveNow\(\{generated=false\}=\{\}\)/); assert.match(uni, /showDiagram\(saved\.model/);
+  const { normalizeElectrodeType } = await import(new URL('../src/unifilar.js', import.meta.url).href).catch(() => ({}));
+  if (normalizeElectrodeType) { assert.equal(normalizeElectrodeType('jabalina 1,5 m'), 'Jabalina'); assert.equal(normalizeElectrodeType('MALLA'), 'Malla'); assert.equal(normalizeElectrodeType(''), ''); }
+  assert.match(ui, /describeRecord/); assert.match(ui, /plainDifferences/); assert.doesNotMatch(ui, /diffFields/);
+  const d = await import(new URL('../src/sync-describe.js', import.meta.url).href);
+  const diff = d.plainDifferences('clients', { firstName: 'A', clientId: 'x', updatedAt: '1' }, { firstName: 'B', clientId: 'y', updatedAt: '2' });
+  assert.deepEqual(diff.rows.map(r => r.label), ['Nombre']); assert.equal(diff.hidden, 1);
+  assert.match(bk, /async function restoreImpact/); assert.match(bk, /if\(impact\.changed\)\{const safetyBackup/); assert.doesNotMatch(bk, /appVersion:'0\.5\.92'/);
+  assert.match(sy, /reconcileMode === 'restore'/); assert.match(sy, /unionWorkspaces/);
+  assert.doesNotMatch(help, /IndexedDB|Service Worker|todavía no está disponible/);
+  assert.ok(read('sw.js').includes('./src/sync-describe.js'));
+  console.log('OK: unifilar guardado y electrodo PAT, conflictos en palabras, respaldo sin copia duplicada, ayuda al día (Cambio 124).'); }
+
+// Cambio 124 (logo): íconos de la app en icons/ y logo en la cabecera.
+{
+  const manifest = JSON.parse(read('manifest.webmanifest'));
+  assert.ok(manifest.icons.some((i) => i.purpose === 'maskable' && i.src === 'icons/icon-maskable-512.png'));
+  assert.match(read('index.html'), /class="brand-mark brand-logo" src="icons\/icon-192\.png"/);
+  assert.match(read('index.html'), /apple-touch-icon" href="icons\/apple-touch-icon\.png"/);
+  for (const f of ['icon-192.png', 'icon-512.png', 'icon-maskable-512.png', 'apple-touch-icon.png', 'favicon-32.png']) assert.match(read('sw.js'), new RegExp(`icons/${f.replace('.', '\\.')}`));
+  console.log('OK: logo de SIGESTEC en cabecera e íconos de la app (Cambio 124).');
 }

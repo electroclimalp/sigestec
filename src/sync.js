@@ -10,7 +10,7 @@
 //   conservar (decisión de Juan, 2026-12-07).
 // - La revisión del servidor conocida para cada registro se guarda en sync_state con la clave m|workspace|tipo|id.
 import { get, put, all, transact, reqp } from './db.js';
-import { SYNC_STORES, SYNC_CONFIG_KEY, entityFor, isPristineSeed, contentHash, entityKey, metaKey, metaRange } from './sync-entities.js';
+import { SYNC_STORES, SYNC_CONFIG_KEY, entityFor, isPristineSeed, contentHash, entityKey, metaKey, metaRange, outgoingPayload, mergeIncoming, unionWorkspaces, isWorkspaces } from './sync-entities.js';
 import { getAuthSession, callRpc, listMyWorkspaces, createWorkspace, setActiveWorkspace } from './supabase-auth.js';
 import { normSearch } from './labor-shared.js';
 
@@ -108,9 +108,10 @@ export async function disableSync() {
 }
 
 // Después de restaurar un respaldo (que escribe sin pasar por la cola) se vuelve a comparar todo.
-export async function requestFullReconcile() {
+// mode 'restore': lo que la copia cambió respecto de la cuenta se pregunta, no se sube solo (Cambio 124).
+export async function requestFullReconcile({ mode = 'restore' } = {}) {
   const cfg = await getSyncConfig();
-  if (cfg?.enabled) await saveSyncConfig({ initialDone: false });
+  if (cfg?.enabled) await saveSyncConfig({ initialDone: false, reconcileMode: mode });
 }
 
 // ---------- sincronizar ----------
@@ -156,7 +157,7 @@ async function runSync() {
   if (!cfg.initialDone) await initialReconcile(cfg, stats);
   await pushOutbox(cfg, stats);
   await pullChanges(cfg, stats);
-  await saveSyncConfig({ lastSyncAt: new Date().toISOString(), initialDone: true });
+  await saveSyncConfig({ lastSyncAt: new Date().toISOString(), initialDone: true, reconcileMode: null });
   if (stats.received) emit('sigestec-sync-applied', { count: stats.received });
   return stats;
 }
@@ -211,7 +212,7 @@ async function applyRemoteLocally(stores, type, id, payload, deleted, local) {
   const storeName = storeForType(type);
   if (!storeName) return false;
   if (deleted) { if (local?.value) stores[storeName].delete(local.localKey); return Boolean(local?.value); }
-  let value = payload;
+  let value = mergeIncoming(type, id, payload, local?.value || null);
   if (type === 'materials' && id.startsWith('lib:')) {
     let targetId = local?.value?.id || payload.id;
     if (!local?.value && targetId) { const taken = await reqp(stores.materials.get(targetId)); if (taken && !(taken.isLibrary && normSearch(taken.name) === id.slice(4))) targetId = `library-sync-${uuid()}`; }
@@ -231,6 +232,14 @@ function conflictRecord(cfg, ent, local, remote) {
     storeName: ent.storeName || storeForType(ent.entityType), localKey: ent.localKey ?? null, status: 'open', detectedAt: new Date().toISOString(),
     localSnapshot: local ?? null, localDeleted: !local,
     remotePayload: remote.deleted ? (remote.payload || null) : remote.payload, remoteDeleted: Boolean(remote.deleted), remoteRevision: Number(remote.revision) };
+}
+
+// Oficios activos distintos: se guardan los de los dos equipos y, si hace falta, se sube la unión.
+async function mergeWorkspacesLocally(stores, cfg, ent, localValue, remotePayload, rev, remoteHash) {
+  const merged = unionWorkspaces(localValue, remotePayload);
+  stores.settings.put(merged);
+  setMeta(stores, cfg.workspaceId, 'settings', 'workspaces', { rev, hash: remoteHash });
+  if (contentHash('settings', 'workspaces', merged) !== remoteHash) stores.sync_outbox.put(newOutboxEntry(cfg, { ...ent, storeName: 'settings', localKey: 'workspaces' }, 'upsert'));
 }
 
 // ---------- bajar del servidor ----------
@@ -316,11 +325,17 @@ async function initialReconcile(cfg, stats) {
         continue;
       }
       if (localHash === remoteHash) { setMeta(stores, cfg.workspaceId, type, id, { rev, hash: remoteHash }); continue; }
-      if (meta && meta.rev === rev) { stores.sync_outbox.put(newOutboxEntry(cfg, ent, 'upsert')); continue; }           // cambió solo aquí
+      // Cambió solo aquí. Después de restaurar una copia, eso puede ser una versión VIEJA: se pregunta (Cambio 124).
+      if (meta && meta.rev === rev) {
+        if (isWorkspaces(type, id)) { await mergeWorkspacesLocally(stores, cfg, ent, localEnt.value, r.payload, rev, remoteHash); continue; }
+        if (cfg.reconcileMode === 'restore') { stores.sync_conflicts.put({ ...conflictRecord(cfg, ent, localEnt.value, r), fromRestore: true }); stats.conflicts++; continue; }
+        stores.sync_outbox.put(newOutboxEntry(cfg, ent, 'upsert')); continue;
+      }
       if (meta && meta.rev < rev && meta.hash === localHash) {                                                        // cambió solo en el servidor
         await applyRemoteLocally(stores, type, id, r.payload, false, localEnt); stats.received++;
         setMeta(stores, cfg.workspaceId, type, id, { rev, hash: remoteHash }); continue;
       }
+      if (isWorkspaces(type, id)) { await mergeWorkspacesLocally(stores, cfg, ent, localEnt.value, r.payload, rev, remoteHash); continue; }
       stores.sync_conflicts.put(conflictRecord(cfg, ent, localEnt.value, r)); stats.conflicts++;                      // cambió en los dos
     }
     // Lo que solo existe en este equipo se sube como alta.
@@ -372,7 +387,7 @@ async function prepareEntry(cfg, entry) {
       const hash = contentHash(current.entityType, current.entityId, value);
       if (meta && !meta.deleted && meta.hash === hash) { stores.sync_outbox.delete(current.operationId); return null; }
       stores.sync_outbox.put({ ...current, lastSentHash: hash, attemptCount: (current.attemptCount || 0) + 1, lastAttemptAt: new Date().toISOString() });
-      return { opUuid: current.opUuid, operation: 'upsert', base: meta?.rev ?? 0, payload: value, hash };
+      return { opUuid: current.opUuid, operation: 'upsert', base: meta?.rev ?? 0, payload: outgoingPayload(current.entityType, current.entityId, value), hash };
     }
     if (!meta || meta.deleted) { stores.sync_outbox.delete(current.operationId); return null; }  // el servidor nunca lo tuvo o ya está borrado
     stores.sync_outbox.put({ ...current, attemptCount: (current.attemptCount || 0) + 1, lastAttemptAt: new Date().toISOString() });
@@ -414,6 +429,14 @@ async function handleResult(cfg, entry, step, res, retried) {
       const { lastSentHashPrev: _prev, ...rest } = current;
       stores.sync_outbox.put({ ...rest, opUuid: uuid() });
       return 'retry';
+    }
+    if (isWorkspaces(type, id) && step.operation === 'upsert' && !remoteDeleted && res.currentPayload) {
+      const localNow = await reqp(stores.settings.get('workspaces'));
+      const merged = unionWorkspaces(localNow, res.currentPayload);
+      stores.settings.put(merged);
+      setMeta(stores, cfg.workspaceId, type, id, { rev: remoteRev, hash: remoteHash });
+      if (current) stores.sync_outbox.put({ ...current, opUuid: uuid() });
+      return retried ? 'same' : 'retry';
     }
     const local = step.operation === 'upsert' ? step.payload : null;
     stores.sync_conflicts.put(conflictRecord(cfg, entry, local, { payload: res.currentPayload, deleted: remoteDeleted, revision: remoteRev }));
