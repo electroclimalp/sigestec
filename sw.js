@@ -1,4 +1,4 @@
-const CACHE = 'sigestec-shell-v139';
+const CACHE = 'sigestec-shell-v140';
 const CACHE_PREFIX = 'sigestec-';
 const ASSETS = [
   './', './index.html', './privacidad.html', './styles.css', './css/01-base-colores.css', './css/02-modulos.css', './css/03-identidad-responsive.css', './css/04-apariencia-temas.css',

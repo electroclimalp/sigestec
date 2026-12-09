@@ -76,6 +76,8 @@ async function init() {
     const area=currentArea();
     if(area==='electricity' || area==='field') await navigate('field');
     else if(area==='papers' && root.querySelector('h1')?.textContent?.trim()==='Presupuestos') await renderLabor(root,renderHome,{tradeId:app.workspaceConfig.currentTrade});
+    else if(area==='papers' && /^Documentación ·/.test(root.querySelector('h1')?.textContent?.trim()||'')) await renderDocumentsHub(root,renderHome,(jobId)=>{const jobsReturn=()=>renderDocumentsHub(root,renderHome,()=>{});import('./jobs.js').then(m=>m.openJob(root,jobId,jobsReturn,renderHome));});
+    else if(area==='instruments') await navigate('instruments');  // Cambio 131: los instrumentos cambian con el oficio
     else if(area==='home') await renderHome();
   });
   applyAppearance(appearance?.value || {});

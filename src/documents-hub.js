@@ -3,6 +3,7 @@ import { all } from './db.js';
 import { trashRecord, findDuplicateArchives, trashDuplicateArchives } from './trash.js';
 import { moveToTrash } from './trash-ui.js';
 import { getJobTradeId } from './workspaces.js';
+import { recordTrade } from './labor-shared.js';
 import { renderDPMS } from './dpms.js';
 import { renderSRT } from './srt.js';
 import { captureDocumentSnapshot, documentBrandMarkup, documentFooterMarkup, documentSharedStyles, openDocumentPrintWindow, renderDocumentPrint } from './document-engine.js';
@@ -25,16 +26,21 @@ export async function renderDocumentsHub(root, goHome = () => {}, openJobCallbac
   const identity=settings.find(x=>x.key==='identity')?.value||{};
   const workspace=settings.find(x=>x.key==='workspaces')?.value || {currentTrade:'electricity'};
   const activeTrade=workspace.currentTrade || 'electricity';
+  // Cambio 131: cada documento pertenece a un solo oficio y solo se ve en ese oficio.
+  // DPMS, mediciones y SRT son de Electricidad; presupuestos y listados llevan su oficio; las copias emitidas toman el de su trabajo o su origen.
+  const quoteMap=new Map(quotes.map(q=>[q.id,q])), listMap=new Map(materialLists.map(l=>[l.id,l]));
+  const archiveTrade=r=>{if(r.tradeId)return recordTrade(r);if(r.jobId&&jobMap.has(r.jobId))return getJobTradeId(jobMap.get(r.jobId));const src=r.sourceStore==='labor_quotes'?quoteMap.get(r.sourceRecordId):r.sourceStore==='material_lists'?listMap.get(r.sourceRecordId):null;if(src)return recordTrade(src);if(r.documentType==='quote'||r.documentType==='material-list')return 'electricity';return 'electricity';};
+  const entryTrade=x=>x.kind==='quote'||x.kind==='material-list'?recordTrade(x.record):x.kind==='archive'?archiveTrade(x.record):'electricity';
   const entries = [
     ...calculations.map(r => ({kind:'dpms', id:r.id, jobId:r.jobId, record:r, title:`Cálculo DPMS · ${r.title || r.code || 'Informe de demanda'}`, date:r.updatedAt||r.createdAt, status:'Cálculo guardado', subtype:'Cálculo DPMS'})),
     ...measurements.map(r => ({kind:'measurement', id:r.id, jobId:r.jobId, record:r, title:r.title || measurementTypeNames[r.type] || 'Medición', date:r.updatedAt||r.createdAt||r.date, status:measurementStatusNames[r.status]||'Borrador', subtype:measurementTypeNames[r.type]||'Medición'})),
     ...protocols.map(r => ({kind:'srt', id:r.id, jobId:r.jobId, record:r, title:`Protocolo SRT 900/15 · ${r.company||'Establecimiento'}`, date:r.updatedAt||r.createdAt||r.dateFrom, status:'Protocolo guardado', subtype:'Puesta a tierra y continuidad'})),
-    ...quotes.filter(r=>!r.tradeId||r.tradeId===activeTrade).map(r=>({kind:'quote',id:r.id,jobId:r.jobId,record:r,title:r.title||`Presupuesto ${r.number||''}`.trim(),date:r.updatedAt||r.createdAt||r.date,status:'Presupuesto guardado',subtype:'Presupuesto'})),
+    ...quotes.map(r=>({kind:'quote',id:r.id,jobId:r.jobId,record:r,title:r.title||`Presupuesto ${r.number||''}`.trim(),date:r.updatedAt||r.createdAt||r.date,status:'Presupuesto guardado',subtype:'Presupuesto'})),
     ...materialLists.map(r=>({kind:'material-list',id:r.id,jobId:r.jobId,record:r,title:r.title||'Listado de materiales',date:r.updatedAt||r.createdAt,status:'Listado guardado',subtype:'Materiales'})),
     ...archives.map(r=>({kind:'archive',id:r.id,jobId:r.jobId,record:r,title:r.title||'Documento emitido',date:r.emittedAt,status:'Emitido · histórico',subtype:'Copia histórica'}))
-  ].filter(x=>x.kind==='archive'||((x.kind==='measurement'||x.kind==='quote'||x.kind==='material-list')&&!x.jobId)|| (jobMap.has(x.jobId) && getJobTradeId(jobMap.get(x.jobId))===activeTrade) || (x.record.clientId||x.record.propertyId)).sort((a,b)=>(b.date||'').localeCompare(a.date||''));
+  ].filter(x=>entryTrade(x)===activeTrade).sort((a,b)=>(b.date||'').localeCompare(a.date||''));
   root.innerHTML = `<div class="page-heading"><div><p class="eyebrow">BIBLIOTECA TÉCNICA</p><h1>Documentación · ${esc(specialtyNames[activeTrade]||activeTrade)}</h1><p class="muted">Informes y registros del oficio activo. Reuní varios documentos en un solo PDF, sin duplicar ni modificar los originales.</p></div><button class="secondary" id="back-documents">← Inicio</button></div>
-  <section class="panel"><div class="list-toolbar"><input id="document-search" type="search" placeholder="Buscar por informe, cliente, trabajo o tipo…" aria-label="Buscar documentación"><select id="document-type"><option value="">Todos los documentos</option><option value="dpms">Cálculos DPMS</option><option value="measurement">Mediciones y ensayos</option><option value="srt">Protocolos SRT</option><option value="quote">Presupuestos</option><option value="material-list">Listados de materiales</option><option value="archive">Historial emitido</option></select><span class="count-label" id="document-count"></span></div>
+  <section class="panel"><div class="list-toolbar"><input id="document-search" type="search" placeholder="Buscar por informe, cliente, trabajo o tipo…" aria-label="Buscar documentación"><select id="document-type"><option value="">Todos los documentos</option>${activeTrade==='electricity'?'<option value="dpms">Cálculos DPMS</option><option value="measurement">Mediciones y ensayos</option><option value="srt">Protocolos SRT</option>':''}<option value="quote">Presupuestos</option><option value="material-list">Listados de materiales</option><option value="archive">Historial emitido</option></select><span class="count-label" id="document-count"></span></div>
   <div class="document-bulk-actions"><label class="measurement-export-select"><input type="checkbox" id="document-select-visible"> Seleccionar todos los visibles</label><span id="document-selection-count" class="muted">0 seleccionados</span><button class="primary" id="document-export-selected" disabled>Exportar seleccionados a PDF (0)</button><button class="danger" id="document-delete-selected" disabled>Eliminar seleccionados (0)</button><button class="secondary" id="document-dedupe" hidden>Quitar copias repetidas</button></div>
   <div class="client-list" id="document-list"></div></section>
   <p class="local-note">Los documentos se generan desde los registros existentes. Para guardar el PDF, elegí «Guardar como PDF» en el diálogo de impresión.</p>`;
