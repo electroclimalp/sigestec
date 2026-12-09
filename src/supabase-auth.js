@@ -177,9 +177,57 @@ export function authProviders(user) { return Array.isArray(user?.app_metadata?.p
 
 // Cambio 120 (v0.6.13): eliminar la propia cuenta. La función delete_my_account (migración 005) borra solo la cuenta
 // de quien llama y sus espacios de trabajo propios. Al terminar se borra la sesión local.
-export async function deleteMyAccount(confirmation) {
+// Cambio 125: archivos de la sincronización en Supabase Storage (documentos emitidos, logotipos, adjuntos).
+// Se guardan en la carpeta del espacio de trabajo; solo sus miembros pueden leerlos (SQL 006).
+async function storageFetch(path, options = {}) {
+  const current = await getAuthSession();
+  if (!current?.access_token) { const e = new Error('Iniciá sesión para sincronizar.'); e.code = 'AUTH_REQUIRED'; throw e; }
+  const cfg = await config();
+  return fetch(`${cfg.supabaseUrl}/storage/v1${path}`, { ...options, headers: { apikey: cfg.supabaseAnonKey, Authorization: `Bearer ${current.access_token}`, ...(options.headers || {}) } });
+}
+async function storageError(response) {
+  const body = await response.json().catch(() => ({}));
+  const raw = body.message || body.error || `HTTP ${response.status}`;
+  const error = new Error(/bucket not found/i.test(raw)
+    ? 'Falta preparar el lugar para archivos en Supabase (SQL 006 del Cambio 125). Los documentos y archivos grandes esperan hasta que esté.'
+    : `No se pudo guardar o leer un archivo en la nube: ${raw}`);
+  error.status = response.status; error.code = body.error || body.statusCode || ''; error.storage = true;
+  return error;
+}
+const encodePath = path => path.split('/').map(encodeURIComponent).join('/');
+// Sube un archivo de texto. Si ya existe (mismo contenido: el nombre es su huella SHA-256) no hace nada.
+export async function uploadSyncBlob(bucket, path, text) {
+  const response = await storageFetch(`/object/${bucket}/${encodePath(path)}`, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=UTF-8', 'x-upsert': 'false' }, body: text });
+  if (response.ok) return true;
+  if (response.status === 409) return true;
+  const error = await storageError(response);
+  if (/duplicate|already exists/i.test(error.message)) return true;
+  throw error;
+}
+export async function downloadSyncBlob(bucket, path) {
+  const response = await storageFetch(`/object/${bucket}/${encodePath(path)}`, { method: 'GET' });
+  if (!response.ok) throw await storageError(response);
+  return response.text();
+}
+// Borra todos los archivos de los espacios propios (al eliminar la cuenta). Storage no permite borrarlos desde SQL.
+async function deleteOwnedSyncBlobs(bucket, userId) {
+  const owned = await authFetch(`/rest/v1/workspaces?select=id&owner_id=eq.${encodeURIComponent(userId)}`, { method: 'GET' }).catch(() => []);
+  for (const ws of Array.isArray(owned) ? owned : []) {
+    for (let guard = 0; guard < 100; guard++) {
+      const list = await storageFetch(`/object/list/${bucket}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ prefix: ws.id, limit: 1000, offset: 0 }) });
+      if (!list.ok) break;
+      const rows = (await list.json().catch(() => [])).filter(r => r?.name && r.id);
+      if (!rows.length) break;
+      const del = await storageFetch(`/object/${bucket}`, { method: 'DELETE', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ prefixes: rows.map(r => `${ws.id}/${r.name}`) }) });
+      if (!del.ok) break;
+    }
+  }
+}
+
+export async function deleteMyAccount(confirmation, { blobBucket = 'sigestec-archivos' } = {}) {
   const current = await getAuthSession();
   if (!current?.access_token) throw new Error('Iniciá sesión para eliminar tu cuenta.');
+  if (confirmation === 'ELIMINAR' && current.user?.id) { try { await deleteOwnedSyncBlobs(blobBucket, current.user.id); } catch { /* sin archivos o sin SQL 006: se sigue */ } }
   try {
     const result = await authFetch('/rest/v1/rpc/delete_my_account', { method:'POST', body:JSON.stringify({ confirmation }) });
     await remove('sync_state', SESSION_KEY); await remove('sync_state', ACTIVE_WORKSPACE_KEY); await disableSyncConfig();

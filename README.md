@@ -229,3 +229,11 @@ Aplicar la migración `supabase/migrations/20261205000400_sigestec_platform_owne
 - Ayuda, recorrido inicial, papelera, perfil y política de privacidad reescritos en lenguaje simple y al día con la sincronización. El logotipo se achica solo para poder sincronizarse.
 - Sin SQL nuevo. Detalle: `docs/CAMBIO-124-CORRECCIONES-UNIFILAR-CONFLICTOS-RESPALDO.md`. Caché del Service Worker v133.
 - Logo de SIGESTEC en la cabecera, en la pantalla de ingreso y como ícono de la app instalada (Android, iPhone, PC y pestaña del navegador). Todos los íconos están en `icons/` (ver `icons/LEEME.md`) para cambiarlos fácilmente.
+
+## Cambio 125 · v0.6.19 — Papelera, documentos emitidos y archivos sincronizados
+
+- La papelera es la misma en todos tus equipos: lo que borrás en uno se recupera desde cualquiera, y al restaurarlo vuelve en todos.
+- Los documentos emitidos (historial) pasan a los otros equipos.
+- Los archivos grandes (logotipo pesado, adjuntos como certificados o croquis, el contenido de los documentos emitidos) viajan aparte, en un lugar privado para archivos en Supabase. Un registro de más de 1 MB ya no queda trabado.
+- **Requiere ejecutar una vez** `supabase/migrations/20261209000600_sigestec_sync_files.sql` en Supabase › SQL Editor. Sin eso, todo lo demás sigue sincronizando y los archivos esperan con un aviso claro.
+- Detalle: `docs/CAMBIO-125-PAPELERA-DOCUMENTOS-ARCHIVOS.md`. Caché del Service Worker v134.
