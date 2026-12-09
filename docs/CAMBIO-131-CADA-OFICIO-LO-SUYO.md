@@ -8,6 +8,7 @@ Pedido de Juan: clientes e inmuebles compartidos; todo lo demás separado por of
 - **Documentación técnica**: cada documento pertenece a un oficio (DPMS/mediciones/SRT → Electricidad; presupuestos y listados → su oficio; copias emitidas → su trabajo u origen). Fuera de Electricidad se ocultan los filtros DPMS/mediciones/SRT.
 - **Presupuestos y listados de materiales**: el selector de trabajo muestra solo los del oficio.
 - Cambiar de oficio en la cabecera actualiza también Instrumentos y Documentación.
+- La pantalla de Refrigeración (Operaciones técnicas) queda igual que la de Electricidad: solo herramientas técnicas. Instrumentos sigue en el inicio; trabajos y presupuestos en Gestión documental.
 - Siguen compartidos: clientes, inmuebles, la ficha de cliente/inmueble (historial de todos los oficios), la lista de trabajos (con filtro "Todos los oficios") y la papelera.
 
 Sin SQL. Sin cambios de base (DB 14). SW v140. Pruebas: tests/e2e-oficios-separados.cjs 14/14.

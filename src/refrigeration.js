@@ -1,9 +1,8 @@
 // Cambio 130 (v0.6.24): espacio propio del oficio Refrigeración (aire acondicionado), armado igual que Electricidad.
 // Incluye el cálculo básico de frigorías (volumen × 50 o 60) para dormitorios y casas comunes.
 // El cálculo completo por carga térmica para comercios e industrias llega en un Cambio posterior.
-import { renderJobs } from './jobs.js';
-import { renderLabor } from './labor.js';
-import { renderInstruments } from './instruments.js';
+// Igual que Electricidad: acá solo van las herramientas técnicas. Trabajos y presupuestos están en Gestión documental,
+// e Instrumentos de medición en el inicio (Cambio 131).
 
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const num = v => { const n = Number(String(v ?? '').replace(',', '.')); return Number.isFinite(n) && n > 0 ? n : 0; };
@@ -36,9 +35,6 @@ export function renderRefrigerationRoot(root, back = () => {}) {
   root.innerHTML = `<div class="page-heading"><div><p class="eyebrow">OPERACIONES TÉCNICAS</p><h1>Refrigeración</h1><p class="muted">Herramientas para aire acondicionado y refrigeración.</p></div></div>
   <section class="module-grid">
     <button class="module-card" id="open-basic-cooling"><span class="module-icon">❄</span><strong>Cálculo básico de frigorías</strong><small>Volumen del ambiente × 50 o 60. Para dormitorios y casas comunes.</small></button>
-    <button class="module-card" id="open-refrigeration-jobs"><span class="module-icon">▤</span><strong>Trabajos de refrigeración</strong><small>Instalaciones, service y reparaciones, con su cliente e inmueble.</small></button>
-    <button class="module-card" id="open-refrigeration-budgets"><span class="module-icon">$</span><strong>Presupuestos</strong><small>Mano de obra y materiales de refrigeración.</small></button>
-    <button class="module-card" id="open-refrigeration-instruments"><span class="module-icon">⌁</span><strong>Instrumentos</strong><small>Manómetros, bomba de vacío, vacuómetro, pinza, termómetro y balanza.</small></button>
   </section>
   <section class="panel trade-context"><strong>Próximamente en Refrigeración</strong>
     <ul class="refrigeration-next">
@@ -50,9 +46,6 @@ export function renderRefrigerationRoot(root, back = () => {}) {
   </section>`;
   const self = () => renderRefrigerationRoot(root, back);
   root.querySelector('#open-basic-cooling').onclick = () => renderBasicCooling(root, self);
-  root.querySelector('#open-refrigeration-jobs').onclick = () => renderJobs(root, self, null, 'refrigeration');
-  root.querySelector('#open-refrigeration-budgets').onclick = () => renderLabor(root, self, { tradeId: 'refrigeration' });
-  root.querySelector('#open-refrigeration-instruments').onclick = () => renderInstruments(root, self);
 }
 
 const emptyRoom = n => ({ name: `Ambiente ${n}`, length: '', width: '', height: '2.6', factor: 50 });

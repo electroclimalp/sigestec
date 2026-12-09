@@ -24,7 +24,7 @@ srv.listen(0, async () => {
     await page.evaluate(async () => { const { app } = await import('/src/app-context.js'); await app.saveWorkspaceConfig({ activeTrades: ['electricity', 'refrigeration'], currentTrade: 'refrigeration' }); await app.renderHome(); });
     await tourOff(); await page.click('[data-module="field"]'); await page.waitForSelector('#open-basic-cooling');
     check('Refrigeración: ya no muestra el cartel de espacio inicial', !/espacio inicial/i.test(await text('main, #app, body')));
-    check('Refrigeración: tarjetas de cálculo, trabajos, presupuestos e instrumentos', !!(await page.$('#open-refrigeration-jobs')) && !!(await page.$('#open-refrigeration-budgets')) && !!(await page.$('#open-refrigeration-instruments')));
+    check('Refrigeración: igual que Electricidad, solo herramientas (sin instrumentos, trabajos ni presupuestos)', !(await page.$('#open-refrigeration-jobs')) && !(await page.$('#open-refrigeration-budgets')) && !(await page.$('#open-refrigeration-instruments')));
     await page.click('#open-basic-cooling'); await page.waitForSelector('#cooling-rooms [data-f="length"]');
     await page.fill('[data-room="0"] [data-f="length"]', '4'); await page.fill('[data-room="0"] [data-f="width"]', '3');
     const r1 = await text('[data-room="0"] [data-result]');
@@ -36,12 +36,9 @@ srv.listen(0, async () => {
     check('pantalla: 2.º ambiente 6×5×2,6×60 → 4.680 y equipo de 5.500', /4\.680 frigorías/.test(r2) && /5\.500 frigorías/.test(r2), r2);
     check('pantalla: total de los 2 ambientes = 6.552', /6\.552 frigorías/.test(tot), tot);
     await page.click('[data-remove-room="1"]'); check('pantalla: quitar ambiente', (await page.$$('[data-room]')).length === 1);
-    await page.click('[data-nav-back]'); await page.waitForSelector('#open-refrigeration-jobs');
-    await page.click('#open-refrigeration-jobs'); await page.waitForSelector('#job-trade-filter');
-    check('trabajos: abre filtrado por Refrigeración', (await page.$eval('#job-trade-filter', s => s.value)) === 'refrigeration');
-    await page.evaluate(async () => { const { app } = await import('/src/app-context.js'); await app.navigate('refrigeration'); });
-    await page.waitForSelector('#open-refrigeration-budgets'); await page.click('#open-refrigeration-budgets'); await page.waitForTimeout(500);
-    check('presupuestos: abre en Refrigeración', /PRESUPUESTOS · Refrigeración/i.test(await text('.page-heading .eyebrow')));
+    await page.click('[data-nav-back]'); await page.waitForSelector('#open-basic-cooling');
+    await page.evaluate(async () => { const { app } = await import('/src/app-context.js'); await app.renderHome(); });
+    check('inicio: Instrumentos de medición sigue en el inicio, como en Electricidad', !!(await page.$('[data-module="instruments"]')));
     // Electricidad sigue igual
     await page.evaluate(async () => { const { app } = await import('/src/app-context.js'); await app.saveWorkspaceConfig({ ...app.workspaceConfig, currentTrade: 'electricity' }); await app.navigate('field'); });
     await page.waitForSelector('#open-unifilar'); check('Electricidad: mantiene DPMS, mediciones y unifilar', !!(await page.$('#open-dpms')) && !!(await page.$('#open-measurements')));
