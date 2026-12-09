@@ -111,16 +111,18 @@ srv.listen(0, async () => {
 
     const B = await device('B');
     await put(B, 'clients', client('c2', 'Beto'));
+    await put(B, 'settings', { key: 'identity', value: { ...(await get(B, 'settings', 'identity')).value, phone: '2944-B' } });
     await ev(B, async () => { const { syncProfileCardHtml } = await import('/src/sync-ui.js'); return syncProfileCardHtml(); });
     await B.page.click('#account-shortcut'); await B.page.waitForSelector('#open-sync');
     check('Mi perfil (con sesión) muestra la tarjeta de sincronización desactivada', /Desactivada en este equipo/.test(await B.page.textContent('#profile-sync')));
     await B.page.click('#open-sync'); await B.page.click('#sync-enable'); await B.page.waitForSelector('#sync-now', { timeout: 10000 });
     check('B: al activar recibe lo de A y sube lo suyo', !!(await get(B, 'clients', 'c1')) && !!(await get(B, 'settings', 'voltage-drop:job1')) && remote('clients', 'c2')?.revision === 1);
-    // Cambio 123: el perfil viaja. B completó su propio perfil al instalar, así que hay que elegir.
+    // Cambio 129: B completó su propio perfil al instalar. Al sumarse a la cuenta toma el de la cuenta, sin preguntar,
+    // y conserva lo que la cuenta tenía vacío (el teléfono que cargó B).
     const idConf = await ev(B, async () => (await (await import('/src/sync.js')).listConflicts()).filter(c => c.entityId === 'identity').map(c => c.id));
-    check('B: perfil distinto en los dos equipos → conflicto «Mi perfil» para elegir', idConf.length === 1 && /Mi perfil/.test(await B.page.textContent('#sync-conflicts')), JSON.stringify(idConf));
-    await B.page.click('#sync-conflicts .sync-conflict [data-keep="remote"]'); await B.page.waitForTimeout(1200);
-    check('B: «usar la del otro equipo» trae el perfil de A y actualiza el inicio', (await get(B, 'settings', 'identity'))?.value?.name === 'Juan A');
+    const idB0 = (await get(B, 'settings', 'identity'))?.value;
+    check('Cambio 129 · B: al sumarse toma el perfil de la cuenta, sin conflicto «Mi perfil»', idConf.length === 0 && idB0?.name === 'Juan A' && !/Mi perfil/.test(await B.page.textContent('#app')), JSON.stringify({ idConf, name: idB0?.name }));
+    check('Cambio 129 · B: conserva el dato que la cuenta tenía vacío y lo pasa a la cuenta', idB0?.phone === '2944-B' && remote('settings', 'identity')?.payload?.value?.phone === '2944-B' && remote('settings', 'identity')?.payload?.value?.name === 'Juan A', JSON.stringify(remote('settings', 'identity')?.payload?.value));
     await sync(A);
     check('A: recibe el cliente creado en B', (await get(A, 'clients', 'c2'))?.firstName === 'Beto');
 

@@ -71,6 +71,14 @@ export function unionWorkspaces(localValue, remotePayload) {
   const activeTrades = [...new Set([...b, ...a])];
   return mergeIncoming('settings', 'workspaces', { key: 'workspaces', value: { activeTrades } }, localValue);
 }
+// Cambio 129: un equipo que se suma a la cuenta toma el perfil de la cuenta, sin preguntar. Lo que la cuenta tiene
+// vacío y este equipo sí tiene (por ejemplo, un teléfono) se conserva, así no se pierde nada.
+export function accountIdentity(localValue, remotePayload) {
+  const value = { ...(localValue?.value || {}) };
+  for (const [k, v] of Object.entries(remotePayload?.value || {})) if (v !== null && v !== undefined && v !== '' && k !== 'logoNotSynced') value[k] = v;
+  return { key: 'identity', value };
+}
+export const isIdentity = (type, id) => type === 'settings' && id === 'identity';
 const isWorkspaces = (type, id) => type === 'settings' && id === 'workspaces';
 export { isWorkspaces };
 

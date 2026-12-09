@@ -147,7 +147,7 @@ async function renderConflicts(section) {
   const refs = { clients: new Map(clients.map(x => [x.id, x])), jobs: new Map(jobs.map(x => [x.id, x])), properties: new Map(properties.map(x => [x.id, x])) };
   section.hidden = false;
   section.innerHTML = `<h2>Para revisar: ${conflicts.length} ${conflicts.length === 1 ? 'registro distinto' : 'registros distintos'} entre equipos</h2>
-    <p class="muted">Estos datos se cambiaron en este equipo y también en otro, y no coinciden. Elegí cuál versión querés conservar. Mientras no elijas, acá queda la de este equipo. La primera vez que vinculás un equipo es normal que aparezca «Mi perfil».</p>
+    <p class="muted">Estos datos se cambiaron en este equipo y también en otro, y no coinciden. Elegí cuál versión querés conservar. Mientras no elijas, acá queda la de este equipo.</p>
     <div class="sync-conflict-list">${conflicts.map(c => {
       const label = describeRecord(c.entityType, c.entityId, c.localSnapshot || c.remotePayload, refs);
       const { rows, hidden } = c.localDeleted || c.remoteDeleted ? { rows: [], hidden: 0 } : plainDifferences(c.entityType, c.localSnapshot, c.remotePayload);
