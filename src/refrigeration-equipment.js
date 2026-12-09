@@ -8,7 +8,7 @@ import { instrumentInTrade } from './instruments.js';
 import { esc, num, fmtN, today, fmtDate, KCAL_TO_W, STORE, loadContext, linkFieldsHtml, bindLinkFields, linkLabel, printStyles, row } from './refrigeration-shared.js';
 
 export const EQUIPMENT_TYPES = ['Split', 'Split inverter', 'Multi split', 'Piso techo', 'Cassette', 'Ventana', 'Portátil', 'Central / roof-top', 'Otro'];
-export const REFRIGERANTS = ['R410A', 'R32', 'R22', 'Otro'];
+export const REFRIGERANTS = ['R410A', 'R32', 'R22', 'AN22 plus', 'Otro'];
 export const SERVICE_TYPES = ['Puesta en marcha', 'Mantenimiento', 'Reparación'];
 const CHECK_STATES = ['OK', 'No', 'No aplica'];
 
