@@ -70,7 +70,7 @@ function bindDeleteAccount(panel, rerender) {
 }
 
 export async function renderAccessGate(notice='') {
-  root.innerHTML = `<section class="access-gate"><div class="access-card"><div class="access-brand"><img class="brand-logo brand-logo-full" src="icons/logo-sigestec.png" alt="SIGESTEC · Sistema Integral de Gestión Técnica" width="200" height="200"><h1>Bienvenido a SIGESTEC</h1><p class="muted">Elegí cómo querés comenzar. Podés probar el programa sin crear una cuenta.</p></div>
+  root.innerHTML = `<section class="access-gate"><div class="access-card"><div class="access-brand"><img class="brand-logo brand-logo-full" src="icons/logo-sigestec.png?v=136" alt="SIGESTEC · Sistema Integral de Gestión Técnica" width="200" height="200"><h1>Bienvenido a SIGESTEC</h1><p class="muted">Elegí cómo querés comenzar. Podés probar el programa sin crear una cuenta.</p></div>
   ${notice?`<p class="local-note error" role="alert">${safe(notice)}</p>`:''}
   <div class="access-actions">${googleButtonHtml('access-google')}<button class="primary access-wide" id="access-create">Crear cuenta con correo</button><button class="secondary access-wide" id="access-login">Iniciar sesión con correo</button></div>
   <div class="access-separator"><span>O TAMBIÉN</span></div><button class="secondary access-wide" id="access-guest">Ingresar como invitado</button>

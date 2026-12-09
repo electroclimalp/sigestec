@@ -1,17 +1,19 @@
-const CACHE = 'sigestec-shell-v142';
+const CACHE = 'sigestec-shell-v143';
 const CACHE_PREFIX = 'sigestec-';
 const ASSETS = [
   './', './index.html', './privacidad.html', './styles.css', './css/01-base-colores.css', './css/02-modulos.css', './css/03-identidad-responsive.css', './css/04-apariencia-temas.css',
   './css/05-cabecera-espacios.css', './css/06-ayuda-unifilar-acceso.css', './css/07-perfil.css', './css/08-sincronizacion.css', './css/09-cabecera-movil.css', './css/10-refrigeracion.css', './manifest.webmanifest',
-  './icons/icon-192.png', './icons/icon-512.png', './icons/icon-maskable-512.png', './icons/apple-touch-icon.png', './icons/favicon-32.png', './icons/logo-sigestec.png',
+  './icons/icon-192.png?v=136', './icons/icon-512.png?v=136', './icons/icon-maskable-512.png?v=136', './icons/apple-touch-icon.png?v=136', './icons/favicon-32.png?v=136', './icons/logo-sigestec.png?v=136',
   './src/app.js', './src/app-context.js', './src/account.js', './src/local-wipe.js', './src/profile.js', './src/settings.js', './src/backup.js', './src/appearance.js', './src/sync.js', './src/sync-entities.js', './src/sync-ui.js', './src/sync-describe.js', './src/sync-blobs.js', './src/cloud-backup.js', './src/cloud-backup-ui.js', './src/document-share.js', './src/contacts.js', './src/contacts-ui.js', './src/supabase-connection.js', './src/supabase-auth.js', './src/unifilar.js', './src/trash.js', './src/trash-ui.js', './src/unifilar-engine.js', './src/aea-review.js', './src/unifilar-boards.js', './src/form-autosave.js', './src/help.js', './src/document-engine.js', './src/workspaces.js', './src/brand-colors.js', './src/db.js', './src/clients.js', './src/properties.js',
   './src/jobs.js', './src/jobs-shared.js', './src/measurements.js', './src/measurement-forms.js', './src/measurement-print.js', './src/documents-hub.js',
   './src/dpms.js', './src/srt.js', './src/instruments.js', './src/labor.js', './src/labor-shared.js', './src/labor-catalog-data.js', './src/labor-pricing.js',
   './src/labor-print.js', './src/labor-material-library.js', './src/labor-material-library-data.js', './src/labor-materials-ui.js', './src/refrigeration.js', './src/refrigeration-shared.js', './src/refrigeration-catalog.js', './src/refrigeration-load.js', './src/refrigeration-equipment.js'
 ];
 
+// Cambio 138: al instalar una versión nueva se piden los archivos al servidor salteando la caché del navegador,
+// así los íconos y el manifest nuevos se toman siempre (antes podían quedar los viejos).
 self.addEventListener('install', event => {
-  event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(ASSETS)).then(() => self.skipWaiting()));
+  event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(ASSETS.map(url => new Request(url, { cache: 'reload' })))).then(() => self.skipWaiting()));
 });
 
 self.addEventListener('activate', event => {

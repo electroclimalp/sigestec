@@ -29,7 +29,7 @@ for (const [size, file] of [[192, 'icons/icon-192.png'], [512, 'icons/icon-512.p
   assert.equal(png.subarray(0, 8).toString('hex'), '89504e470d0a1a0a', `${file} no es PNG válido`);
   assert.equal(png.readUInt32BE(16), size, `${file}: ancho incorrecto`);
   assert.equal(png.readUInt32BE(20), size, `${file}: alto incorrecto`);
-  assert.ok(manifest.icons.some(icon => icon.src === file && icon.sizes === `${size}x${size}`), `El manifiesto no referencia ${file}`);
+  assert.ok(manifest.icons.some(icon => icon.src.split("?")[0] === file && icon.sizes === `${size}x${size}`), `El manifiesto no referencia ${file}`);
 }
 
 const index = read('index.html');
@@ -39,9 +39,9 @@ assert.match(index, /rel="manifest" href="manifest\.webmanifest"/);
 assert.match(index, /icons\/icon-192\.png/);
 
 const sw = read('sw.js');
-assert.match(sw, /sigestec-shell-v142/);
+assert.match(sw, /sigestec-shell-v143/);
 for (const file of ['index.html', 'styles.css', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'src/app.js', 'src/sync.js', 'src/supabase-connection.js', 'src/unifilar.js', 'src/unifilar-engine.js', 'src/help.js', 'src/workspaces.js', 'src/db.js', 'src/clients.js', 'src/properties.js', 'src/jobs.js', 'src/dpms.js', 'src/srt.js', 'src/instruments.js', 'src/labor.js']) {
-  assert.ok(sw.includes(`'./${file}'`), `El Service Worker no precarga ${file}`);
+  assert.ok((sw.includes(`'./${file}'`) || sw.includes(`'./${file}?v=`)), `El Service Worker no precarga ${file}`);
 }
 // Cambio 118: styles.css importa todas las hojas de css/ en orden y el Service Worker las precarga.
 { const cssFiles = fs.readdirSync(path.join(root, 'css')).filter(f => f.endsWith('.css')).sort(); const main = readFile('styles.css');
@@ -222,7 +222,7 @@ assert.match(quoteBody, /Los valores de mano de obra son orientativos y pueden v
 assert.match(quoteBody, /documentBrandMarkup\(documentSnapshot\)/, 'El presupuesto debe mostrar una única marca sin subtítulo redundante.');
 assert.doesNotMatch(jobsDocs, /DOCUMENTACIÓN TÉCNICA · ELECTRICIDAD/, 'El paquete técnico no debe duplicar el título de documentación técnica en la cabecera.');
 assert.doesNotMatch(jobsDocs, /record-reference|Registro \$\{esc\((?:e|r)\.id\)\}/, 'Los PDF no deben exponer UUID internos como registros.');
-assert.match(read('sw.js'), /sigestec-shell-v142/);
+assert.match(read('sw.js'), /sigestec-shell-v143/);
 
 // Cambio 96: configuración común de papel, orientación y márgenes en todas las salidas PDF.
 const printEngine=read('src/document-engine.js');
@@ -507,9 +507,9 @@ console.log('OK: acceso permanente, login/alta/recuperación, cierre de sesión 
 // Cambio 124 (logo): íconos de la app en icons/ y logo en la cabecera.
 {
   const manifest = JSON.parse(read('manifest.webmanifest'));
-  assert.ok(manifest.icons.some((i) => i.purpose === 'maskable' && i.src === 'icons/icon-maskable-512.png'));
-  assert.match(read('index.html'), /class="brand-mark brand-logo" src="icons\/icon-192\.png"/);
-  assert.match(read('index.html'), /apple-touch-icon" href="icons\/apple-touch-icon\.png"/);
+  assert.ok(manifest.icons.some((i) => i.purpose === 'maskable' && i.src === 'icons/icon-maskable-512.png?v=136'));
+  assert.match(read('index.html'), /class="brand-mark brand-logo" src="icons\/icon-192\.png\?v=136"/);
+  assert.match(read('index.html'), /apple-touch-icon" href="icons\/apple-touch-icon\.png\?v=136"/);
   for (const f of ['icon-192.png', 'icon-512.png', 'icon-maskable-512.png', 'apple-touch-icon.png', 'favicon-32.png']) assert.match(read('sw.js'), new RegExp(`icons/${f.replace('.', '\\.')}`));
   console.log('OK: logo de SIGESTEC en cabecera e íconos de la app (Cambio 124).');
 }
