@@ -91,13 +91,19 @@ export function renderDocumentPrint(win, html, defaults = {}) {
     <label>Orientación <select id="sp-orientation"><option value="portrait">Vertical</option><option value="landscape">Horizontal</option></select></label>
     <label>Márgenes <select id="sp-margin"><option value="6mm">Estrechos</option><option value="10mm">Normales</option><option value="15mm">Amplios</option><option value="20mm">Extra amplios</option></select></label>
     <button type="button" id="sp-print">Imprimir / Guardar PDF</button>
-    <small>En el diálogo del navegador, desactivá «Encabezados y pies de página» para evitar que se agreguen URL y fecha.</small>
+    <button type="button" id="sp-share" class="sp-share">Compartir</button>
+    <span id="sp-share-status" role="status" aria-live="polite"></span>
+    <div id="sp-share-panel" hidden></div>
+    <small>«Compartir» arma un PDF para mandarlo por WhatsApp, correo u otra app. Para imprimir, en el diálogo del navegador desactivá «Encabezados y pies de página» para evitar que se agreguen URL y fecha.</small>
   </nav>`;
   const style = `<style id="sigestec-print-config">
     #sigestec-print-toolbar{position:sticky;top:0;z-index:99999;display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:12px 16px;background:#eef4f8;border-bottom:1px solid #cbd8e3;font:13px Arial,sans-serif;color:#17324d;box-shadow:0 2px 8px #0001}
     #sigestec-print-toolbar label{display:flex;align-items:center;gap:5px}#sigestec-print-toolbar select{padding:6px;border:1px solid #9aabba;border-radius:5px;background:#fff;color:#17324d}
     #sigestec-print-toolbar button{padding:8px 13px;border:0;border-radius:5px;background:#1769aa;color:#fff;font-weight:700;cursor:pointer}
     #sigestec-print-toolbar small{flex-basis:100%;color:#52677e}
+    #sigestec-print-toolbar button.sp-share{background:#168b5a}#sigestec-print-toolbar button:disabled{opacity:.6;cursor:wait}
+    #sp-share-panel{flex-basis:100%;display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding:8px 10px;background:#fff;border:1px solid #cbd8e3;border-radius:6px}#sp-share-panel[hidden]{display:none}
+    #sp-share-panel a{padding:6px 11px;border-radius:5px;background:#1769aa;color:#fff;text-decoration:none;font-weight:700}#sp-share-panel a#sp-share-wa{background:#168b5a}
     @page{size:${paper} ${orientation};margin:${margin}}
     @media print{#sigestec-print-toolbar{display:none!important}html,body{margin:0!important;padding:0!important}body{print-color-adjust:exact;-webkit-print-color-adjust:exact}.report{max-width:none!important;margin:0!important;padding:0!important}}
   </style>`;
@@ -119,11 +125,15 @@ export function renderDocumentPrint(win, html, defaults = {}) {
   output = output.replace(/<script>\s*(?:window\.onload\s*=.*?window\.print\(\).*?|window\.addEventListener\('load'.*?window\.print\(\).*?)<\/script>/gis, '');
   output = output.replace('</head>', `${style}</head>`);
   output = output.replace(/<body([^>]*)>/i, `<body$1>${toolbar}`);
+  // Cambio 127: datos para «Compartir» (título del archivo y cliente, para sugerir su WhatsApp o correo).
+  const shareMeta = JSON.stringify({ title: archiveRecord.title, clientId: archiveRecord.clientId, documentType: archiveRecord.documentType }).replace(/</g, '\\u003c');
   const script = `<script>
     (()=>{const paper=document.getElementById('sp-paper'),orientation=document.getElementById('sp-orientation'),margin=document.getElementById('sp-margin'),cfg=document.getElementById('sigestec-print-config');
     paper.value=${JSON.stringify(paper)};orientation.value=${JSON.stringify(orientation)};margin.value=${JSON.stringify(margin)};
     const update=()=>{const size=paper.value==='Oficio'?(orientation.value==='landscape'?'330mm 216mm':'216mm 330mm'):paper.value.toLowerCase()+' '+orientation.value;cfg.textContent=cfg.textContent.replace(/@page\\s*\\{[^}]*\\}/,'@page{size:'+size+';margin:'+margin.value+'}');};
     paper.addEventListener('change',update);orientation.addEventListener('change',update);margin.addEventListener('change',update);document.getElementById('sp-print').addEventListener('click',()=>{update();window.focus();window.print()});
+    const share=document.getElementById('sp-share'),status=document.getElementById('sp-share-status'),panel=document.getElementById('sp-share-panel');
+    share.addEventListener('click',async()=>{share.disabled=true;panel.hidden=true;try{const m=await import(new URL('src/document-share.js',document.baseURI).href);await m.shareCurrentDocument({paper:paper.value,orientation:orientation.value,margin:margin.value,meta:${shareMeta},status,panel});}catch(e){console.error(e);status.textContent='No se pudo compartir: '+(e&&e.message||e);}finally{share.disabled=false;}});
     })();
   <\/script>`;
   output = output.replace('</body>', `${script}</body>`);
