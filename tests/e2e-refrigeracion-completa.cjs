@@ -45,7 +45,7 @@ srv.listen(0, async () => {
     await page.click('#tab-materials'); await page.waitForTimeout(800);
     const mats = await text('#app');
     check('materiales de Refrigeración: caño de cobre, gas y ménsulas', /Caño de cobre para refrigeración 1\/4/.test(mats) && /Gas refrigerante R32/.test(mats) && /Ménsula para unidad exterior/.test(mats));
-    check('materiales: correcciones de Juan (manguera cristal 5/8", cinta de PVC aislante con y sin adhesivo, cables TPR y subterráneo)', /Manguera cristal para desagote 5\/8/.test(mats) && /Cinta de PVC aislante sin adhesivo gris/.test(mats) && /Cinta de PVC aislante con adhesivo roja/.test(mats) && /Cable TPR tipo taller 3 × 1,5/.test(mats) && /Cable subterráneo 3 × 2,5/.test(mats) && /IRAM 2178/.test(mats));
+    check('materiales: correcciones de Juan (manguera cristal 5/8", cinta de PVC aislante con y sin adhesivo, cables TPR y subterráneo)', /Manguera cristal para desagote 5\/8/.test(mats) && /Cinta de PVC aislante sin adhesivo gris/.test(mats) && /Cinta de PVC aislante con adhesivo roja/.test(mats) && /Cable TPR tipo taller 3 × 1,5/.test(mats) && /Cable subterráneo 3 × 2,5/.test(mats) && /Cable TPR tipo taller 7 × 2,5/.test(mats) && /Cable subterráneo 5 × 4/.test(mats) && /IRAM 2178/.test(mats));
     check('materiales: se quita el artículo viejo de la versión anterior que no se había tocado', !/Manguera de desagote para aire acondicionado 16 mm/.test(mats));
     check('materiales de Refrigeración: sin materiales eléctricos ni instrumentos', !/Cable unipolar/.test(mats) && !/Bomba de vacío|Manómetro/.test(mats));
     // 133 · cálculo completo

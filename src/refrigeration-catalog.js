@@ -57,7 +57,7 @@ export function tradeRegionInfo(tradeId, region = {}) {
 }
 
 // Medidas de cable que pidió Juan (TPR / tipo taller y subterráneo).
-export const REFRIGERATION_CABLE_SIZES = Object.freeze(['3 × 1,5', '3 × 2,5', '5 × 1,5']);
+export const REFRIGERATION_CABLE_SIZES = Object.freeze(['3 × 1,5', '3 × 2,5', '3 × 4', '5 × 1,5', '5 × 2,5', '5 × 4', '7 × 1,5', '7 × 2,5']);
 // Biblioteca de materiales de instalación y reparación (sin instrumentos ni insumos del técnico).
 // Los nombres no repiten los de la biblioteca eléctrica: la sincronización identifica estos artículos por el nombre.
 const M = (category, unit, name, standard = '') => ({ category, unit, name, standard });
