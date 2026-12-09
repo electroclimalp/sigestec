@@ -1,0 +1,95 @@
+// Cambio 132 (v0.6.26): catálogo de mano de obra y biblioteca de materiales de Refrigeración (aire acondicionado).
+// Solo datos y funciones puras. Los precios son referencias publicadas por cámaras del sector: no son tarifas oficiales.
+// Una tarea sin referencia queda sin precio hasta que el técnico carga el suyo («Poner mi precio»).
+
+export const REFRIGERATION_SOURCES = Object.freeze({
+  car: { name: 'CAR · Cámara Argentina de Refrigeración (con la Cámara Patagónica)', date: 'Noviembre 2026', note: 'Lista sugerida de mano de obra; no discrimina provincia.' },
+  carPrev: { name: 'CAR · Cámara Argentina de Refrigeración (con la Cámara Patagónica)', date: 'Principios de 2026', note: 'Ítems de la lista de principios de 2026 que no tienen valor más nuevo publicado.' },
+  caim: { name: 'CAIM · Cámara Argentina de Instaladores Matriculados', date: 'Septiembre–diciembre 2026', note: 'Valores recomendados sin materiales; se toma el punto medio entre mínimo y máximo.' }
+});
+
+const INCLUDES_3M = 'Incluye hasta 3 m de cañería según la lista de referencia. Los metros adicionales se cotizan aparte.';
+// [id, categoría, tarea, unidad, {fuente: valor o [mínimo, máximo]}, nota]
+const LABOR = [
+  ['rf-1', 'Visitas y diagnóstico', 'Visita técnica de diagnóstico y presupuesto', 'servicio', { carPrev: 40000 }],
+  ['rf-2', 'Instalación de equipos', 'Instalación de split hasta 2.250 frigorías', 'equipo', { car: 160000, caim: [200000, 220000] }, INCLUDES_3M],
+  ['rf-3', 'Instalación de equipos', 'Instalación de split de 3.000 frigorías', 'equipo', { car: 160000, caim: [250000, 270000] }, INCLUDES_3M],
+  ['rf-4', 'Instalación de equipos', 'Instalación de split de 4.500 frigorías', 'equipo', { car: 200000, caim: [250000, 270000] }, INCLUDES_3M],
+  ['rf-5', 'Instalación de equipos', 'Instalación de split de 5.500 a 6.000 frigorías', 'equipo', { car: 250000, caim: [270000, 290000] }, INCLUDES_3M],
+  ['rf-6', 'Instalación de equipos', 'Instalación de split de 6.300 a 7.999 frigorías', 'equipo', { car: 270000 }, INCLUDES_3M],
+  ['rf-7', 'Instalación de equipos', 'Instalación de split de 8.000 a 8.999 frigorías', 'equipo', { car: 300000 }, INCLUDES_3M],
+  ['rf-8', 'Instalación de equipos', 'Instalación de equipo central o roof-top de 9.000 a 14.999 frigorías', 'equipo', { car: 410000 }],
+  ['rf-9', 'Instalación de equipos', 'Instalación de equipo de 15.000 a 18.000 frigorías', 'equipo', { carPrev: 440000 }],
+  ['rf-10', 'Instalación de equipos', 'Preinstalación estándar en obra nueva', 'equipo', { carPrev: 140000 }],
+  ['rf-11', 'Instalación de equipos', 'Montaje de equipo sobre preinstalación existente', 'equipo', { carPrev: 140000 }],
+  ['rf-12', 'Instalación de equipos', 'Metro adicional de cañería instalada (sobre los 3 m incluidos)', 'metro', {}],
+  ['rf-13', 'Instalación de equipos', 'Conexión eléctrica del equipo', 'equipo', {}],
+  ['rf-14', 'Desinstalación', 'Desinstalación de split hasta 6.000 frigorías', 'equipo', { carPrev: 110000, caim: [160000, 180000] }],
+  ['rf-15', 'Mantenimiento', 'Limpieza y mantenimiento de split hasta 6.000 frigorías (sin desinstalar)', 'equipo', { carPrev: 80000 }],
+  ['rf-16', 'Mantenimiento', 'Limpieza y mantenimiento de split con desinstalación', 'equipo', { carPrev: 110000 }],
+  ['rf-17', 'Reparaciones', 'Detección y reparación de fuga con carga de refrigerante (desde)', 'servicio', { carPrev: 110000 }],
+  ['rf-18', 'Reparaciones', 'Carga de refrigerante sin reparación de fuga', 'servicio', {}],
+  ['rf-19', 'Reparaciones', 'Cambio de capacitor', 'servicio', { carPrev: 80000 }],
+  ['rf-20', 'Reparaciones', 'Cambio de placa electrónica', 'servicio', { carPrev: 110000 }]
+];
+
+export const REFRIGERATION_LABOR = Object.freeze(LABOR.map(([id, category, name, unit, tradePrices, note]) =>
+  Object.freeze({ id, tradeId: 'refrigeration', tradeCatalog: true, category, name, unit, tradePrices, note: note || '' })));
+
+export const tradeLaborCatalog = tradeId => (tradeId === 'refrigeration' ? REFRIGERATION_LABOR : []);
+export const TRADE_SOURCES_NOTE = Object.freeze({
+  refrigeration: 'Fuentes: lista sugerida de la Cámara Argentina de Refrigeración junto con la Cámara Patagónica (noviembre 2026 y principios de 2026) y valores recomendados de la Cámara Argentina de Instaladores Matriculados (septiembre–diciembre 2026, punto medio). Cuando hay dos referencias se promedian. Son listas nacionales: para Chubut y Río Negro se aplica el mismo ajuste regional estimativo que en Electricidad. No constituyen tarifas oficiales. Las tareas sin referencia quedan para que cargues tu precio.'
+});
+
+const sourceValue = v => (Array.isArray(v) ? (Number(v[0]) + Number(v[1])) / 2 : Number(v));
+/** Precio de una tarea del catálogo de un oficio (no Electricidad) para una región. null si no hay referencia. */
+export function tradeItemPrice(item, region = {}) {
+  const factor = Number(region.factor) || 1;
+  const refs = Object.entries(item.tradePrices || {}).filter(([k, v]) => REFRIGERATION_SOURCES[k] && v != null)
+    .map(([k, v]) => ({ key: k, label: REFRIGERATION_SOURCES[k].name, date: REFRIGERATION_SOURCES[k].date, value: Math.round(sourceValue(v) * factor) }));
+  if (!refs.length) return null;
+  const value = Math.round(refs.reduce((n, r) => n + r.value, 0) / refs.length);
+  return { value, refs: refs.map(r => ({ ...r, label: `${r.label} (${r.date})` })), method: (refs.length > 1 ? 'Promedio simple de referencias publicadas' : 'Referencia publicada') + (factor !== 1 ? ' · con ajuste regional estimativo' : '') };
+}
+export function tradeRegionInfo(tradeId, region = {}) {
+  const regional = (Number(region.factor) || 1) !== 1;
+  return { date: 'Noviembre–diciembre 2026', refs: ['CAR con Cámara Patagónica (noviembre 2026)', 'CAIM (septiembre–diciembre 2026)', ...(regional ? ['Ajuste regional estimativo'] : [])] };
+}
+
+// Biblioteca de materiales de instalación y reparación (sin instrumentos ni insumos del técnico).
+// Los nombres no repiten los de la biblioteca eléctrica: la sincronización identifica estos artículos por el nombre.
+const M = (category, unit, name, standard = '') => ({ category, unit, name, standard });
+export const REFRIGERATION_MATERIAL_LIBRARY = Object.freeze([
+  ...['1/4"', '3/8"', '1/2"', '5/8"', '3/4"'].map(d => M('Cañería de cobre', 'metro', `Caño de cobre para refrigeración ${d}`, 'ASTM B280')),
+  ...['1/4"', '3/8"', '1/2"', '5/8"', '3/4"'].map(d => M('Aislación de cañería', 'metro', `Aislación elastomérica para caño de cobre ${d}`)),
+  M('Aislación de cañería', 'rollo', 'Cinta de terminación para cañería de aire acondicionado'),
+  ...['1/4"', '3/8"', '1/2"', '5/8"'].map(d => M('Uniones y accesorios', 'unidad', `Tuerca flare de bronce ${d}`)),
+  ...['1/4"', '3/8"', '1/2"', '5/8"'].map(d => M('Uniones y accesorios', 'unidad', `Unión doble de bronce flare ${d}`)),
+  ...['1/4"', '3/8"', '1/2"', '5/8"'].map(d => M('Uniones y accesorios', 'unidad', `Codo de cobre 90° para soldar ${d}`)),
+  M('Soportes y montaje', 'par', 'Ménsula para unidad exterior hasta 3.000 frigorías'),
+  M('Soportes y montaje', 'par', 'Ménsula para unidad exterior hasta 6.000 frigorías'),
+  M('Soportes y montaje', 'unidad', 'Base de piso para unidad exterior'),
+  M('Soportes y montaje', 'juego', 'Tacos antivibratorios para unidad exterior'),
+  M('Soportes y montaje', 'juego', 'Bulones y tarugos de anclaje para ménsula'),
+  M('Desagote', 'metro', 'Manguera de desagote para aire acondicionado 16 mm'),
+  M('Desagote', 'unidad', 'Bomba de condensado para aire acondicionado'),
+  M('Canalización y terminación', 'metro', 'Cubrecañería plástico para aire acondicionado 80 mm'),
+  M('Canalización y terminación', 'unidad', 'Curva para cubrecañería de aire acondicionado'),
+  M('Canalización y terminación', 'unidad', 'Pasamuro con tapa para cañería de aire acondicionado'),
+  M('Conexión eléctrica', 'metro', 'Cable de interconexión para aire acondicionado 4 × 1,5 mm²'),
+  M('Conexión eléctrica', 'metro', 'Cable de interconexión para aire acondicionado 5 × 1,5 mm²'),
+  M('Conexión eléctrica', 'metro', 'Cable de alimentación para aire acondicionado 3 × 2,5 mm²'),
+  M('Conexión eléctrica', 'unidad', 'Interruptor termomagnético 2 × 16 A para aire acondicionado'),
+  M('Conexión eléctrica', 'unidad', 'Interruptor termomagnético 2 × 20 A para aire acondicionado'),
+  M('Gas refrigerante', 'kg', 'Gas refrigerante R410A'),
+  M('Gas refrigerante', 'kg', 'Gas refrigerante R32'),
+  M('Gas refrigerante', 'kg', 'Gas refrigerante R22'),
+  M('Repuestos', 'unidad', 'Capacitor de marcha para compresor de aire acondicionado'),
+  M('Repuestos', 'unidad', 'Capacitor para motor ventilador de aire acondicionado'),
+  M('Repuestos', 'unidad', 'Placa electrónica para aire acondicionado (según modelo)'),
+  M('Repuestos', 'unidad', 'Control remoto para aire acondicionado'),
+  M('Repuestos', 'unidad', 'Válvula de servicio para unidad exterior'),
+  M('Repuestos', 'unidad', 'Filtro deshidratador para aire acondicionado'),
+  M('Repuestos', 'unidad', 'Motor ventilador para unidad interior o exterior'),
+  M('Repuestos', 'unidad', 'Contactor para compresor de aire acondicionado')
+]);

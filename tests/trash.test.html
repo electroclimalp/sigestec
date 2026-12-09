@@ -54,7 +54,7 @@ async function seedChain() {
 }
 
 /* ───────────── Conexión y actualización de versión ───────────── */
-await test('v13 con datos → v14: conserva los registros, agrega la papelera y NO se cuelga si otra ventana no cierra su conexión', async () => {
+await test('v13 con datos → versión actual: conserva los registros, agrega la papelera y el almacén de Refrigeración y NO se cuelga si otra ventana no cierra su conexión', async () => {
   const name = NAME + '-upg'; DB.useDatabase(name);
   const raw = await new Promise((res, rej) => { const r = indexedDB.open(name, 13); r.onupgradeneeded = () => { r.result.createObjectStore('clients', { keyPath: 'id' }); STORES.filter(n => !['clients', 'trash'].includes(n)).forEach(n => r.result.createObjectStore(n, { keyPath: n === 'settings' ? 'key' : 'id' })); }; r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
   await new Promise(res => { const tx = raw.transaction('clients', 'readwrite'); tx.objectStore('clients').put({ id: 'viejo', name: 'Dato de la v13' }); tx.oncomplete = res; });
@@ -66,7 +66,7 @@ await test('v13 con datos → v14: conserva los registros, agrega la papelera y 
   raw.close();                                                      // el usuario cierra la otra ventana
   const rows = await Promise.race([opening, sleep(3000).then(() => { throw new Error('no se completó la actualización'); })]);
   eq(rows.map(r => r.id), ['viejo'], 'registro de la v13');
-  const db = await DB.openDB(); assert(db.objectStoreNames.contains('trash'), 'falta el almacén trash'); assert(db.version === 14, 'versión ' + db.version);
+  const db = await DB.openDB(); assert(db.objectStoreNames.contains('trash'), 'falta el almacén trash'); assert(db.version === 15, 'versión ' + db.version); assert(db.objectStoreNames.contains('refrigeration_records'), 'falta el almacén de Refrigeración (Cambio 133)');
   removeEventListener('sigestec-db-blocked', onBlocked);
   DB.useDatabase(NAME);
 });

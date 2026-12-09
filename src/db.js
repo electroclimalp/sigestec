@@ -1,6 +1,6 @@
 import { isSyncStore, entityFor, entityKey, SYNC_CONFIG_KEY } from './sync-entities.js';
 let DB_NAME = 'gestion-tecnica';
-const DB_VERSION = 14;
+const DB_VERSION = 15;
 
 // Solo para pruebas automáticas: permite usar una base descartable sin tocar los datos reales.
 // Debe llamarse antes de la primera operación. No se usa en la aplicación.
@@ -117,6 +117,11 @@ export function openDB() {
         const store = db.createObjectStore('trash', { keyPath: 'id' });
         store.createIndex('deletedAt', 'deletedAt', { unique: false });
         store.createIndex('kind', 'kind', { unique: false });
+      }
+      // Cambio 133 (v15): registros de Refrigeración (cálculos de carga térmica, equipos instalados y planillas de service).
+      if (!db.objectStoreNames.contains('refrigeration_records')) {
+        const store = db.createObjectStore('refrigeration_records', { keyPath: 'id' });
+        ['kind', 'jobId', 'clientId', 'propertyId', 'equipmentId', 'updatedAt'].forEach(i => store.createIndex(i, i, { unique: false }));
       }
 // Sin migraciones destructivas: las aperturas normales no reescriben registros existentes.
     };

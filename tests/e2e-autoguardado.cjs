@@ -103,7 +103,7 @@ srv.listen(0, async () => {
 
   /* ── Compatibilidad ── */
   const ver = await page.evaluate(() => new Promise(r => { const q = indexedDB.open('gestion-tecnica'); q.onsuccess = () => { const v = q.result.version; q.result.close(); r(v); }; q.onerror = () => r(-1); }));
-  check('IndexedDB sigue en la versión 14 (sin migración)', ver === 14, String(ver));
+  check('IndexedDB en la versión 15 (Cambio 133 agrega el almacén de Refrigeración; el autoguardado no migra nada)', ver === 15, String(ver));
   check('sin errores de consola', errors.length === 0, errors.join(' | '));
   await ctx.close(); srv.close();
   console.log(`E2E ${results.filter(Boolean).length}/${results.length}`); process.exit(results.every(Boolean) ? 0 : 1);

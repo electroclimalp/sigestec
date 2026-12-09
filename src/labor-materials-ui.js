@@ -4,7 +4,7 @@ import { moveToTrash } from './trash-ui.js';
 import { clearAutosave, recoverBarHtml, bindRecoverBar } from './form-autosave.js';
 import { getJobTradeId } from './workspaces.js';
 import { money, displayClient, esc, uid, normSearch, recordTrade } from './labor-shared.js';
-import { ensureMaterialLibrary } from './labor-material-library.js';
+import { ensureTradeMaterialLibrary } from './labor-material-library.js';
 import { printMaterialList } from './labor-print.js';
 
 // Biblioteca de materiales, listados guardados y editor de listados.
@@ -13,7 +13,7 @@ export function createMaterialViews(ctx){
  const { root, activeTradeId, listDirty, listKey, listSaver, offerRecovery } = ctx;
  const render = () => ctx.render();
 const showMaterials=async()=>{
- await ensureMaterialLibrary();
+ await ensureTradeMaterialLibrary(activeTradeId);
  let mats=(await all('materials')).filter(m=>recordTrade(m)===activeTradeId);
  let searchTerm='',categoryFilter='Todas';
  const conductorSections={
@@ -91,7 +91,9 @@ const showMaterialLists=async()=>{
 };
 const showMaterialListEditor=async()=>{
  if(!ctx.activeMaterialList)return showMaterialLists();
- const mats=await all('materials'),clients=await all('clients'),properties=await all('properties'),jobs=await all('jobs'),quotes=await all('labor_quotes');
+ await ensureTradeMaterialLibrary(recordTrade(ctx.activeMaterialList));
+ // Cambio 132: solo los materiales del oficio del listado.
+ const mats=(await all('materials')).filter(m=>recordTrade(m)===recordTrade(ctx.activeMaterialList)),clients=await all('clients'),properties=await all('properties'),jobs=await all('jobs'),quotes=await all('labor_quotes');
  const list=ctx.activeMaterialList; list.items=list.items||[];
  const lKey=listKey(list);const offeredList=await offerRecovery(lKey,list);if(offeredList)ctx.listRecovery=offeredList;const showListRecovery=ctx.listRecovery&&ctx.listRecovery.key===lKey;
  const drawItems=()=>{

@@ -24,7 +24,7 @@ import { archiveFingerprint } from './document-engine.js';
 export const TRASH_SCHEMA_VERSION = 1;
 
 /** Almacenes que toca la papelera. Se bloquean juntos en cada operación: es una app local de un solo usuario. */
-export const DATA_STORES = Object.freeze(['clients', 'properties', 'jobs', 'dpms_calculations', 'measurements', 'srt_protocols', 'instruments', 'materials', 'material_lists', 'labor_custom_items', 'labor_quotes', 'unifilar_configs', 'settings', 'document_archives']);
+export const DATA_STORES = Object.freeze(['clients', 'properties', 'jobs', 'dpms_calculations', 'measurements', 'srt_protocols', 'instruments', 'materials', 'material_lists', 'labor_custom_items', 'labor_quotes', 'unifilar_configs', 'settings', 'document_archives', 'refrigeration_records']);
 const TX_STORES = [...DATA_STORES, 'trash'];
 
 /*
@@ -46,6 +46,8 @@ export const KINDS = Object.freeze({
   // La configuración del unifilar comparte el id con su cálculo DPMS (dpmsId).
   unifilar: { store: 'unifilar_configs', title: 'Esquema unifilar', module: 'Esquema unifilar', parents: [['jobId', 'jobs'], ['dpmsId', 'dpms_calculations']] },
   // Copias de documentos emitidos (historial). No dependen de nada para restaurarse: son una foto del documento.
+  // Cambio 133: cálculos de carga térmica, equipos instalados y planillas de service de Refrigeración.
+  refrigeration: { store: 'refrigeration_records', title: 'Registro de refrigeración', module: 'Refrigeración', parents: [['clientId', 'clients'], ['propertyId', 'properties'], ['jobId', 'jobs']] },
   archive: { store: 'document_archives', title: 'Documento emitido', module: 'Documentación · Historial emitido' },
   // Los dimensionamientos TP–TS no son registros propios: son elementos de la lista guardada en settings `voltage-drop:<jobId>`.
   voltageDrop: { store: 'settings', title: 'Dimensionamiento TP–TS', module: 'Cálculos eléctricos · Alimentador TP–TS', container: true }
@@ -62,6 +64,7 @@ function labelOf(kind, record) {
   if (kind === 'unifilar') return `Esquema unifilar${record.updatedAt ? ` del ${stamp(record.updatedAt)}` : ''}`;
   if (kind === 'voltageDrop') return `Alimentador TP–TS${record.createdAt ? ` del ${stamp(record.createdAt)}` : ''}${has(record.input?.distance) ? ` · ${record.input.distance} m` : ''}`;
   if (kind === 'archive') return `${record.title || 'Documento emitido'}${record.emittedAt ? ` · emitido el ${stamp(record.emittedAt)}` : ''}`;
+  if (kind === 'refrigeration') return record.kind === 'equipment' ? `Equipo · ${[record.location, record.brand, record.model].filter(has).join(' · ') || 'sin datos'}` : record.kind === 'service' ? `${record.serviceType || 'Planilla de service'}${record.date ? ` del ${record.date}` : ''}` : `Cálculo de carga térmica${has(record.title) ? ` · ${record.title}` : ''}`;
   if (kind === 'srt') return `Protocolo SRT${has(record.company) ? ` · ${record.company}` : ''}`;
   return [record.name, record.title, record.code && record.name ? `${record.code} · ${record.name}` : record.code, record.company, record.number].find(has) || KINDS[kind].title;
 }
@@ -80,11 +83,13 @@ async function plan(stores, kind, record) {
   const blockers = []; const cascade = [];
   const count = (label, rows) => { if (rows.length) blockers.push({ label, count: rows.length }); };
   if (kind === 'client') {
-    const [props, jobs, lists, quotes, meas] = await Promise.all(['properties', 'jobs', 'material_lists', 'labor_quotes', 'measurements'].map(n => getAllIn(stores, n)));
+    const [props, jobs, lists, quotes, meas, refr] = await Promise.all(['properties', 'jobs', 'material_lists', 'labor_quotes', 'measurements', 'refrigeration_records'].map(n => getAllIn(stores, n)));
+    count('registro(s) de refrigeración', refr.filter(x => x.clientId === id));
     count('inmueble(s)', props.filter(x => x.clientId === id)); count('trabajo(s)', jobs.filter(x => x.clientId === id));
     count('listado(s) de materiales', lists.filter(x => x.clientId === id)); count('presupuesto(s)', quotes.filter(x => x.clientId === id)); count('medición(es)', meas.filter(x => x.clientId === id));
   } else if (kind === 'property') {
-    const [jobs, lists, quotes, meas] = await Promise.all(['jobs', 'material_lists', 'labor_quotes', 'measurements'].map(n => getAllIn(stores, n)));
+    const [jobs, lists, quotes, meas, refr] = await Promise.all(['jobs', 'material_lists', 'labor_quotes', 'measurements', 'refrigeration_records'].map(n => getAllIn(stores, n)));
+    count('registro(s) de refrigeración', refr.filter(x => x.propertyId === id));
     count('trabajo(s)', jobs.filter(x => x.propertyId === id)); count('listado(s) de materiales', lists.filter(x => x.propertyId === id));
     count('presupuesto(s)', quotes.filter(x => x.propertyId === id)); count('medición(es)', meas.filter(x => x.propertyId === id));
   } else if (kind === 'job') {
@@ -92,9 +97,14 @@ async function plan(stores, kind, record) {
     count('listado(s) de materiales', lists.filter(x => x.jobId === id)); count('presupuesto(s)', quotes.filter(x => x.jobId === id));
     const add = (store, rows) => rows.forEach(r => cascade.push({ store, key: r[keyOf(store)], record: r }));
     add('dpms_calculations', dpms.filter(x => x.jobId === id)); add('measurements', meas.filter(x => x.jobId === id)); add('srt_protocols', srt.filter(x => x.jobId === id));
-    add('unifilar_configs', uni.filter(x => x.jobId === id));          // el borrado actual los deja huérfanos
+    add('unifilar_configs', uni.filter(x => x.jobId === id));
+    // Cambio 133: cálculos y planillas de refrigeración del trabajo (los equipos son del inmueble y no se tocan).
+    add('refrigeration_records', (await getAllIn(stores, 'refrigeration_records')).filter(x => x.jobId === id && x.kind !== 'equipment'));          // el borrado actual los deja huérfanos
     const vd = await getIn(stores, 'settings', `voltage-drop:${id}`);  // dimensionamientos TP–TS del trabajo (también quedaban huérfanos)
     if (vd) cascade.push({ store: 'settings', key: vd.key, record: vd });
+  } else if (kind === 'refrigeration' && record.kind === 'equipment') {
+    // Las planillas de service del equipo se van (y vuelven) con él.
+    (await getAllIn(stores, 'refrigeration_records')).filter(x => x.equipmentId === id).forEach(r => cascade.push({ store: 'refrigeration_records', key: r.id, record: r }));
   } else if (kind === 'dpms') {
     const uni = await getIn(stores, 'unifilar_configs', id);           // la configuración del unifilar usa el id del DPMS
     if (uni) cascade.push({ store: 'unifilar_configs', key: uni.id, record: uni });

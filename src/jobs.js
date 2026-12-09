@@ -75,6 +75,14 @@ async function showJobDetail(root,jobs,clients,properties,id,refresh,goHome){
     if(!protocols.length) root.querySelector('#open-job-srt-card')?.remove();
     const docNote=root.querySelector('#open-job-documents')?.previousElementSibling;
     if(docNote&&!calculations.length&&!measurements.length&&!protocols.length) docNote.textContent=`${quotes.length} ${quotes.length===1?'presupuesto':'presupuestos'} · ${materialLists.length} ${materialLists.length===1?'listado':'listados'} de materiales.`;
+    // Cambio 133: en un trabajo de Refrigeración, sus cálculos de carga térmica y planillas de service.
+    if(getJobTradeId(job)==='refrigeration'){
+      const refr=(await all('refrigeration_records')).filter(r=>r.jobId===job.id);
+      const loads=refr.filter(r=>r.kind==='cooling-load'), services=refr.filter(r=>r.kind==='service');
+      const card=document.createElement('article');card.className='job-content-card';
+      card.innerHTML=`<div class="job-content-head"><span class="module-icon">❄</span><span class="job-content-count">${loads.length+services.length} ${loads.length+services.length===1?'registro':'registros'}</span></div><h3>Refrigeración</h3>${loads.map(r=>`<p class="job-content-note">Cálculo de carga térmica · ${esc(r.title||'sin título')} · ${new Intl.NumberFormat('es-AR').format(r.result?.total||0)} frigorías/h</p>`).join('')}${services.map(r=>`<p class="job-content-note">${esc(r.serviceType)} · ${esc(fmt(r.date))}</p>`).join('')}${refr.length?'':'<p class="muted">Todavía no hay cálculos ni planillas vinculados a este trabajo. Se cargan desde Operaciones técnicas › Refrigeración.</p>'}`;
+      root.querySelector('.job-content-grid')?.prepend(card);
+    }
   }
   root.querySelector('#back-job-list').onclick=refresh;
   root.querySelector('#export-job-documents').onclick=()=>exportRelatedDocuments({jobId:job.id});
