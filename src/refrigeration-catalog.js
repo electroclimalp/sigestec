@@ -56,13 +56,15 @@ export function tradeRegionInfo(tradeId, region = {}) {
   return { date: 'Noviembre–diciembre 2026', refs: ['CAR con Cámara Patagónica (noviembre 2026)', 'CAIM (septiembre–diciembre 2026)', ...(regional ? ['Ajuste regional estimativo'] : [])] };
 }
 
+// Medidas de cable que pidió Juan (TPR / tipo taller y subterráneo).
+export const REFRIGERATION_CABLE_SIZES = Object.freeze(['3 × 1,5', '3 × 2,5', '5 × 1,5']);
 // Biblioteca de materiales de instalación y reparación (sin instrumentos ni insumos del técnico).
 // Los nombres no repiten los de la biblioteca eléctrica: la sincronización identifica estos artículos por el nombre.
 const M = (category, unit, name, standard = '') => ({ category, unit, name, standard });
 export const REFRIGERATION_MATERIAL_LIBRARY = Object.freeze([
   ...['1/4"', '3/8"', '1/2"', '5/8"', '3/4"'].map(d => M('Cañería de cobre', 'metro', `Caño de cobre para refrigeración ${d}`, 'ASTM B280')),
   ...['1/4"', '3/8"', '1/2"', '5/8"', '3/4"'].map(d => M('Aislación de cañería', 'metro', `Aislación elastomérica para caño de cobre ${d}`)),
-  M('Aislación de cañería', 'rollo', 'Cinta de terminación para cañería de aire acondicionado'),
+  ...['con adhesivo', 'sin adhesivo'].flatMap(a => ['blanca', 'roja', 'gris'].map(c => M('Aislación de cañería', 'rollo', `Cinta de PVC aislante ${a} ${c} para cañería`))),
   ...['1/4"', '3/8"', '1/2"', '5/8"'].map(d => M('Uniones y accesorios', 'unidad', `Tuerca flare de bronce ${d}`)),
   ...['1/4"', '3/8"', '1/2"', '5/8"'].map(d => M('Uniones y accesorios', 'unidad', `Unión doble de bronce flare ${d}`)),
   ...['1/4"', '3/8"', '1/2"', '5/8"'].map(d => M('Uniones y accesorios', 'unidad', `Codo de cobre 90° para soldar ${d}`)),
@@ -71,14 +73,14 @@ export const REFRIGERATION_MATERIAL_LIBRARY = Object.freeze([
   M('Soportes y montaje', 'unidad', 'Base de piso para unidad exterior'),
   M('Soportes y montaje', 'juego', 'Tacos antivibratorios para unidad exterior'),
   M('Soportes y montaje', 'juego', 'Bulones y tarugos de anclaje para ménsula'),
-  M('Desagote', 'metro', 'Manguera de desagote para aire acondicionado 16 mm'),
+  M('Desagote', 'metro', 'Manguera cristal para desagote 5/8"'),
   M('Desagote', 'unidad', 'Bomba de condensado para aire acondicionado'),
   M('Canalización y terminación', 'metro', 'Cubrecañería plástico para aire acondicionado 80 mm'),
   M('Canalización y terminación', 'unidad', 'Curva para cubrecañería de aire acondicionado'),
   M('Canalización y terminación', 'unidad', 'Pasamuro con tapa para cañería de aire acondicionado'),
-  M('Conexión eléctrica', 'metro', 'Cable de interconexión para aire acondicionado 4 × 1,5 mm²'),
-  M('Conexión eléctrica', 'metro', 'Cable de interconexión para aire acondicionado 5 × 1,5 mm²'),
-  M('Conexión eléctrica', 'metro', 'Cable de alimentación para aire acondicionado 3 × 2,5 mm²'),
+  ...REFRIGERATION_CABLE_SIZES.flatMap(size => [
+    M('Conexión eléctrica', 'metro', `Cable TPR tipo taller ${size} mm² para aire acondicionado`, 'IRAM NM 247-5'),
+    M('Conexión eléctrica', 'metro', `Cable subterráneo ${size} mm² para aire acondicionado`, 'IRAM 2178')]),
   M('Conexión eléctrica', 'unidad', 'Interruptor termomagnético 2 × 16 A para aire acondicionado'),
   M('Conexión eléctrica', 'unidad', 'Interruptor termomagnético 2 × 20 A para aire acondicionado'),
   M('Gas refrigerante', 'kg', 'Gas refrigerante R410A'),

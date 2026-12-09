@@ -26,6 +26,7 @@ srv.listen(0, async () => {
       await put('properties', { id: 'p1', clientId: 'c1', name: 'Casa', address: 'Calle 1', createdAt: now });
       await put('jobs', { id: 'j-ref', code: 'T-2', name: 'Instalación split', clientId: 'c1', propertyId: 'p1', specialty: 'refrigeration', tradeId: 'refrigeration', status: 'pending', createdAt: now });
       await put('instruments', { id: 'i-man', name: 'Manifold digital', categories: ['manifold'], trades: ['refrigeration'], active: true, updatedAt: now });
+      await put('materials', { id: 'library-ref-0040', tradeId: 'refrigeration', name: 'Manguera de desagote para aire acondicionado 16 mm', category: 'Desagote', unit: 'metro', standard: '', brand: '', supplier: '', price: null, isLibrary: true, createdAt: now, updatedAt: now });
       await put('instruments', { id: 'i-tel', name: 'Telurímetro', categories: ['pat'], active: true, updatedAt: now }); });
     // 132 · catálogo
     await nav('labor'); await page.waitForSelector('#labor-region');
@@ -44,6 +45,8 @@ srv.listen(0, async () => {
     await page.click('#tab-materials'); await page.waitForTimeout(800);
     const mats = await text('#app');
     check('materiales de Refrigeración: caño de cobre, gas y ménsulas', /Caño de cobre para refrigeración 1\/4/.test(mats) && /Gas refrigerante R32/.test(mats) && /Ménsula para unidad exterior/.test(mats));
+    check('materiales: correcciones de Juan (manguera cristal 5/8", cinta de PVC aislante con y sin adhesivo, cables TPR y subterráneo)', /Manguera cristal para desagote 5\/8/.test(mats) && /Cinta de PVC aislante sin adhesivo gris/.test(mats) && /Cinta de PVC aislante con adhesivo roja/.test(mats) && /Cable TPR tipo taller 3 × 1,5/.test(mats) && /Cable subterráneo 3 × 2,5/.test(mats) && /IRAM 2178/.test(mats));
+    check('materiales: se quita el artículo viejo de la versión anterior que no se había tocado', !/Manguera de desagote para aire acondicionado 16 mm/.test(mats));
     check('materiales de Refrigeración: sin materiales eléctricos ni instrumentos', !/Cable unipolar/.test(mats) && !/Bomba de vacío|Manómetro/.test(mats));
     // 133 · cálculo completo
     await nav('refrigeration'); await page.waitForSelector('#open-cooling-load');
