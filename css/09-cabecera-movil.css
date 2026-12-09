@@ -25,5 +25,7 @@
 }
 
 /* Cambio 125: logo de SIGESTEC en lugar del cuadro «SG» (cabecera y pantalla de acceso). */
-img.brand-logo{display:block;object-fit:cover;padding:0;background:#020d40;box-shadow:0 3px 10px #0003}
+img.brand-logo{display:block;object-fit:cover;padding:0;background:#03313b;box-shadow:0 3px 10px #0003}
 .access-brand img.brand-logo{width:72px;height:72px;border-radius:18px}
+/* Cambio 136: logo final completo (con nombre) en la pantalla de acceso; esquinas transparentes. */
+.access-brand img.brand-logo-full{width:min(200px,52vw);height:auto;aspect-ratio:1;margin:0 auto 10px;border-radius:0;background:transparent;box-shadow:none;filter:drop-shadow(0 8px 18px #03313b40)}
