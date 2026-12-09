@@ -254,3 +254,8 @@ Aplicar la migración `supabase/migrations/20261205000400_sigestec_platform_owne
 
 - En Clientes: traer contactos del teléfono (Android con Chrome), importar un archivo .vcf y «Guardar todos en contactos». En la ficha: «Guardar en contactos». Los repetidos no se duplican.
 - Sin SQL. Detalle: `docs/CAMBIO-128-CLIENTES-Y-CONTACTOS.md`. Caché del Service Worker v137.
+
+## Cambio 129 · v0.6.23 — Equipo nuevo sin conflicto de «Mi perfil»
+
+- Al activar la sincronización en un equipo nuevo, toma directamente el perfil de la cuenta (sin preguntar). Lo que la cuenta tenía vacío y el equipo sí, se conserva y pasa a la cuenta. Restaurar una copia vieja sigue preguntando.
+- Sin SQL. Caché del Service Worker v138.

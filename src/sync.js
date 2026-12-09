@@ -10,7 +10,7 @@
 //   conservar (decisión de Juan, 2026-12-07).
 // - La revisión del servidor conocida para cada registro se guarda en sync_state con la clave m|workspace|tipo|id.
 import { get, put, all, transact, reqp } from './db.js';
-import { SYNC_STORES, SYNC_CONFIG_KEY, entityFor, isPristineSeed, contentHash, entityKey, metaKey, metaRange, outgoingPayload, mergeIncoming, unionWorkspaces, isWorkspaces } from './sync-entities.js';
+import { SYNC_STORES, SYNC_CONFIG_KEY, entityFor, isPristineSeed, contentHash, entityKey, metaKey, metaRange, outgoingPayload, mergeIncoming, unionWorkspaces, isWorkspaces, accountIdentity, isIdentity } from './sync-entities.js';
 import { getAuthSession, callRpc, listMyWorkspaces, createWorkspace, setActiveWorkspace, uploadSyncBlob, downloadSyncBlob } from './supabase-auth.js';
 import { BLOB_BUCKET, externalizePayload, internalizePayload, hasBlobRefs } from './sync-blobs.js';
 import { normSearch } from './labor-shared.js';
@@ -373,6 +373,14 @@ async function initialReconcile(cfg, stats) {
         setMeta(stores, cfg.workspaceId, type, id, { rev, hash: remoteHash }); continue;
       }
       if (isWorkspaces(type, id)) { await mergeWorkspacesLocally(stores, cfg, ent, localEnt.value, r.payload, rev, remoteHash); continue; }
+      // Cambio 129: equipo que se suma a la cuenta (nunca sincronizó su perfil): toma el de la cuenta, sin conflicto.
+      if (isIdentity(type, id) && !meta && cfg.reconcileMode !== 'restore') {
+        const merged = accountIdentity(localEnt.value, r.payload);
+        stores.settings.put(merged); stats.received++;
+        setMeta(stores, cfg.workspaceId, type, id, { rev, hash: remoteHash });
+        if (contentHash(type, id, merged) !== remoteHash) stores.sync_outbox.put(newOutboxEntry(cfg, { ...ent, storeName: 'settings', localKey: 'identity' }, 'upsert'));
+        continue;
+      }
       stores.sync_conflicts.put(conflictRecord(cfg, ent, localEnt.value, r)); stats.conflicts++;                      // cambió en los dos
     }
     // Lo que solo existe en este equipo se sube como alta.
