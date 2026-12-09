@@ -1,8 +1,9 @@
 // Cambio 124 (v0.6.18): describir un conflicto de sincronización con palabras del usuario, sin códigos internos.
 // Módulo puro: recibe el conflicto y los registros relacionados (clientes, inmuebles, trabajos) ya leídos.
 import { tradeLabel } from './workspaces.js';
+import { comparableBlobs, isBlobRef } from './sync-blobs.js';
 
-const KIND = { clients: 'Cliente', properties: 'Inmueble', jobs: 'Trabajo', dpms_calculations: 'Cálculo DPMS', measurements: 'Medición', instruments: 'Instrumento de medición', labor_regions: 'Región de precios', labor_custom_items: 'Ítem de mano de obra', materials: 'Material', material_lists: 'Listado de materiales', labor_quotes: 'Presupuesto', srt_protocols: 'Protocolo SRT', unifilar_configs: 'Esquema unifilar' };
+const KIND = { clients: 'Cliente', properties: 'Inmueble', jobs: 'Trabajo', dpms_calculations: 'Cálculo DPMS', measurements: 'Medición', instruments: 'Instrumento de medición', labor_regions: 'Región de precios', labor_custom_items: 'Ítem de mano de obra', materials: 'Material', material_lists: 'Listado de materiales', labor_quotes: 'Presupuesto', srt_protocols: 'Protocolo SRT', unifilar_configs: 'Esquema unifilar', document_archives: 'Documento emitido', trash: 'Elemento de la papelera' };
 
 // Nombres de campos en castellano. Lo que no está acá y parece interno no se muestra.
 const FIELD = {
@@ -20,14 +21,15 @@ const FIELD = {
 const INTERNAL = /(^id$|Id$|Ids$|Hash$|^hash$|^schemaVersion$|^configVersion$|^createdAt$|^updatedAt$|^generatedAt$|^engineVersion$|^isLibrary$|^custom$|^completed$|^previousNumbers$|Snapshot$|^source$|^key$)/;
 const isIsoDate = v => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}(T[\d:.]+Z?)?$/.test(v);
 const fmtDate = v => { const d = new Date(v); return Number.isNaN(d.getTime()) ? String(v) : (v.length > 10 ? d.toLocaleString('es-AR', { dateStyle: 'short', timeStyle: 'short' }) : d.toLocaleDateString('es-AR', { timeZone: 'UTC' })); };
-const stable = v => JSON.stringify(v, (k, x) => (x && typeof x === 'object' && !Array.isArray(x) ? Object.keys(x).sort().reduce((o, key) => (o[key] = x[key], o), {}) : x));
+const stable = v => JSON.stringify(comparableBlobs(v), (k, x) => (x && typeof x === 'object' && !Array.isArray(x) ? Object.keys(x).sort().reduce((o, key) => (o[key] = x[key], o), {}) : x));
 
 export function clientName(c) { if (!c) return ''; return c.type === 'company' ? (c.legalName || c.tradeName || '') : [c.firstName, c.lastName].filter(Boolean).join(' ') || c.name || ''; }
 
 // Valor legible de un campo.
 export function plainValue(field, v) {
   if (v === null || v === undefined || v === '') return '(vacío)';
-  if (field === 'logo' || field === 'signature') return typeof v === 'string' && v.startsWith('data:') ? 'Una imagen' : '(vacío)';
+  if (field === 'logo' || field === 'signature') return (typeof v === 'string' && v.startsWith('data:')) || isBlobRef(v) ? 'Una imagen' : '(vacío)';
+  if (isBlobRef(v)) return 'Un archivo';
   if (field === 'activeTrades' && Array.isArray(v)) return v.map(tradeLabel).join(', ') || '(ninguno)';
   if ((field === 'specialty' || field === 'tradeId') && typeof v === 'string') return tradeLabel(v);
   if (typeof v === 'boolean') return v ? 'Sí' : 'No';
@@ -46,6 +48,9 @@ export function describeRecord(entityType, entityId, value, refs = {}) {
     if (String(entityId).startsWith('voltage-drop:')) { const job = refs.jobs?.get(String(entityId).slice(13)); return { kind: 'Dimensionamiento TP–TS', name: jobText(job, refs) || 'De un trabajo' }; }
   }
   const kind = KIND[entityType] || 'Registro';
+  // Cambio 125: elementos de la papelera y documentos emitidos.
+  if (entityType === 'trash') return { kind, name: v.label || v.title || 'Elemento eliminado' };
+  if (entityType === 'document_archives') { const ctx = jobText(refs.jobs?.get(v.jobId), refs) || clientName(refs.clients?.get(v.clientId)); return { kind, name: [v.title || 'Documento', ctx].filter(Boolean).join(' · ') }; }
   const own = clientName(v) || v.title || v.name || (v.number ? `N.º ${v.number}` : '') || v.address || v.description || '';
   const job = refs.jobs?.get(v.jobId);
   const context = entityType === 'clients' ? '' : (jobText(job, refs) || clientName(refs.clients?.get(v.clientId)) || refs.properties?.get(v.propertyId)?.name || '');

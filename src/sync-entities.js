@@ -1,20 +1,23 @@
 // Cambio 122 (v0.6.15): qué datos se sincronizan y con qué identificador viajan a Supabase.
 // Módulo puro (sin IndexedDB ni red) para que db.js, sync.js y las pruebas lo compartan.
 import { normSearch } from './labor-shared.js';
+import { comparableBlobs, isWholeRef } from './sync-blobs.js';
 
-// Stores de negocio que viajan entre dispositivos. Quedan afuera por ahora: settings (salvo los
-// dimensionamientos TP–TS), document_archives, trash, adjuntos y logotipos (Cambios 123 y 124).
+// Stores que viajan entre dispositivos. De settings viajan solo el perfil, los oficios activos y los
+// dimensionamientos TP–TS. Cambio 125: también la papelera y los documentos emitidos; los textos grandes
+// (imágenes, adjuntos, HTML de documentos) viajan aparte como archivos (src/sync-blobs.js).
 export const SYNC_STORES = Object.freeze([
   'clients','properties','jobs','dpms_calculations','measurements','instruments',
   'labor_regions','labor_custom_items','materials','material_lists','labor_quotes','srt_protocols',
-  'unifilar_configs'
+  'unifilar_configs','document_archives','trash'
 ]);
 const SYNC_STORE_SET = new Set(SYNC_STORES);
 export const SETTINGS_SYNC_PREFIXES = Object.freeze(['voltage-drop:']);
 // Cambio 123: perfil (datos del profesional y logotipo) y oficios activos. La apariencia y el oficio elegido en
 // este momento (currentTrade) siguen siendo preferencias de cada equipo.
 export const SETTINGS_SYNC_KEYS = Object.freeze(['identity', 'workspaces']);
-// Límite del servidor: 1 MiB por registro. Un logotipo muy pesado no viaja (queda el de cada equipo).
+// Hasta el Cambio 124 un logotipo de más de 700 KB no viajaba. Desde el 125 viaja como archivo aparte;
+// el valor queda solo para reconocer lo que todavía suban equipos con versiones anteriores (logoNotSynced).
 export const MAX_SYNC_LOGO_CHARS = 700000;
 export const SYNC_CONFIG_KEY = 'sync-config';
 
@@ -42,13 +45,8 @@ export function isPristineSeed(storeName, value) {
   return storeName === 'materials' && isLibraryMaterial(value) && (value.price === null || value.price === undefined || value.price === '') && !value.brand && !value.supplier;
 }
 
-// Lo que se sube al servidor (Cambio 123: el logotipo demasiado pesado se omite).
-export function outgoingPayload(entityType, entityId, value) {
-  if (!value) return value;
-  if (entityType === 'settings' && entityId === 'identity' && typeof value.value?.logo === 'string' && value.value.logo.length > MAX_SYNC_LOGO_CHARS) {
-    const { logo: _logo, ...rest } = value.value;
-    return { ...value, value: { ...rest, logoNotSynced: true } };
-  }
+// Lo que se sube al servidor. Cambio 125: el logotipo ya no se omite (los textos grandes viajan como archivo).
+export function outgoingPayload(_entityType, _entityId, value) {
   return value;
 }
 
@@ -80,7 +78,6 @@ export { isWorkspaces };
 export function comparablePayload(entityType, entityId, value) {
   if (!value) return null;
   if (entityType === 'settings' && entityId === 'workspaces') return { key: 'workspaces', value: { activeTrades: [...(value.value?.activeTrades || [])] } };
-  if (entityType === 'settings' && entityId === 'identity') return outgoingPayload(entityType, entityId, value);
   if (entityType === 'materials' && String(entityId).startsWith('lib:')) { const { id: _id, createdAt: _c, ...rest } = value; return rest; }
   return value;
 }
@@ -94,9 +91,10 @@ export function stableStringify(value) {
 
 // Huella corta (cyrb53) del contenido. Sirve para saber si dos versiones son iguales, no es criptográfica.
 export function contentHash(entityType, entityId, value) {
+  if (isWholeRef(value)) return value.h;  // registro que viajó completo como archivo: lleva su huella
   const comparable = comparablePayload(entityType, entityId, value);
   if (comparable === null) return null;
-  const str = stableStringify(comparable);
+  const str = stableStringify(comparableBlobs(comparable));
   let h1 = 0xdeadbeef, h2 = 0x41c6ce57;
   for (let i = 0; i < str.length; i++) { const ch = str.charCodeAt(i); h1 = Math.imul(h1 ^ ch, 2654435761); h2 = Math.imul(h2 ^ ch, 1597334677); }
   h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
@@ -109,7 +107,7 @@ export const metaKey = (workspaceId, entityType, entityId) => `m|${workspaceId}|
 export const metaRange = workspaceId => [`m|${workspaceId}|`, `m|${workspaceId}|￿`];
 
 // Nombre legible para la pantalla de conflictos.
-const STORE_LABELS = { clients:'Cliente', properties:'Inmueble', jobs:'Trabajo', dpms_calculations:'Cálculo DPMS', measurements:'Medición', instruments:'Instrumento', labor_regions:'Región de precios', labor_custom_items:'Ítem de mano de obra', materials:'Material', material_lists:'Listado de materiales', labor_quotes:'Presupuesto', srt_protocols:'Protocolo SRT', unifilar_configs:'Esquema unifilar', settings:'Dimensionamiento TP–TS' };
+const STORE_LABELS = { clients:'Cliente', properties:'Inmueble', jobs:'Trabajo', dpms_calculations:'Cálculo DPMS', measurements:'Medición', instruments:'Instrumento', labor_regions:'Región de precios', labor_custom_items:'Ítem de mano de obra', materials:'Material', material_lists:'Listado de materiales', labor_quotes:'Presupuesto', srt_protocols:'Protocolo SRT', unifilar_configs:'Esquema unifilar', document_archives:'Documento emitido', trash:'Elemento de la papelera', settings:'Dimensionamiento TP–TS' };
 export function entityLabel(entityType, value) {
   if (entityType === 'settings' && value?.key === 'identity') return { kind: 'Mi perfil', name: value.value?.tradeName || value.value?.name || 'Datos del profesional' };
   if (entityType === 'settings' && value?.key === 'workspaces') return { kind: 'Oficios activos', name: (value.value?.activeTrades || []).join(', ') };

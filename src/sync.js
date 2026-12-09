@@ -11,7 +11,8 @@
 // - La revisión del servidor conocida para cada registro se guarda en sync_state con la clave m|workspace|tipo|id.
 import { get, put, all, transact, reqp } from './db.js';
 import { SYNC_STORES, SYNC_CONFIG_KEY, entityFor, isPristineSeed, contentHash, entityKey, metaKey, metaRange, outgoingPayload, mergeIncoming, unionWorkspaces, isWorkspaces } from './sync-entities.js';
-import { getAuthSession, callRpc, listMyWorkspaces, createWorkspace, setActiveWorkspace } from './supabase-auth.js';
+import { getAuthSession, callRpc, listMyWorkspaces, createWorkspace, setActiveWorkspace, uploadSyncBlob, downloadSyncBlob } from './supabase-auth.js';
+import { BLOB_BUCKET, externalizePayload, internalizePayload, hasBlobRefs } from './sync-blobs.js';
 import { normSearch } from './labor-shared.js';
 
 const DEVICE_KEY = 'primary-device';
@@ -121,6 +122,31 @@ const isNetworkError = e => e instanceof TypeError || e?.name === 'AbortError';
 async function rpc(name, args) {
   try { return await callRpc(name, args); }
   catch (e) { if (isNetworkError(e)) throw new OfflineError('Sin conexión con el servidor.'); throw e; }
+}
+
+// Cambio 125: archivos grandes (documentos emitidos, imágenes, adjuntos) en Supabase Storage.
+const uploadedBlobs = new Set();
+const offlineSafe = async fn => { try { return await fn(); } catch (e) { if (isNetworkError(e)) throw new OfflineError('Sin conexión con el servidor.'); throw e; } };
+const blobIO = cfg => ({
+  workspaceId: cfg.workspaceId,
+  upload: async (path, text) => { if (uploadedBlobs.has(path)) return; await offlineSafe(() => uploadSyncBlob(BLOB_BUCKET, path, text)); uploadedBlobs.add(path); },
+  download: path => offlineSafe(() => downloadSyncBlob(BLOB_BUCKET, path))
+});
+// Completa con sus archivos las filas que se van a aplicar. Las que no se pudieron completar se devuelven aparte.
+async function resolveRows(cfg, rows, needed) {
+  const failed = [];
+  for (const r of rows) {
+    if (r.deleted_at || !hasBlobRefs(r.payload) || !needed(r)) continue;
+    try { r.payload = await internalizePayload(r.payload, blobIO(cfg)); }
+    catch (e) { if (e instanceof OfflineError) throw e; failed.push({ row: r, error: e }); }
+  }
+  return failed;
+}
+// Para mostrar un conflicto con su contenido completo (pantalla de conflictos).
+export async function resolveConflictPayload(conflict) {
+  const cfg = await getSyncConfig();
+  if (!conflict?.remotePayload || conflict.remoteDeleted || !hasBlobRefs(conflict.remotePayload) || !cfg?.workspaceId) return conflict?.remotePayload ?? null;
+  try { return await internalizePayload(conflict.remotePayload, blobIO(cfg)); } catch { return conflict.remotePayload; }
 }
 
 let followUp = null;
@@ -266,7 +292,12 @@ const cursorWithOverlap = cursor => (cursor ? new Date(Date.parse(cursor) - PULL
 const laterCursor = (a, b) => (!a ? b : !b ? a : (Date.parse(b) > Date.parse(a) ? b : a));
 
 async function pullChanges(cfg, stats) {
-  const { rows, maxUpdated } = await fetchRemote(cfg, cursorWithOverlap(cfg.cursor));
+  const fetched = await fetchRemote(cfg, cursorWithOverlap(cfg.cursor));
+  const { maxUpdated } = fetched;
+  const metas = await readAllMeta(cfg.workspaceId);
+  const failed = await resolveRows(cfg, fetched.rows, r => { const m = metas.get(entityKey(r.entity_type, r.entity_id)); return !m || m.rev < Number(r.revision); });
+  const skip = new Set(failed.map(f => f.row));
+  const rows = fetched.rows.filter(r => !skip.has(r));
   if (rows.length) await transact(STORES_FOR_APPLY, 'readwrite', async stores => {
     for (const r of rows) {
       const type = r.entity_type, id = r.entity_id, rev = Number(r.revision), deleted = Boolean(r.deleted_at);
@@ -292,15 +323,21 @@ async function pullChanges(cfg, stats) {
       setMeta(stores, cfg.workspaceId, type, id, { rev, hash: remoteHash, deleted });
     }
   }, { silent: true });
+  // Si algún archivo no se pudo bajar, el cursor no avanza: se vuelve a intentar en la próxima sincronización.
+  if (failed.length) { stats.errors += failed.length; throw new Error(failed[0].error?.message || 'No se pudo bajar un archivo de la nube.'); }
   const next = laterCursor(cfg.cursor, maxUpdated);
   if (next !== cfg.cursor) { cfg.cursor = next; await saveSyncConfig({ cursor: next }); }
 }
 
 // ---------- primera vinculación: comparación completa ----------
 async function initialReconcile(cfg, stats) {
-  const { rows, maxUpdated } = await fetchRemote(cfg, '1970-01-01T00:00:00Z');
+  const fetched = await fetchRemote(cfg, '1970-01-01T00:00:00Z');
+  const { maxUpdated } = fetched;
   const locals = await readLocalEntities();
   const metas = await readAllMeta(cfg.workspaceId);
+  const failed = await resolveRows(cfg, fetched.rows, r => { const l = locals.get(entityKey(r.entity_type, r.entity_id)); return !l || contentHash(l.entityType, l.entityId, l.value) !== contentHash(r.entity_type, r.entity_id, r.payload); });
+  if (failed.length) throw new Error(failed[0].error?.message || 'No se pudo bajar un archivo de la nube.');
+  const rows = fetched.rows;
   const remoteKeys = new Set();
   await transact(STORES_FOR_APPLY, 'readwrite', async stores => {
     for (const r of rows) {
@@ -356,6 +393,15 @@ async function pushOutbox(cfg, stats) {
     for (;;) {
       const step = await prepareEntry(cfg, entry);
       if (!step) break;  // no hacía falta subirla
+      if (step.operation === 'upsert') {
+        step.localValue = step.payload;
+        try { step.payload = await externalizePayload(step.payload, { ...blobIO(cfg), wholeHash: step.hash }); }
+        catch (e) {
+          if (e instanceof OfflineError) throw e;
+          if (e?.status === 401) throw new Error('La sesión venció: volvé a iniciar sesión para sincronizar.');
+          await markEntryError(entry, e); stats.errors++; break;
+        }
+      }
       let res;
       try {
         res = await rpc('apply_sync_operation', { p_workspace_id: cfg.workspaceId, p_operation_id: step.opUuid, p_entity_type: entry.entityType, p_entity_id: entry.entityId,
@@ -438,7 +484,7 @@ async function handleResult(cfg, entry, step, res, retried) {
       if (current) stores.sync_outbox.put({ ...current, opUuid: uuid() });
       return retried ? 'same' : 'retry';
     }
-    const local = step.operation === 'upsert' ? step.payload : null;
+    const local = step.operation === 'upsert' ? (step.localValue ?? step.payload) : null;
     stores.sync_conflicts.put(conflictRecord(cfg, entry, local, { payload: res.currentPayload, deleted: remoteDeleted, revision: remoteRev }));
     if (current) stores.sync_outbox.delete(entry.operationId);
     return 'conflict';
@@ -455,9 +501,14 @@ export async function listConflicts() {
 export async function resolveConflict(conflictId, choice) {
   const cfg = await getSyncConfig();
   if (!cfg?.workspaceId) throw new Error('La sincronización no está activa.');
+  // Cambio 125: si la versión del otro equipo trae archivos, se bajan antes de abrir la transacción.
+  const before = await get('sync_conflicts', conflictId);
+  const fullRemote = choice === 'remote' && before && !before.remoteDeleted && hasBlobRefs(before.remotePayload)
+    ? await internalizePayload(before.remotePayload, blobIO(cfg)) : null;
   await transact(STORES_FOR_APPLY, 'readwrite', async stores => {
-    const c = await reqp(stores.sync_conflicts.get(conflictId));
+    let c = await reqp(stores.sync_conflicts.get(conflictId));
     if (!c || c.status !== 'open') return;
+    if (fullRemote) { if (c.remoteRevision !== before.remoteRevision) return; c = { ...c, remotePayload: fullRemote }; }
     const remoteHash = c.remoteDeleted ? null : contentHash(c.entityType, c.entityId, c.remotePayload);
     const local = await findLocal(stores, c.entityType, c.entityId);
     if (choice === 'remote') {
