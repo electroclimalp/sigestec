@@ -39,7 +39,7 @@ assert.match(index, /rel="manifest" href="manifest\.webmanifest"/);
 assert.match(index, /icons\/icon-192\.png/);
 
 const sw = read('sw.js');
-assert.match(sw, /sigestec-shell-v142/);
+assert.match(sw, /sigestec-shell-v144/);
 for (const file of ['index.html', 'styles.css', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'src/app.js', 'src/sync.js', 'src/supabase-connection.js', 'src/unifilar.js', 'src/unifilar-engine.js', 'src/help.js', 'src/workspaces.js', 'src/db.js', 'src/clients.js', 'src/properties.js', 'src/jobs.js', 'src/dpms.js', 'src/srt.js', 'src/instruments.js', 'src/labor.js']) {
   assert.ok(sw.includes(`'./${file}'`), `El Service Worker no precarga ${file}`);
 }
@@ -222,7 +222,7 @@ assert.match(quoteBody, /Los valores de mano de obra son orientativos y pueden v
 assert.match(quoteBody, /documentBrandMarkup\(documentSnapshot\)/, 'El presupuesto debe mostrar una única marca sin subtítulo redundante.');
 assert.doesNotMatch(jobsDocs, /DOCUMENTACIÓN TÉCNICA · ELECTRICIDAD/, 'El paquete técnico no debe duplicar el título de documentación técnica en la cabecera.');
 assert.doesNotMatch(jobsDocs, /record-reference|Registro \$\{esc\((?:e|r)\.id\)\}/, 'Los PDF no deben exponer UUID internos como registros.');
-assert.match(read('sw.js'), /sigestec-shell-v142/);
+assert.match(read('sw.js'), /sigestec-shell-v144/);
 
 // Cambio 96: configuración común de papel, orientación y márgenes en todas las salidas PDF.
 const printEngine=read('src/document-engine.js');

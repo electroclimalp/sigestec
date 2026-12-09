@@ -25,10 +25,10 @@ export async function ensureMaterialLibrary(){
 
 // Cambio 132 (v0.6.26): biblioteca de materiales de otros oficios (hoy Refrigeración). Mismo criterio que la eléctrica:
 // se siembra una vez por equipo, con tradeId del oficio; la sincronización la identifica por el nombre.
-// v2–v4 (2026-12-09): correcciones de Juan (v4: ménsulas en medidas tradicionales) (cinta de PVC aislante, manguera cristal 5/8", cables TPR y subterráneo).
+// v2–v4 (2026-12-09): correcciones de Juan (v4: ménsulas en medidas tradicionales; v5: gases por envase) (cinta de PVC aislante, manguera cristal 5/8", cables TPR y subterráneo).
 // Al pasar de versión se quitan los artículos de la versión anterior que ya no están en la lista y que el usuario no tocó
 // (sin precio, marca ni proveedor). IDs por nombre para no pisar artículos de versiones anteriores.
-const TRADE_LIBRARIES = { refrigeration: { marker: 'material-library-refrigeration-v4', prefix: 'library-ref-', items: REFRIGERATION_MATERIAL_LIBRARY } };
+const TRADE_LIBRARIES = { refrigeration: { marker: 'material-library-refrigeration-v5', prefix: 'library-ref-', items: REFRIGERATION_MATERIAL_LIBRARY } };
 const untouched = m => (m.price === null || m.price === undefined || m.price === '') && !m.brand && !m.supplier;
 export async function ensureTradeMaterialLibrary(tradeId){
  if(tradeId==='electricity') return ensureMaterialLibrary();
