@@ -37,3 +37,14 @@
 .share-fallback[hidden]{display:none}
 .share-fallback a{padding:7px 12px;border-radius:8px;background:#1769aa;color:#fff;text-decoration:none;font-weight:700}
 .share-fallback a#sp-share-wa{background:#168b5a}
+
+/* Cambio 128: contactos (Clientes). */
+.contacts-toolbar{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:16px;padding-top:14px;border-top:1px solid #e3e9ee}
+.contacts-toolbar .local-note{flex-basis:100%;margin:4px 0 0}
+#client-from-contacts{width:100%;margin-bottom:6px}
+.contacts-import-actions{display:flex;gap:8px;margin:10px 0}
+.contacts-import-list{max-height:50vh;overflow:auto;border:1px solid #e3e9ee;border-radius:10px}
+.contacts-import-row{display:flex;align-items:flex-start;gap:10px;margin:0;padding:10px 12px;border-bottom:1px solid #eef2f5;font-weight:400}
+.contacts-import-row:last-child{border-bottom:0}
+.contacts-import-row input{width:auto;margin:3px 0 0}
+.contacts-import-row strong,.contacts-import-row small{display:block}.contacts-import-row small{color:#637587;margin-top:3px}

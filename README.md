@@ -249,3 +249,8 @@ Aplicar la migración `supabase/migrations/20261205000400_sigestec_platform_owne
 - Documentos y unifilar tienen «Compartir». En el celular se abre el menú del teléfono (WhatsApp, correo, Drive, impresora) con el PDF. En una PC sin ese menú, se descarga el PDF y aparecen botones para WhatsApp y correo.
 - «Imprimir / Guardar PDF» sigue igual. Bibliotecas nuevas en `src/vendor/` (html2canvas y jsPDF, MIT).
 - Sin SQL. Detalle: `docs/CAMBIO-127-COMPARTIR.md`. Caché del Service Worker v136.
+
+## Cambio 128 · v0.6.22 — Clientes y contactos
+
+- En Clientes: traer contactos del teléfono (Android con Chrome), importar un archivo .vcf y «Guardar todos en contactos». En la ficha: «Guardar en contactos». Los repetidos no se duplican.
+- Sin SQL. Detalle: `docs/CAMBIO-128-CLIENTES-Y-CONTACTOS.md`. Caché del Service Worker v137.
