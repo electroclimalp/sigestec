@@ -209,16 +209,40 @@ export async function downloadSyncBlob(bucket, path) {
   if (!response.ok) throw await storageError(response);
   return response.text();
 }
+// Cambio 126: copias en la nube (archivos binarios comprimidos, listado y borrado de copias viejas).
+export async function uploadStorageFile(bucket, path, body, contentType) {
+  const response = await storageFetch(`/object/${bucket}/${encodePath(path)}`, { method: 'POST', headers: { 'Content-Type': contentType, 'x-upsert': 'false' }, body });
+  if (!response.ok) throw await storageError(response);
+  return true;
+}
+export async function downloadStorageFile(bucket, path) {
+  const response = await storageFetch(`/object/${bucket}/${encodePath(path)}`, { method: 'GET' });
+  if (!response.ok) throw await storageError(response);
+  return response.arrayBuffer();
+}
+export async function listStorageFolder(bucket, prefix) {
+  const response = await storageFetch(`/object/list/${bucket}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ prefix, limit: 100, offset: 0, sortBy: { column: 'name', order: 'desc' } }) });
+  if (!response.ok) throw await storageError(response);
+  const rows = await response.json().catch(() => []);
+  return (Array.isArray(rows) ? rows : []).filter(r => r?.name && r.id);
+}
+export async function deleteStorageFiles(bucket, paths) {
+  if (!paths.length) return true;
+  const response = await storageFetch(`/object/${bucket}`, { method: 'DELETE', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ prefixes: paths }) });
+  if (!response.ok) throw await storageError(response);
+  return true;
+}
 // Borra todos los archivos de los espacios propios (al eliminar la cuenta). Storage no permite borrarlos desde SQL.
 async function deleteOwnedSyncBlobs(bucket, userId) {
   const owned = await authFetch(`/rest/v1/workspaces?select=id&owner_id=eq.${encodeURIComponent(userId)}`, { method: 'GET' }).catch(() => []);
-  for (const ws of Array.isArray(owned) ? owned : []) {
+  // Carpetas: la del espacio (archivos de la sincronización) y su subcarpeta «copias» (Cambio 126).
+  for (const ws of Array.isArray(owned) ? owned : []) for (const folder of [ws.id, `${ws.id}/copias`]) {
     for (let guard = 0; guard < 100; guard++) {
-      const list = await storageFetch(`/object/list/${bucket}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ prefix: ws.id, limit: 1000, offset: 0 }) });
+      const list = await storageFetch(`/object/list/${bucket}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ prefix: folder, limit: 1000, offset: 0 }) });
       if (!list.ok) break;
       const rows = (await list.json().catch(() => [])).filter(r => r?.name && r.id);
       if (!rows.length) break;
-      const del = await storageFetch(`/object/${bucket}`, { method: 'DELETE', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ prefixes: rows.map(r => `${ws.id}/${r.name}`) }) });
+      const del = await storageFetch(`/object/${bucket}`, { method: 'DELETE', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ prefixes: rows.map(r => `${folder}/${r.name}`) }) });
       if (!del.ok) break;
     }
   }
