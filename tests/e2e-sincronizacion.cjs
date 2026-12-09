@@ -10,7 +10,7 @@ const results = []; const check = (name, ok, extra = '') => { results.push(ok); 
 
 // ---------- Supabase simulado ----------
 const user = { id: 'u1', email: 'juan@ejemplo.com', email_confirmed_at: '2026-12-07T10:00:00Z', user_metadata: {}, app_metadata: { provider: 'email', providers: ['email'] } };
-const server = { workspaces: [], records: new Map(), receipts: new Map(), applyCalls: 0, dropNextApplyResponse: false, clock: Date.parse('2026-12-08T00:00:00Z') };
+const server = { workspaces: [], records: new Map(), receipts: new Map(), blobs: new Map(), bucketReady: true, blobUploads: 0, applyCalls: 0, dropNextApplyResponse: false, clock: Date.parse('2026-12-08T00:00:00Z') };
 const now = () => new Date(server.clock += 1000).toISOString();
 function apply(b) {
   const opKey = `${b.p_workspace_id}|${b.p_operation_id}`;
@@ -35,7 +35,7 @@ const remote = (type, id) => server.records.get(`${server.workspaces[0]?.id}|${t
 async function routeSupabase(ctx, dev) {
   await ctx.route(/supabase\.co|mock-supabase/, async r => {
     if (dev.offline) return r.abort('internetdisconnected');
-    const u = new URL(r.request().url()); const req = r.request(); const body = JSON.parse(req.postData() || '{}');
+    const u = new URL(r.request().url()); const req = r.request(); let body = {}; try { body = JSON.parse(req.postData() || '{}'); } catch { body = {}; }
     const json = (status, data) => r.fulfill({ status, contentType: 'application/json', body: JSON.stringify(data) });
     if (u.pathname === '/auth/v1/settings') return json(200, { external: { google: false, email: true } });
     if (u.pathname === '/auth/v1/token') return json(200, { access_token: 'acc-' + dev.name, refresh_token: 'ref', expires_in: 3600, token_type: 'bearer', user });
@@ -54,6 +54,16 @@ async function routeSupabase(ctx, dev) {
       return json(200, res);
     }
     if (u.pathname === '/rest/v1/rpc/pull_sync_changes') return json(200, pull(body));
+    // Cambio 125: Storage (bucket sigestec-archivos). Como el real: sin el SQL 006 responde «Bucket not found»;
+    // un archivo repetido responde «Duplicate»; solo se puede usar la carpeta de un espacio propio.
+    const sm = u.pathname.match(/^\/storage\/v1\/object\/([^/]+)\/(.+)$/);
+    if (sm) {
+      const [, bucket, objPath] = sm; const key = decodeURIComponent(objPath);
+      if (!server.bucketReady || bucket !== 'sigestec-archivos') return json(400, { statusCode: '404', error: 'Bucket not found', message: 'Bucket not found' });
+      if (!server.workspaces.some(w => key.startsWith(w.id + '/'))) return json(400, { statusCode: '403', error: 'Unauthorized', message: 'new row violates row-level security policy' });
+      if (req.method() === 'POST') { if (server.blobs.has(key)) return json(400, { statusCode: '409', error: 'Duplicate', message: 'The resource already exists' }); server.blobUploads++; server.blobs.set(key, req.postData() || ''); return json(200, { Key: `${bucket}/${key}` }); }
+      if (req.method() === 'GET') return server.blobs.has(key) ? r.fulfill({ status: 200, contentType: 'text/plain', body: server.blobs.get(key) }) : json(400, { statusCode: '404', error: 'not_found', message: 'Object not found' });
+    }
     return json(404, { message: 'no simulado: ' + u.pathname });
   });
 }
@@ -150,9 +160,16 @@ srv.listen(0, async () => {
     check('A: mandar a la papelera sube una baja (tombstone)', !!remote('clients', 'c1')?.deleted_at);
     await sync(B);
     check('B: el registro borrado en A desaparece y no revive', !(await get(B, 'clients', 'c1')) && !remote('clients', 'c1')?.payload?.__revived);
-    await ev(A, async () => { const t = await import('/src/trash.js'); const list = await t.listTrash(); const e = list.find(x => x.recordId === 'c1' || x.record?.id === 'c1' || String(x.id).includes('c1')); await t.restoreFromTrash(e.id); });
-    await sync(A); await sync(B);
-    check('Restaurar desde la papelera en A lo vuelve a crear en B', !remote('clients', 'c1')?.deleted_at && !!(await get(B, 'clients', 'c1')));
+    // Cambio 125: la papelera es la misma en los dos equipos.
+    const trashB = await ev(B, async () => (await (await import('/src/trash.js')).listTrash()).map(x => ({ id: x.id, recordId: x.recordId, label: x.label })));
+    check('Cambio 125 · B: lo que se borró en A aparece en la papelera de B', trashB.some(x => x.recordId === 'c1'), JSON.stringify(trashB));
+    await B.page.click('[data-nav-back]').catch(() => {});
+    await ev(B, async () => (await import('/src/app-context.js')).app.navigate('trash')); await B.page.waitForTimeout(600);
+    check('Cambio 125 · la pantalla de la papelera dice que es la misma en todos los equipos', /misma en todos tus equipos/.test(await B.page.textContent('#app')));
+    await ev(B, async () => { const t = await import('/src/trash.js'); const e = (await t.listTrash()).find(x => x.recordId === 'c1'); const r = await t.restoreFromTrash(e.id); if (!r.ok) throw new Error(r.message); });
+    await sync(B); await sync(A);
+    const trashA = await ev(A, async () => (await (await import('/src/trash.js')).listTrash()).length);
+    check('Cambio 125 · restaurar en B lo vuelve a crear en A y lo saca de la papelera de A', !remote('clients', 'c1')?.deleted_at && !!(await get(A, 'clients', 'c1')) && trashA === 0, JSON.stringify({ trashA }));
 
     // Sin conexión: se sigue trabajando y queda en espera.
     A.offline = true; await A.ctx.setOffline(true);
@@ -212,7 +229,33 @@ srv.listen(0, async () => {
     await put(A, 'settings', { key: 'identity', value: { ...(await get(A, 'settings', 'identity')).value, logo: bigLogo, phone: '2944-999' } });
     await sync(A); await sync(B);
     const idB = (await get(B, 'settings', 'identity'))?.value;
-    check('logotipo de más de 700 KB: no viaja, el resto del perfil sí, y B conserva su logotipo', !remote('settings', 'identity').payload.value.logo && idB?.phone === '2944-999' && idB?.logo === smallLogo && (await status(A)).errors === 0, JSON.stringify({ phone: idB?.phone, logoLen: idB?.logo?.length }));
+    const refLogo = remote('settings', 'identity').payload.value.logo;
+    check('Cambio 125 · logotipo de más de 700 KB: viaja como archivo aparte y B lo recibe completo', refLogo && typeof refLogo === 'object' && typeof refLogo.$sigestecBlob === 'string' && idB?.phone === '2944-999' && idB?.logo === bigLogo && (await status(A)).errors === 0, JSON.stringify({ phone: idB?.phone, logoLen: idB?.logo?.length, refLogo }));
+    const uploadsBefore = server.blobUploads; await put(A, 'settings', { key: 'identity', value: { ...(await get(A, 'settings', 'identity')).value, phone: '2944-998' } }); await sync(A);
+    check('Cambio 125 · cambiar otro dato del perfil no vuelve a subir el logotipo', server.blobUploads === uploadsBefore && remote('settings', 'identity').payload.value.phone === '2944-998');
+
+    // Cambio 125: documentos emitidos (con su HTML grande) y registros muy grandes.
+    const html = '<!doctype html><html><body>' + '<p>Informe de prueba con logotipo embebido</p>'.repeat(4000) + '</body></html>';
+    await ev(A, async h => { const { archiveDocument } = await import('/src/document-engine.js'); await archiveDocument({ id: 'arch-1', documentType: 'measurement', title: 'Informe de medición', html: h, emittedAt: '2026-12-09T10:00:00Z', jobId: null }); }, html);
+    await sync(A); await sync(B);
+    const archB = await get(B, 'document_archives', 'arch-1');
+    check('Cambio 125 · un documento emitido en A aparece en B con el mismo contenido', archB?.html === html && archB?.title === 'Informe de medición', String(archB?.html?.length));
+    check('Cambio 125 · el HTML del documento viaja como archivo (el registro queda chico)', typeof remote('document_archives', 'arch-1')?.payload?.html?.$sigestecBlob === 'string');
+    const many = Object.fromEntries(Array.from({ length: 12 }, (_, i) => [`adj${i}`, 'data:application/pdf;base64,' + String(i).repeat(90000)]));
+    await put(A, 'srt_protocols', { id: 'srt-grande', company: 'Empresa con adjuntos', files: many, updatedAt: new Date().toISOString() });
+    await sync(A); await sync(B);
+    const srtB = await get(B, 'srt_protocols', 'srt-grande');
+    check('Cambio 125 · un registro de más de 1 MB viaja completo como archivo y llega igual', typeof remote('srt_protocols', 'srt-grande')?.payload?.$sigestecPayload === 'string' && srtB?.files?.adj11 === many.adj11 && srtB?.company === 'Empresa con adjuntos' && (await status(A)).errors === 0);
+    await sync(A); await sync(B);
+    check('Cambio 125 · volver a sincronizar no cambia nada (sin subidas repetidas)', (await allOf(A, 'sync_outbox')).length === 0 && (await allOf(B, 'sync_outbox')).length === 0);
+    server.bucketReady = false;
+    await ev(A, async h => { const { archiveDocument } = await import('/src/document-engine.js'); await archiveDocument({ id: 'arch-2', documentType: 'quote', title: 'Presupuesto emitido', html: h + 'x', emittedAt: '2026-12-09T11:00:00Z' }); }, html);
+    await sync(A); const sNoBucket = await status(A);
+    const errText = await ev(A, async () => (await (await import('/src/db.js')).all('sync_outbox')).map(e => e.lastError).join(' '));
+    check('Cambio 125 · sin el SQL 006 avisa claro y el documento queda esperando (no se pierde)', sNoBucket.errors === 1 && /SQL 006/.test(errText) && !remote('document_archives', 'arch-2'), errText);
+    server.bucketReady = true;
+    await ev(A, async () => (await import('/src/sync.js')).retryErrors()); await sync(B);
+    check('Cambio 125 · con el SQL aplicado, «Reintentar» lo sube y llega a B', !!remote('document_archives', 'arch-2') && (await get(B, 'document_archives', 'arch-2'))?.title === 'Presupuesto emitido');
 
     // Cambio 123: numeración de presupuestos.
     const num = (dev, date) => ev(dev, async d => (await import('/src/labor-pricing.js')).nextQuoteNumber(d), date);

@@ -33,13 +33,13 @@ for (const [size, file] of [[192, 'icons/icon-192.png'], [512, 'icons/icon-512.p
 }
 
 const index = read('index.html');
-assert.match(index, /v0\.6\.18/);
+assert.match(index, /v0\.6\.20/);
 assert.doesNotMatch(index, /id="business-logo"/, 'El logo de empresa no debe duplicarse en la cabecera SIGESTEC.');
 assert.match(index, /rel="manifest" href="manifest\.webmanifest"/);
 assert.match(index, /icons\/icon-192\.png/);
 
 const sw = read('sw.js');
-assert.match(sw, /sigestec-shell-v133/);
+assert.match(sw, /sigestec-shell-v135/);
 for (const file of ['index.html', 'styles.css', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'src/app.js', 'src/sync.js', 'src/supabase-connection.js', 'src/unifilar.js', 'src/unifilar-engine.js', 'src/help.js', 'src/workspaces.js', 'src/db.js', 'src/clients.js', 'src/properties.js', 'src/jobs.js', 'src/dpms.js', 'src/srt.js', 'src/instruments.js', 'src/labor.js']) {
   assert.ok(sw.includes(`'./${file}'`), `El Service Worker no precarga ${file}`);
 }
@@ -222,7 +222,7 @@ assert.match(quoteBody, /Los valores de mano de obra son orientativos y pueden v
 assert.match(quoteBody, /documentBrandMarkup\(documentSnapshot\)/, 'El presupuesto debe mostrar una única marca sin subtítulo redundante.');
 assert.doesNotMatch(jobsDocs, /DOCUMENTACIÓN TÉCNICA · ELECTRICIDAD/, 'El paquete técnico no debe duplicar el título de documentación técnica en la cabecera.');
 assert.doesNotMatch(jobsDocs, /record-reference|Registro \$\{esc\((?:e|r)\.id\)\}/, 'Los PDF no deben exponer UUID internos como registros.');
-assert.match(read('sw.js'), /sigestec-shell-v133/);
+assert.match(read('sw.js'), /sigestec-shell-v135/);
 
 // Cambio 96: configuración común de papel, orientación y márgenes en todas las salidas PDF.
 const printEngine=read('src/document-engine.js');
@@ -308,7 +308,7 @@ assert.match(change89App, /validateBackupStructure/);
 assert.match(change89App, /previo-restauracion/);
 assert.match(change89App, /checkDataIntegrity/);
 assert.match(change89App, /formatVersion===1/);
-assert.match(index, /application-version\" content=\"0\.6\.18/);
+assert.match(index, /application-version\" content=\"0\.6\.20/);
 console.log('OK: respaldo SHA-256, validación previa, compatibilidad v1 y revisión de integridad.');
 
 const hardening = read('supabase/migrations/20261201000200_sigestec_rls_hardening.sql');
@@ -512,4 +512,31 @@ console.log('OK: acceso permanente, login/alta/recuperación, cierre de sesión 
   assert.match(read('index.html'), /apple-touch-icon" href="icons\/apple-touch-icon\.png"/);
   for (const f of ['icon-192.png', 'icon-512.png', 'icon-maskable-512.png', 'apple-touch-icon.png', 'favicon-32.png']) assert.match(read('sw.js'), new RegExp(`icons/${f.replace('.', '\\.')}`));
   console.log('OK: logo de SIGESTEC en cabecera e íconos de la app (Cambio 124).');
+}
+
+// Cambio 125 (v0.6.19): papelera, documentos emitidos y archivos grandes sincronizados.
+{
+  const ent = read('src/sync-entities.js'); const blobs = read('src/sync-blobs.js'); const syncSrc = read('src/sync.js');
+  assert.match(ent, /'unifilar_configs','document_archives','trash'/);
+  assert.match(blobs, /export async function externalizePayload/); assert.match(blobs, /export async function internalizePayload/);
+  assert.match(blobs, /BLOB_BUCKET = 'sigestec-archivos'/);
+  assert.match(syncSrc, /externalizePayload\(step\.payload/); assert.match(syncSrc, /resolveRows\(cfg, fetched\.rows/);
+  assert.match(read('src/supabase-auth.js'), /export async function uploadSyncBlob/); assert.match(read('src/supabase-auth.js'), /deleteOwnedSyncBlobs/);
+  assert.match(read('sw.js'), /'\.\/src\/sync-blobs\.js'/);
+  const sql = read('supabase/migrations/20261209000600_sigestec_sync_files.sql');
+  assert.match(sql, /insert into storage\.buckets/); assert.match(sql, /public = false/); assert.match(sql, /is_workspace_member\(public\.sigestec_file_workspace\(name\)\)/);
+  assert.match(read('src/trash-ui.js'), /misma en todos tus equipos/);
+  assert.doesNotMatch(read('privacidad.html'), /No se sincronizan los colores de la aplicación, los documentos emitidos ni la papelera/);
+  console.log('OK: papelera, documentos emitidos y archivos grandes sincronizados (Cambio 125).');
+}
+
+// Cambio 126 (v0.6.20): copia automática en la nube.
+{
+  const cb = read('src/cloud-backup.js');
+  assert.match(cb, /CLOUD_BACKUP_KEEP = 5/); assert.match(cb, /CompressionStream\('gzip'\)/); assert.match(cb, /\/copias`/);
+  assert.match(cb, /export async function runCloudBackupIfDue/); assert.match(read('src/app.js'), /startCloudBackupSchedule\(\)/);
+  assert.match(read('src/backup.js'), /export async function restoreBackupObject/); assert.match(read('src/settings.js'), /renderCloudBackupSection/);
+  for (const f of ['src/cloud-backup.js', 'src/cloud-backup-ui.js']) assert.match(read('sw.js'), new RegExp(`'\\./${f.replace(/[./]/g, m => '\\' + m)}'`));
+  assert.match(read('privacidad.html'), /copia de seguridad<\/strong> completa y comprimida/);
+  console.log('OK: copia automática en la nube (Cambio 126).');
 }

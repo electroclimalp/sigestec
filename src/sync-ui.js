@@ -1,6 +1,6 @@
 // Cambio 122 (v0.6.15): pantalla «Sincronización entre equipos», indicador de la cabecera y aviso de cambios recibidos.
 import { app, safe } from './app-context.js';
-import { getSyncStatus, enableSync, disableSync, syncNow, listConflicts, resolveConflict, retryErrors, listAvailableWorkspaces, getOrCreateDevice } from './sync.js';
+import { getSyncStatus, enableSync, disableSync, syncNow, listConflicts, resolveConflict, retryErrors, listAvailableWorkspaces, getOrCreateDevice, resolveConflictPayload } from './sync.js';
 import { describeRecord, plainDifferences } from './sync-describe.js';
 import { all } from './db.js';
 
@@ -73,7 +73,7 @@ export async function renderSync(notice = '') {
       <li>Todo sigue funcionando sin internet. Los cambios quedan en espera y se suben cuando vuelve la conexión.</li>
       <li>Se sincroniza solo: al abrir SIGESTEC, al volver la conexión, unos segundos después de cada cambio y cada 5 minutos.</li>
       <li>Si el mismo registro se modificó en dos equipos, no se pisa nada: te preguntamos cuál versión querés conservar.</li>
-      <li>Viajan clientes, inmuebles, trabajos, cálculos DPMS, dimensionamientos TP–TS, unifilares, mediciones, protocolos SRT, instrumentos, presupuestos, materiales, precios, tus datos de perfil con el logotipo y los oficios activos. Los colores y el oficio que tenés elegido en este momento son de cada equipo. Todavía <strong>no</strong> viajan los documentos archivados ni la papelera.</li>
+      <li>Viajan clientes, inmuebles, trabajos, cálculos DPMS, dimensionamientos TP–TS, unifilares, mediciones, protocolos SRT, instrumentos, presupuestos, materiales, precios, tus datos de perfil con el logotipo, los oficios activos, los documentos emitidos con sus archivos adjuntos y la papelera. Los colores y el oficio que tenés elegido en este momento son de cada equipo.</li>
       <li>Este equipo: ${safe(device.label)}.</li></ul></section>`;
   root.querySelector('#sync-back').onclick = () => app.renderHome();
   const main = root.querySelector('#sync-main');
@@ -140,7 +140,8 @@ function resultText(result, first = false) {
 // Cambio 124: el conflicto se describe con palabras del usuario (qué registro es, de qué trabajo y cliente, y qué
 // datos cambiaron), sin nombres de campos internos ni identificadores.
 async function renderConflicts(section) {
-  const conflicts = await listConflicts();
+  // Cambio 125: si la versión del otro equipo trae archivos (documento, imagen), se bajan para poder compararla.
+  const conflicts = await Promise.all((await listConflicts()).map(async c => ({ ...c, remotePayload: await resolveConflictPayload(c) })));
   if (!conflicts.length) { section.hidden = true; return; }
   const [clients, jobs, properties] = await Promise.all(['clients', 'jobs', 'properties'].map(s => all(s)));
   const refs = { clients: new Map(clients.map(x => [x.id, x])), jobs: new Map(jobs.map(x => [x.id, x])), properties: new Map(properties.map(x => [x.id, x])) };

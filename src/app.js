@@ -13,6 +13,7 @@ import { getCurrentUser, getPlatformAccess, completeOAuthRedirect, cleanOAuthPar
 import { app, safe, initials } from './app-context.js';
 import { applyAppearance } from './appearance.js';
 import { runScheduledBackup } from './backup.js';
+import { startCloudBackupSchedule } from './cloud-backup.js';
 import { renderAccessGate, renderPlatformAdmin } from './account.js';
 import { renderProfile } from './profile.js';
 import { renderSetup, renderSettings } from './settings.js';
@@ -91,6 +92,7 @@ async function init() {
   else if (!identity?.value?.completed) { await renderSetup(); }
   else { updateBrand(identity.value); await renderHome(); await showWelcomeTour(root); }
   startAutoSync();
+  startCloudBackupSchedule();  // Cambio 126: copia automática en la nube
   await runScheduledBackup();
 }
 // Cambio 119: el botón de la cabecera sirve para ingresar (sin sesión) y para abrir Mi perfil (con sesión).

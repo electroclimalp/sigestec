@@ -89,13 +89,13 @@ export async function renderProfile(notice='') {
       const canvas=document.createElement('canvas');canvas.width=Math.max(1,Math.round(img.width*scale));canvas.height=Math.max(1,Math.round(img.height*scale));
       const ctx=canvas.getContext('2d');if(!ctx)throw new Error('No se pudo procesar la imagen.');ctx.drawImage(img,0,0,canvas.width,canvas.height);
       let logo=canvas.toDataURL('image/png');
-      // Cambio 124: para que el logotipo viaje a tus otros equipos tiene que pesar menos de ~650 KB; se achica de a poco
-      // (sin perder la transparencia) hasta que entre. Un logotipo común no cambia.
+      // Cambio 124: el logotipo se achica de a poco (sin perder la transparencia) hasta ~650 KB para que los documentos
+      // no pesen de más. Un logotipo común no cambia. Desde el Cambio 125 viaja a los otros equipos sea cual sea su tamaño.
       for(let i=0;i<8&&logo.length>650000;i++){const c2=document.createElement('canvas');c2.width=Math.max(1,Math.round(canvas.width*0.8**(i+1)));c2.height=Math.max(1,Math.round(canvas.height*0.8**(i+1)));c2.getContext('2d').drawImage(img,0,0,c2.width,c2.height);logo=c2.toDataURL('image/png');}
       const latest=await get('settings','identity');const identity={...(latest?.value||v),logo};
       await put('settings',{key:'identity',value:identity});
       identityLogoPanel.querySelector('#identity-logo-image').src=logo;identityLogoPanel.querySelector('#identity-logo-preview').hidden=false;
-      identityLogoPanel.querySelector('#identity-logo-remove').disabled=false;identityLogoStatus.textContent=logo.length>650000?'Logotipo guardado. Es muy pesado para pasar a tus otros equipos: si usás la sincronización, probá con una versión más liviana.':'Logotipo guardado. Si usás la sincronización, también aparece en tus otros equipos.';
+      identityLogoPanel.querySelector('#identity-logo-remove').disabled=false;identityLogoStatus.textContent='Logotipo guardado. Si usás la sincronización, también aparece en tus otros equipos.';
       updateBrand(identity); await refreshSummary(); colors.setSourceLogo(logo);
     }catch(error){console.error(error);identityLogoStatus.textContent='No se pudo procesar el logotipo. Probá con otro PNG o JPG.';}
     finally{identityLogoInput.value='';}

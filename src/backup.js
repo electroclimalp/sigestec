@@ -82,7 +82,7 @@ async function collectBackupStores() {
   for (const name of BACKUP_STORES) stores[name] = await all(name);
   return stores;
 }
-async function buildBackup(kind = 'manual') {
+export async function buildBackup(kind = 'manual') {
   const stores = await collectBackupStores();
   const payload = stableStringify(stores);
   return {
@@ -144,7 +144,13 @@ export async function importBackup(event) {
   try {
     if(file.size>100*1024*1024) throw new Error('El archivo supera el límite preventivo de 100 MB.');
     const backup=JSON.parse(await file.text());
-    const total=validateBackupStructure(backup);
+    await restoreBackupObject(backup,status);
+  } catch(error) { console.error(error); status.textContent=`No se restauró el archivo: ${error.message}`; }
+  finally { event.target.value=''; }
+}
+// Cambio 126: restaurar una copia ya leída (de un archivo o de la nube). Devuelve false si el usuario canceló.
+export async function restoreBackupObject(backup,status,{origin='archivo'}={}) {
+    validateBackupStructure(backup);
     const integrity=await verifyBackupIntegrity(backup);
     // Cambio 124: la copia preventiva solo se descarga si restaurar va a REEMPLAZAR datos distintos de los actuales.
     // Si la copia es igual a lo que ya hay (o solo agrega registros), no se descarga nada: antes bajaba un archivo idéntico.
@@ -152,8 +158,9 @@ export async function importBackup(event) {
     const syncCfg=(await (await import('./db.js')).get('sync_state','sync-config'))?.value;
     const syncNote=syncCfg?.enabled?'\n\nLa sincronización está activa: si la copia tiene una versión distinta de la que está en tu cuenta, te vamos a preguntar cuál conservar (no se pisa nada en tus otros equipos sin que elijas).':'';
     const impactText=impact.changed?`Va a reemplazar ${impact.changed} ${impact.changed===1?'registro que hoy es distinto':'registros que hoy son distintos'}${impact.added?` y agregar ${impact.added}`:''}. Antes se descarga una copia del estado actual por las dudas.`:impact.added?`Va a agregar ${impact.added} ${impact.added===1?'registro':'registros'}. No cambia nada de lo que ya tenés.`:'La copia es igual a lo que ya tenés: no cambia nada.';
-    const confirmed=confirm(`${integrity.message}\n\n${impactText}${syncNote}\n\n¿Restaurar?`);
-    if(!confirmed)return;
+    const originText=origin==='nube'?`Copia en la nube del ${new Date(backup.createdAt).toLocaleString('es-AR')}.\n\n`:'';
+    const confirmed=confirm(`${originText}${integrity.message}\n\n${impactText}${syncNote}\n\n¿Restaurar?`);
+    if(!confirmed)return false;
     // Punto de recuperación del estado actual, solo si se va a reemplazar algo. Si falla su generación, no se toca la base.
     if(impact.changed){const safetyBackup=await buildBackup('previo-restauracion');triggerBackupDownload(safetyBackup,'previo-restauracion');}
     const db=await (await import('./db.js')).openDB();
@@ -165,9 +172,8 @@ export async function importBackup(event) {
     const {reconcileTrash}=await import('./trash.js'); const reconciled=await reconcileTrash();
     // Cambio 122: la restauración escribe sin pasar por la cola de sincronización; la próxima sincronización compara todo.
     await (await import('./sync.js')).requestFullReconcile().catch(()=>{});
-    status.textContent=`Restauración completada: ${impact.changed} reemplazados y ${impact.added} agregados. ${integrity.message}${impact.changed?' Se descargó una copia del estado anterior por las dudas.':''}${reconciled.removed?` ${reconciled.removed} elemento(s) de la papelera volvieron a estar activos y se quitaron de ella.`:''} Recargá SIGESTEC.`;
-  } catch(error) { console.error(error); status.textContent=`No se restauró el archivo: ${error.message}`; }
-  finally { event.target.value=''; }
+    if(status)status.textContent=`Restauración completada: ${impact.changed} reemplazados y ${impact.added} agregados. ${integrity.message}${impact.changed?' Se descargó una copia del estado anterior por las dudas.':''}${reconciled.removed?` ${reconciled.removed} elemento(s) de la papelera volvieron a estar activos y se quitaron de ella.`:''} Recargá SIGESTEC.`;
+    return true;
 }
 export async function checkDataIntegrity() {
   const report=document.querySelector('#integrity-report'); if(!report)return;
