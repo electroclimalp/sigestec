@@ -573,7 +573,7 @@ console.log('OK: acceso permanente, login/alta/recuperación, cierre de sesión 
 {
   const ref = await import(new URL('../src/refrigeration.js', import.meta.url));
   const r = ref.basicCooling({ length: '4', width: '3', height: '2,6', factor: 60 });
-  assert.equal(Math.round(r.frig), 1872); assert.equal(r.suggested.frig, 2250);
+  assert.equal(Math.round(r.frig), 1872); assert.equal(Math.round(r.watts), 2177); assert.doesNotMatch(read('src/refrigeration.js'), /BTU/); assert.equal(r.suggested.frig, 2250);
   assert.equal(ref.suggestSize(3000).frig, 3000); assert.equal(ref.suggestSize(3001).frig, 4500);
   assert.match(read('src/app.js'), /renderRefrigerationRoot/);
   assert.match(read('sw.js'), /refrigeration\.js/); assert.match(read('sw.js'), /10-refrigeracion\.css/);

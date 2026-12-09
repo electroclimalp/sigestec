@@ -28,7 +28,7 @@ srv.listen(0, async () => {
     await page.click('#open-basic-cooling'); await page.waitForSelector('#cooling-rooms [data-f="length"]');
     await page.fill('[data-room="0"] [data-f="length"]', '4'); await page.fill('[data-room="0"] [data-f="width"]', '3');
     const r1 = await text('[data-room="0"] [data-result]');
-    check('pantalla: 1 ambiente 4×3×2,6 → 1.560 frigorías y equipo de 2.250', /1\.560 frigorías/.test(r1) && /2\.250 frigorías \(9\.000 BTU\)/.test(r1), r1);
+    check('pantalla: 1 ambiente 4×3×2,6 → 1.560 frigorías (1.814 W) y equipo de 2.250 sin BTU', /1\.560 frigorías\/h \(≈ 1\.814 W\)/.test(r1) && !/BTU/.test(r1) && /2\.250 frigorías \(≈ 2\.617 W\)/.test(r1), r1);
     await page.selectOption('[data-room="0"] [data-f="factor"]', '60');
     check('pantalla: con factor 60 → 1.872 frigorías', /1\.872 frigorías/.test(await text('[data-room="0"] [data-result]')));
     await page.click('#add-cooling-room'); await page.fill('[data-room="1"] [data-f="length"]', '6'); await page.fill('[data-room="1"] [data-f="width"]', '5'); await page.selectOption('[data-room="1"] [data-f="factor"]', '60');

@@ -9,12 +9,13 @@ const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt
 const num = v => { const n = Number(String(v ?? '').replace(',', '.')); return Number.isFinite(n) && n > 0 ? n : 0; };
 const fmt = (n, d = 0) => new Intl.NumberFormat('es-AR', { maximumFractionDigits: d, minimumFractionDigits: 0 }).format(n);
 
-// 1 frigoría/h = 1 kcal/h = 3,968 BTU/h. Tamaños comerciales habituales de equipos split en Argentina.
-export const KCAL_TO_BTU = 3.968;
+// 1 frigoría/h = 1 kcal/h = 1,163 W. En Argentina se trabaja en frigorías y watts.
+// Tamaños comerciales habituales de equipos split, en frigorías.
+export const KCAL_TO_W = 1.163;
 export const COMMERCIAL_SIZES = Object.freeze([
-  { frig: 2250, btu: 9000 }, { frig: 3000, btu: 12000 }, { frig: 4500, btu: 18000 }, { frig: 5500, btu: 22000 },
-  { frig: 6000, btu: 24000 }, { frig: 7500, btu: 30000 }, { frig: 9000, btu: 36000 }, { frig: 12000, btu: 48000 },
-  { frig: 15000, btu: 60000 }
+  { frig: 2250 }, { frig: 3000 }, { frig: 4500 }, { frig: 5500 },
+  { frig: 6000 }, { frig: 7500 }, { frig: 9000 }, { frig: 12000 },
+  { frig: 15000 }
 ]);
 export const BASIC_FACTORS = Object.freeze([
   { value: 50, label: '50 · fresco', hint: 'Poca entrada de sol, ventanas chicas, pocas personas (dormitorio, ambiente a la sombra).' },
@@ -26,7 +27,7 @@ export function basicCooling({ length, width, height, factor }) {
   const l = num(length), w = num(width), h = num(height), f = num(factor) || 50;
   if (!l || !w || !h) return null;
   const volume = l * w * h, frig = volume * f;
-  return { area: l * w, volume, factor: f, frig, btu: frig * KCAL_TO_BTU, suggested: suggestSize(frig) };
+  return { area: l * w, volume, factor: f, frig, watts: frig * KCAL_TO_W, suggested: suggestSize(frig) };
 }
 /** El equipo comercial más chico que cubre lo calculado (o null si supera el más grande de la lista). */
 export function suggestSize(frig) { return COMMERCIAL_SIZES.find(s => s.frig >= frig) || null; }
@@ -65,7 +66,7 @@ export function renderBasicCooling(root, back = () => {}) {
   </section>
   <section class="panel"><h2>Cómo elegir el factor</h2>
     ${BASIC_FACTORS.map(f => `<p><b>Factor ${esc(f.label)}:</b> ${esc(f.hint)}</p>`).join('')}
-    <p class="local-note">Es una estimación rápida, pensada para dormitorios, livings y casas comunes. Para un comercio, una oficina grande o una industria hace falta el cálculo completo, que tiene en cuenta sol, personas, equipos, iluminación y ventilación. 1 frigoría/hora = 1 kcal/hora ≈ 3,97 BTU/hora. Los tamaños de equipo son los habituales del mercado; confirmá siempre con los datos del fabricante.</p>
+    <p class="local-note">Es una estimación rápida, pensada para dormitorios, livings y casas comunes. Para un comercio, una oficina grande o una industria hace falta el cálculo completo, que tiene en cuenta sol, personas, equipos, iluminación y ventilación. 1 frigoría/hora = 1 kcal/hora = 1,163 W. Los tamaños de equipo son los habituales del mercado; confirmá siempre con los datos del fabricante.</p>
   </section>`;
   root.querySelector('#back-cooling').onclick = back;
   const host = root.querySelector('#cooling-rooms'), totalBox = root.querySelector('#cooling-total');
@@ -73,13 +74,13 @@ export function renderBasicCooling(root, back = () => {}) {
   const resultHtml = r => {
     if (!r) return '<p class="muted cooling-result">Completá largo, ancho y alto.</p>';
     const s = r.suggested;
-    return `<p class="cooling-result"><span>Volumen: <b>${fmt(r.volume, 1)} m³</b></span> <span>Necesita: <b>${fmt(r.frig)} frigorías/h</b> (≈ ${fmt(r.btu)} BTU/h)</span> <span>Equipo sugerido: <b>${s ? `${fmt(s.frig)} frigorías (${fmt(s.btu)} BTU)` : 'más de 15.000 frigorías: conviene dividir en varios equipos o usar el cálculo completo'}</b></span></p>`;
+    return `<p class="cooling-result"><span>Volumen: <b>${fmt(r.volume, 1)} m³</b></span> <span>Necesita: <b>${fmt(r.frig)} frigorías/h</b> (≈ ${fmt(r.watts)} W)</span> <span>Equipo sugerido: <b>${s ? `${fmt(s.frig)} frigorías (≈ ${fmt(s.frig * KCAL_TO_W)} W)` : 'más de 15.000 frigorías: conviene dividir en varios equipos o usar el cálculo completo'}</b></span></p>`;
   };
   const updateTotals = () => {
     const results = rooms.map(basicCooling).filter(Boolean);
     if (!results.length) { totalBox.innerHTML = ''; return; }
     const frig = results.reduce((a, r) => a + r.frig, 0);
-    totalBox.innerHTML = rooms.length > 1 ? `<p><b>Total de los ${results.length} ambientes calculados: ${fmt(frig)} frigorías/h (≈ ${fmt(frig * KCAL_TO_BTU)} BTU/h).</b> Normalmente se pone un equipo por ambiente, según lo sugerido en cada uno.</p>` : '';
+    totalBox.innerHTML = rooms.length > 1 ? `<p><b>Total de los ${results.length} ambientes calculados: ${fmt(frig)} frigorías/h (≈ ${fmt(frig * KCAL_TO_W)} W).</b> Normalmente se pone un equipo por ambiente, según lo sugerido en cada uno.</p>` : '';
   };
   const draw = () => {
     host.innerHTML = rooms.map((r, i) => `<article class="cooling-room" data-room="${i}">

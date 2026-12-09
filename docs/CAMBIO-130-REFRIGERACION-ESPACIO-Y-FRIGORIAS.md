@@ -9,7 +9,7 @@ Primer Cambio de la etapa "completar los demás oficios", empezando por Refriger
   - Presupuestos (en el oficio Refrigeración).
   - Instrumentos.
   - Un recuadro con lo que viene (catálogo, cálculo completo, planilla de puesta en marcha, constancia e historial de equipos).
-- **Cálculo básico de frigorías**: varios ambientes; largo × ancho × alto × factor (50 fresco / 60 caluroso), en frigorías/h y BTU/h (1 kcal/h = 3,968 BTU/h), con el equipo comercial sugerido (2.250 / 3.000 / 4.500 / 5.500 / 6.000 / 7.500 / 9.000 / 12.000 / 15.000 frigorías) y total. Por ahora no se guarda: es una calculadora rápida. El cálculo completo para comercios e industrias (que se guarda en el trabajo) va en un Cambio posterior.
+- **Cálculo básico de frigorías**: varios ambientes; largo × ancho × alto × factor (50 fresco / 60 caluroso), en frigorías/h y watts (1 kcal/h = 1,163 W; a pedido de Juan no se usa BTU en el oficio), con el equipo comercial sugerido (2.250 / 3.000 / 4.500 / 5.500 / 6.000 / 7.500 / 9.000 / 12.000 / 15.000 frigorías) y total. Por ahora no se guarda: es una calculadora rápida. El cálculo completo para comercios e industrias (que se guarda en el trabajo) va en un Cambio posterior.
 - Ayuda y recorrido mencionan Refrigeración. TRADE_CATALOG: refrigeration pasa a "En desarrollo".
 
 ## Lo que NO se tocó
