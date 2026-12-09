@@ -56,6 +56,13 @@ export function tradeRegionInfo(tradeId, region = {}) {
   return { date: 'Noviembre–diciembre 2026', refs: ['CAR con Cámara Patagónica (noviembre 2026)', 'CAIM (septiembre–diciembre 2026)', ...(regional ? ['Ajuste regional estimativo'] : [])] };
 }
 
+// Envases de gas refrigerante como se venden (pedido de Juan). AN22 plus es el reemplazo del R22.
+export const REFRIGERANT_PACKS = Object.freeze([
+  ['R22', ['1 kg', '3,4 kg', '6,8 kg', '13,6 kg']],
+  ['R410A', ['650 g', '1 kg', '2,8 kg', '5,6 kg', '11,3 kg']],
+  ['R32', ['650 g', '3 kg', '9,5 kg']],
+  ['AN22 plus (reemplazo del R22)', ['2,7 kg', '6 kg', '11,3 kg']]
+]);
 // Medidas de cable que pidió Juan (TPR / tipo taller y subterráneo).
 export const REFRIGERATION_CABLE_SIZES = Object.freeze(['3 × 1,5', '3 × 2,5', '3 × 4', '5 × 1,5', '5 × 2,5', '5 × 4', '7 × 1,5', '7 × 2,5']);
 // Biblioteca de materiales de instalación y reparación (sin instrumentos ni insumos del técnico).
@@ -82,9 +89,7 @@ export const REFRIGERATION_MATERIAL_LIBRARY = Object.freeze([
     M('Conexión eléctrica', 'metro', `Cable subterráneo ${size} mm² para aire acondicionado`, 'IRAM 2178')]),
   M('Conexión eléctrica', 'unidad', 'Interruptor termomagnético 2 × 16 A para aire acondicionado'),
   M('Conexión eléctrica', 'unidad', 'Interruptor termomagnético 2 × 20 A para aire acondicionado'),
-  M('Gas refrigerante', 'kg', 'Gas refrigerante R410A'),
-  M('Gas refrigerante', 'kg', 'Gas refrigerante R32'),
-  M('Gas refrigerante', 'kg', 'Gas refrigerante R22'),
+  ...REFRIGERANT_PACKS.flatMap(([gas, sizes]) => sizes.map(size => M('Gas refrigerante', 'envase', `Gas refrigerante ${gas} envase de ${size}`))),
   M('Repuestos', 'unidad', 'Capacitor de marcha para compresor de aire acondicionado'),
   M('Repuestos', 'unidad', 'Capacitor para motor ventilador de aire acondicionado'),
   M('Repuestos', 'unidad', 'Placa electrónica para aire acondicionado (según modelo)'),
