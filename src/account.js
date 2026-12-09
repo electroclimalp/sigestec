@@ -70,7 +70,7 @@ function bindDeleteAccount(panel, rerender) {
 }
 
 export async function renderAccessGate(notice='') {
-  root.innerHTML = `<section class="access-gate"><div class="access-card"><div class="access-brand"><div class="brand-mark">SG</div><p class="eyebrow">SISTEMA INTEGRAL DE GESTIÓN TÉCNICA</p><h1>Bienvenido a SIGESTEC</h1><p class="muted">Elegí cómo querés comenzar. Podés probar el programa sin crear una cuenta.</p></div>
+  root.innerHTML = `<section class="access-gate"><div class="access-card"><div class="access-brand"><img class="brand-mark brand-logo" src="icons/icon-192.png" alt="SIGESTEC" width="56" height="56"><p class="eyebrow">SISTEMA INTEGRAL DE GESTIÓN TÉCNICA</p><h1>Bienvenido a SIGESTEC</h1><p class="muted">Elegí cómo querés comenzar. Podés probar el programa sin crear una cuenta.</p></div>
   ${notice?`<p class="local-note error" role="alert">${safe(notice)}</p>`:''}
   <div class="access-actions">${googleButtonHtml('access-google')}<button class="primary access-wide" id="access-create">Crear cuenta con correo</button><button class="secondary access-wide" id="access-login">Iniciar sesión con correo</button></div>
   <div class="access-separator"><span>O TAMBIÉN</span></div><button class="secondary access-wide" id="access-guest">Ingresar como invitado</button>
@@ -104,7 +104,7 @@ export async function renderAccountAccess(panel, rerender, user) {
   const modeRecord = await get('settings','access-mode');
   const isGuest = !user && modeRecord?.value === 'guest';
   if(user){
-    panel.innerHTML=`<p class="eyebrow">SESIÓN ACTIVA</p><h2>Cuenta conectada</h2><p><strong>${safe(user.email||'Usuario autenticado')}</strong></p>${providersHtml(user)}<p class="muted">Tu identidad está autenticada en Supabase. Tus datos locales siguen almacenados en este dispositivo.</p><div class="backup-actions"><button class="secondary" id="account-refresh">Actualizar estado</button><button class="primary" id="account-logout">Cerrar sesión</button></div><p class="local-note" id="account-status" role="status" aria-live="polite"></p>${deleteAccountHtml()}${privacyLinkHtml()}`;
+    panel.innerHTML=`<p class="eyebrow">SESIÓN ACTIVA</p><h2>Cuenta conectada</h2><p><strong>${safe(user.email||'Usuario autenticado')}</strong></p>${providersHtml(user)}<p class="muted">Iniciaste sesión con tu cuenta. Tus datos se guardan en este equipo y, si activás la sincronización entre equipos (más abajo), también en tu cuenta.</p><div class="backup-actions"><button class="secondary" id="account-refresh">Actualizar estado</button><button class="primary" id="account-logout">Cerrar sesión</button></div><p class="local-note" id="account-status" role="status" aria-live="polite"></p>${deleteAccountHtml()}${privacyLinkHtml()}`;
     bindDeleteAccount(panel, rerender);
     panel.querySelector('#account-refresh').onclick=()=>rerender('Estado de sesión actualizado.');
     panel.querySelector('#account-logout').onclick=async()=>{

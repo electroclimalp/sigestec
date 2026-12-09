@@ -209,3 +209,23 @@ Aplicar la migración `supabase/migrations/20261205000400_sigestec_platform_owne
 - Viajan los datos de trabajo, unifilares y dimensionamientos TP–TS. Todavía no: perfil/logotipo, numeración de presupuestos, documentos archivados.
 - Cabecera móvil ordenada (Mi perfil y «?» ya no se superponen). Política de privacidad actualizada.
 - Sin SQL nuevo. Detalle: `docs/CAMBIO-122-SINCRONIZACION.md`. Caché del Service Worker v129.
+
+## Cambio 122 · v0.6.16 — Corrección al activar la sincronización
+
+- «Activar sincronización» fallaba con *new row violates row-level security policy for table "workspaces"*: el espacio se creaba pidiendo la fila de vuelta (`return=representation`) y la política de lectura la rechazaba antes de que existiera la membresía. Ahora el ID se genera en la app y se usa `return=minimal`. Sin SQL nuevo. Caché del Service Worker v130.
+
+## Cambio 123 · v0.6.17 — Presupuestos sin números repetidos y perfil sincronizado
+
+- Con la sincronización activa y conexión, antes de numerar un presupuesto se traen los de los otros equipos: no se repite el número.
+- Si dos equipos numeraron sin conexión al mismo tiempo, la lista de presupuestos guardados lo avisa y ofrece «Darle un número nuevo» (el número anterior queda registrado).
+- Viajan entre equipos los datos del perfil con el logotipo (si pesa menos de 700 KB) y los oficios activos. Los colores y el oficio elegido en el momento siguen siendo de cada equipo.
+- Sin SQL nuevo. Detalle: `docs/CAMBIO-123-PRESUPUESTOS-PERFIL-SINCRONIZADOS.md`. Caché del Service Worker v131.
+
+## Cambio 124 · v0.6.18 — Correcciones: unifilar guardado, conflictos claros, respaldo y ayuda
+
+- Unifilar: «Generar» lo guarda y al volver a abrirlo se muestra solo. El tipo de electrodo de PAT elegido ya no se borra (la medición PAT, que lo tiene como texto libre, solo lo completa si está vacío).
+- Conflictos de sincronización explicados en palabras: qué registro es (con su trabajo y cliente) y qué datos son distintos, sin códigos internos. Los oficios activos distintos se juntan sin preguntar.
+- Copia de respaldo: ya no descarga una copia idéntica al restaurar; avisa cuántos registros agrega o reemplaza. Con la sincronización activa, una copia vieja no pisa la cuenta: pregunta.
+- Ayuda, recorrido inicial, papelera, perfil y política de privacidad reescritos en lenguaje simple y al día con la sincronización. El logotipo se achica solo para poder sincronizarse.
+- Sin SQL nuevo. Detalle: `docs/CAMBIO-124-CORRECCIONES-UNIFILAR-CONFLICTOS-RESPALDO.md`. Caché del Service Worker v133.
+- Logo de SIGESTEC en la cabecera, en la pantalla de ingreso y como ícono de la app instalada (Android, iPhone, PC y pestaña del navegador). Todos los íconos están en `icons/` (ver `icons/LEEME.md`) para cambiarlos fácilmente.

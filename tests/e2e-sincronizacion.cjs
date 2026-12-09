@@ -43,7 +43,11 @@ async function routeSupabase(ctx, dev) {
     if (u.pathname === '/auth/v1/logout') return r.fulfill({ status: 204, body: '' });
     if (/get_my_platform_access/.test(u.pathname)) return json(200, null);
     if (u.pathname === '/rest/v1/workspace_members') return json(200, server.workspaces.map(w => ({ workspace_id: w.id, role: 'owner', workspaces: w })));
-    if (u.pathname === '/rest/v1/workspaces' && req.method() === 'POST') { const w = { id: '11111111-2222-4333-8444-555555555555', name: body.name, owner_id: body.owner_id, created_at: now() }; server.workspaces.push(w); return json(201, [w]); }
+    if (u.pathname === '/rest/v1/workspaces' && req.method() === 'POST') {
+      // Como el Supabase real: con return=representation la política de lectura rechaza la fila recién creada.
+      if (/return=representation/.test(req.headers()['prefer'] || '')) return json(403, { code: '42501', message: 'new row violates row-level security policy for table "workspaces"' });
+      if (!body.id || body.owner_id !== user.id) return json(403, { code: '42501', message: 'new row violates row-level security policy for table "workspaces"' });
+      const w = { id: body.id, name: body.name, owner_id: body.owner_id, created_at: now() }; server.workspaces.push(w); return r.fulfill({ status: 201, body: '' }); }
     if (u.pathname === '/rest/v1/rpc/apply_sync_operation') {
       server.applyCalls++; const res = apply(body);
       if (server.dropNextApplyResponse) { server.dropNextApplyResponse = false; return r.abort('connectionreset'); }  // se aplicó, pero la respuesta se pierde
@@ -102,6 +106,11 @@ srv.listen(0, async () => {
     check('Mi perfil (con sesión) muestra la tarjeta de sincronización desactivada', /Desactivada en este equipo/.test(await B.page.textContent('#profile-sync')));
     await B.page.click('#open-sync'); await B.page.click('#sync-enable'); await B.page.waitForSelector('#sync-now', { timeout: 10000 });
     check('B: al activar recibe lo de A y sube lo suyo', !!(await get(B, 'clients', 'c1')) && !!(await get(B, 'settings', 'voltage-drop:job1')) && remote('clients', 'c2')?.revision === 1);
+    // Cambio 123: el perfil viaja. B completó su propio perfil al instalar, así que hay que elegir.
+    const idConf = await ev(B, async () => (await (await import('/src/sync.js')).listConflicts()).filter(c => c.entityId === 'identity').map(c => c.id));
+    check('B: perfil distinto en los dos equipos → conflicto «Mi perfil» para elegir', idConf.length === 1 && /Mi perfil/.test(await B.page.textContent('#sync-conflicts')), JSON.stringify(idConf));
+    await B.page.click('#sync-conflicts .sync-conflict [data-keep="remote"]'); await B.page.waitForTimeout(1200);
+    check('B: «usar la del otro equipo» trae el perfil de A y actualiza el inicio', (await get(B, 'settings', 'identity'))?.value?.name === 'Juan A');
     await sync(A);
     check('A: recibe el cliente creado en B', (await get(A, 'clients', 'c2'))?.firstName === 'Beto');
 
@@ -120,7 +129,7 @@ srv.listen(0, async () => {
     check('B: el mismo registro editado en dos equipos genera un conflicto y no pisa nada', rB.conflicts === 1 && (await get(B, 'clients', 'c2')).firstName === 'Beto B' && remote('clients', 'c2').payload.firstName === 'Beto A', JSON.stringify(rB));
     await B.page.click('#connection-state'); await B.page.waitForSelector('.sync-conflict');
     const cardText = await B.page.textContent('.sync-conflict');
-    check('B: la pantalla muestra el conflicto con el campo distinto y las dos opciones', /firstName/.test(cardText) && /Beto B/.test(cardText) && /Beto A/.test(cardText) && /Quedarme con la de este equipo/.test(cardText) && /Usar la del otro equipo/.test(cardText));
+    check('B: la pantalla muestra el conflicto en palabras (Cliente, su nombre, el campo «Nombre») y las dos opciones', /Cliente/.test(cardText) && /Nombre/.test(cardText) && !/firstName|clientId|updatedAt/.test(cardText) && /Beto B/.test(cardText) && /Beto A/.test(cardText) && /Quedarme con la de este equipo/.test(cardText) && /Usar la del otro equipo/.test(cardText));
     check('B: la cabecera avisa el conflicto', /conflicto/.test(await B.page.textContent('#connection-state')));
     await B.page.click('.sync-conflict [data-keep="local"]'); await B.page.waitForTimeout(1500);
     check('B: «quedarme con la mía» la sube con la revisión correcta', remote('clients', 'c2').payload.firstName === 'Beto B' && (await status(B)).conflicts === 0, JSON.stringify(remote('clients', 'c2')));
@@ -184,6 +193,79 @@ srv.listen(0, async () => {
     const bTarget = bMats.find(m => m.name === target.name); const bSameId = bMats.find(m => m.id === target.id);
     check('B: recibe el unifilar', (await get(B, 'unifilar_configs', 'u-1'))?.circuits?.[0]?.name === 'IUG');
     check('Material de biblioteca editado en A: llega a B por nombre aunque los IDs locales difieran, sin pisar otro', bTarget?.price === 1234 && bMats.filter(m => m.name === target.name).length === 1 && (bSameId?.name === target.name || bSameId?.price !== 1234), JSON.stringify({ target: target.id, bTarget: bTarget?.id, bSameId: bSameId?.name }));
+
+    // Cambio 123: logotipo, oficios activos (sin pisar el oficio elegido en cada equipo) y logotipo demasiado pesado.
+    const smallLogo = 'data:image/png;base64,' + 'A'.repeat(2000);
+    await put(A, 'settings', { key: 'identity', value: { ...(await get(A, 'settings', 'identity')).value, logo: smallLogo, phone: '2944-000' } });
+    await sync(A); await sync(B);
+    check('B: recibe el logotipo y los datos del perfil', (await get(B, 'settings', 'identity'))?.value?.logo === smallLogo && (await get(B, 'settings', 'identity'))?.value?.phone === '2944-000');
+    await put(B, 'settings', { key: 'workspaces', value: { activeTrades: ['electricity'], currentTrade: 'electricity' } });
+    await put(A, 'settings', { key: 'workspaces', value: { activeTrades: ['electricity', 'refrigeration'], currentTrade: 'refrigeration' } });
+    await sync(A); await sync(B);
+    const wsB = (await get(B, 'settings', 'workspaces'))?.value;
+    check('B: recibe los oficios activos de A pero conserva su oficio elegido', JSON.stringify(wsB?.activeTrades) === '["electricity","refrigeration"]' && wsB?.currentTrade === 'electricity', JSON.stringify(wsB));
+    check('B: el selector de oficio de la cabecera se actualiza solo', (await B.page.$$eval('#workspace-switcher option', o => o.length)) === 2);
+    await put(B, 'settings', { key: 'workspaces', value: { ...wsB, currentTrade: 'refrigeration' } });
+    const before = remote('settings', 'workspaces').revision; await sync(B);
+    check('cambiar de oficio en un equipo no sube nada (es preferencia local)', remote('settings', 'workspaces').revision === before);
+    const bigLogo = 'data:image/png;base64,' + 'B'.repeat(800000);
+    await put(A, 'settings', { key: 'identity', value: { ...(await get(A, 'settings', 'identity')).value, logo: bigLogo, phone: '2944-999' } });
+    await sync(A); await sync(B);
+    const idB = (await get(B, 'settings', 'identity'))?.value;
+    check('logotipo de más de 700 KB: no viaja, el resto del perfil sí, y B conserva su logotipo', !remote('settings', 'identity').payload.value.logo && idB?.phone === '2944-999' && idB?.logo === smallLogo && (await status(A)).errors === 0, JSON.stringify({ phone: idB?.phone, logoLen: idB?.logo?.length }));
+
+    // Cambio 123: numeración de presupuestos.
+    const num = (dev, date) => ev(dev, async d => (await import('/src/labor-pricing.js')).nextQuoteNumber(d), date);
+    const nA = await num(A, '2026-12-08'); await put(A, 'labor_quotes', { id: 'qa1', number: nA, title: 'A1', date: '2026-12-08', items: [], updatedAt: new Date().toISOString() }); await sync(A);
+    const nB = await num(B, '2026-12-08');
+    check('con conexión, B trae los presupuestos de A antes de numerar y no repite', nA === '0001/2026' && nB === '0002/2026', `${nA} ${nB}`);
+    await put(B, 'labor_quotes', { id: 'qb1', number: nB, title: 'B1', date: '2026-12-08', items: [], updatedAt: new Date().toISOString() }); await sync(B); await sync(A);
+    A.offline = true; await A.ctx.setOffline(true); B.offline = true; await B.ctx.setOffline(true);
+    const oA = await num(A, '2026-12-08'), oB = await num(B, '2026-12-08');
+    await put(A, 'labor_quotes', { id: 'qa2', number: oA, title: 'A2', date: '2026-12-08', items: [], updatedAt: new Date().toISOString() });
+    await put(B, 'labor_quotes', { id: 'qb2', number: oB, title: 'B2', date: '2026-12-08', items: [], updatedAt: new Date().toISOString() });
+    A.offline = false; await A.ctx.setOffline(false); B.offline = false; await B.ctx.setOffline(false); await A.page.waitForTimeout(800);
+    await sync(A); await sync(B); await sync(A);
+    const dups = await ev(A, async () => { const { all } = await import('/src/db.js'); const { duplicateQuoteNumbers } = await import('/src/labor-pricing.js'); return [...duplicateQuoteNumbers(await all('labor_quotes'))]; });
+    check('sin conexión los dos equipos numeran igual y al sincronizar se detecta el número repetido', oA === oB && dups.length === 1 && dups[0] === oA, JSON.stringify({ oA, oB, dups }));
+    await ev(A, async () => { const m = await import('/src/labor.js'); await m.renderLabor(document.querySelector('#app'), () => {}, { tradeId: 'electricity' }); });
+    await A.page.click('#tab-quotes'); await A.page.waitForTimeout(500);
+    const hasBtn = await A.page.$('[data-renumber]');
+    if (hasBtn) { await A.page.click('[data-renumber="qb2"]'); await A.page.waitForTimeout(1500); }
+    else await ev(A, async () => (await import('/src/labor-pricing.js')).renumberQuote('qb2'));
+    await sync(A); await sync(B);
+    const qb2 = await get(B, 'labor_quotes', 'qb2');
+    check('«Darle un número nuevo» lo renumera, guarda el número anterior y llega al otro equipo', qb2.number === '0004/2026' && qb2.previousNumbers?.[0] === oA, JSON.stringify(qb2));
+    check('la pantalla de presupuestos guardados muestra el aviso y el botón', !!hasBtn);
+
+    // Cambio 124: copia de respaldo. Restaurar una copia igual no descarga otra; restaurar una copia vieja con la
+    // sincronización activa no pisa la cuenta: pregunta.
+    await ev(A, async () => (await import('/src/app-context.js')).app.navigate('settings'));
+    await A.page.waitForSelector('#export-backup');
+    const [dl] = await Promise.all([A.page.waitForEvent('download'), A.page.click('#export-backup')]);
+    const backupPath = await dl.path(); const backupBuf = fs.readFileSync(backupPath);
+    let extraDownloads = 0; const onDl = () => extraDownloads++; A.page.on('download', onDl);
+    await A.page.setInputFiles('#backup-file', { name: 'copia.json', mimeType: 'application/json', buffer: backupBuf }); await A.page.waitForTimeout(1500);
+    check('restaurar una copia igual a lo actual NO descarga otra copia', extraDownloads === 0 && /0 reemplazados/.test(await A.page.textContent('#backup-status')), await A.page.textContent('#backup-status'));
+    await sync(A); await sync(B);
+    await put(B, 'clients', { ...(await get(B, 'clients', 'c2')), phone: 'NUEVO-B' }); await sync(B); await sync(A);
+    check('A recibió el teléfono nuevo de B', (await get(A, 'clients', 'c2')).phone === 'NUEVO-B');
+    await ev(A, async () => (await import('/src/app-context.js')).app.navigate('settings')); await A.page.waitForSelector('#backup-file');
+    await A.page.setInputFiles('#backup-file', { name: 'copia.json', mimeType: 'application/json', buffer: backupBuf }); await A.page.waitForTimeout(1500);
+    check('restaurar una copia vieja que reemplaza datos SÍ descarga antes una copia del estado actual', extraDownloads === 1, String(extraDownloads));
+    A.page.off('download', onDl);
+    const rRestore = await sync(A);
+    const restoreConf = await ev(A, async () => (await (await import('/src/sync.js')).listConflicts()).map(c => ({ id: c.entityId, fromRestore: !!c.fromRestore })));
+    check('con la sincronización activa, la copia vieja NO se sube sola: queda para elegir', remote('clients', 'c2').payload.phone === 'NUEVO-B' && restoreConf.some(c => c.id === 'c2' && c.fromRestore), JSON.stringify({ rRestore, restoreConf }));
+    await A.page.click('#connection-state'); await A.page.waitForSelector('.sync-conflict');
+    check('la pantalla explica que viene de la copia restaurada', /copia de respaldo que restauraste/.test(await A.page.textContent('#sync-conflicts')) && /Mantener la de la cuenta/.test(await A.page.textContent('#sync-conflicts')));
+    for (const c of restoreConf) await ev(A, async id => (await import('/src/sync.js')).resolveConflict(id, 'remote'), (await ev(A, async () => (await (await import('/src/sync.js')).listConflicts()).map(x => x.id)))[0]);
+    await A.page.waitForTimeout(800);
+    check('«Mantener la de la cuenta» deja el dato nuevo', (await get(A, 'clients', 'c2')).phone === 'NUEVO-B');
+
+    // Cambio 124: oficios activos distintos al vincular → se juntan, sin conflicto.
+    const wsUnion = await ev(A, async () => { const { unionWorkspaces } = await import('/src/sync-entities.js'); return unionWorkspaces({ key: 'workspaces', value: { activeTrades: ['electricity', 'gas'], currentTrade: 'gas' } }, { key: 'workspaces', value: { activeTrades: ['electricity', 'refrigeration'] } }); });
+    check('oficios activos distintos se juntan (sin conflicto) y se conserva el oficio elegido', JSON.stringify(wsUnion.value.activeTrades) === '["electricity","refrigeration","gas"]' && wsUnion.value.currentTrade === 'gas', JSON.stringify(wsUnion));
 
     // Cierre de sesión: deja de sincronizar.
     await ev(A, async () => { const { signOut } = await import('/src/supabase-auth.js'); await signOut(); });

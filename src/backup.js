@@ -64,6 +64,19 @@ async function sha256Hex(value) {
   const digest = await crypto.subtle.digest('SHA-256', bytes);
   return [...new Uint8Array(digest)].map(byte => byte.toString(16).padStart(2,'0')).join('');
 }
+// Cuántos registros de la copia reemplazarían a uno distinto y cuántos son nuevos (Cambio 124).
+async function restoreImpact(backup) {
+  let changed = 0, added = 0;
+  for (const name of BACKUP_STORES) {
+    const key = name === 'settings' ? 'key' : 'id';
+    const current = new Map((await all(name)).map(r => [String(r?.[key]), stableStringify(r)]));
+    for (const record of (backup.stores?.[name] || [])) {
+      const prev = current.get(String(record?.[key]));
+      if (prev === undefined) added++; else if (prev !== stableStringify(record)) changed++;
+    }
+  }
+  return { changed, added };
+}
 async function collectBackupStores() {
   const stores = {};
   for (const name of BACKUP_STORES) stores[name] = await all(name);
@@ -73,7 +86,7 @@ async function buildBackup(kind = 'manual') {
   const stores = await collectBackupStores();
   const payload = stableStringify(stores);
   return {
-    format:'SIGESTEC_BACKUP', formatVersion:2, appVersion:'0.5.92', databaseVersion:14,
+    format:'SIGESTEC_BACKUP', formatVersion:2, appVersion:(globalThis.document?.querySelector('meta[name="application-version"]')?.content||''), databaseVersion:14,
     backupType:kind, createdAt:new Date().toISOString(), stores,
     integrity:{algorithm:'SHA-256',digest:await sha256Hex(payload),recordCount:BACKUP_STORES.reduce((n,name)=>n+stores[name].length,0),storeCount:BACKUP_STORES.length}
   };
@@ -95,7 +108,7 @@ export async function exportBackup() {
   const status = document.querySelector('#backup-status');
   try {
     const backup = await downloadBackupFile('manual');
-    status.textContent = `Respaldo generado: ${backup.integrity.recordCount} registros en ${backup.integrity.storeCount} almacenes. Incluye verificación SHA-256. Guardalo también en otro dispositivo o almacenamiento externo.`;
+    status.textContent = `Copia descargada: ${backup.integrity.recordCount} registros, con control para detectar si el archivo se daña. Guardalo también en otro dispositivo o almacenamiento externo.`;
   } catch (error) {
     console.error(error); status.textContent = `No se pudo generar el respaldo: ${error.message}`;
   }
@@ -116,13 +129,13 @@ function validateBackupStructure(backup) {
   return BACKUP_STORES.reduce((n,name)=>n+(backup.stores[name]?.length||0),0);
 }
 async function verifyBackupIntegrity(backup) {
-  if (backup.formatVersion===1) return {verified:false,message:'Respaldo anterior (v1): estructura válida, sin checksum SHA-256.'};
+  if (backup.formatVersion===1) return {verified:false,message:'Copia de una versión anterior de SIGESTEC: se puede leer, pero no tiene control de daños.'};
   if (backup.integrity?.algorithm!=='SHA-256' || typeof backup.integrity.digest!=='string') throw new Error('El respaldo v2 no contiene una firma de integridad reconocible.');
   const actual=await sha256Hex(stableStringify(backup.stores));
-  if(actual!==backup.integrity.digest) throw new Error('La verificación SHA-256 falló. El archivo pudo modificarse o dañarse; no se restauró ningún dato.');
+  if(actual!==backup.integrity.digest) throw new Error('El archivo de la copia está dañado o fue modificado. No se restauró nada.');
   const count=BACKUP_STORES.reduce((n,name)=>n+(backup.stores[name]?.length||0),0);
   if(count!==backup.integrity.recordCount) throw new Error('El conteo de registros no coincide con el manifiesto del respaldo.');
-  return {verified:true,message:'Integridad SHA-256 verificada.'};
+  return {verified:true,message:'El archivo de la copia está completo y sin daños.'};
 }
 export async function importBackup(event) {
   const file = event.target.files?.[0];
@@ -133,11 +146,16 @@ export async function importBackup(event) {
     const backup=JSON.parse(await file.text());
     const total=validateBackupStructure(backup);
     const integrity=await verifyBackupIntegrity(backup);
-    const confirmed=confirm(`${integrity.message}\n\nSe incorporarán ${total} registros. Los registros con el mismo identificador serán reemplazados; los demás se conservarán. Antes de restaurar se descargará una copia preventiva del estado actual. ¿Continuar?`);
+    // Cambio 124: la copia preventiva solo se descarga si restaurar va a REEMPLAZAR datos distintos de los actuales.
+    // Si la copia es igual a lo que ya hay (o solo agrega registros), no se descarga nada: antes bajaba un archivo idéntico.
+    const impact=await restoreImpact(backup);
+    const syncCfg=(await (await import('./db.js')).get('sync_state','sync-config'))?.value;
+    const syncNote=syncCfg?.enabled?'\n\nLa sincronización está activa: si la copia tiene una versión distinta de la que está en tu cuenta, te vamos a preguntar cuál conservar (no se pisa nada en tus otros equipos sin que elijas).':'';
+    const impactText=impact.changed?`Va a reemplazar ${impact.changed} ${impact.changed===1?'registro que hoy es distinto':'registros que hoy son distintos'}${impact.added?` y agregar ${impact.added}`:''}. Antes se descarga una copia del estado actual por las dudas.`:impact.added?`Va a agregar ${impact.added} ${impact.added===1?'registro':'registros'}. No cambia nada de lo que ya tenés.`:'La copia es igual a lo que ya tenés: no cambia nada.';
+    const confirmed=confirm(`${integrity.message}\n\n${impactText}${syncNote}\n\n¿Restaurar?`);
     if(!confirmed)return;
-    // Crear primero un punto de recuperación del estado actual. Si falla su generación, no se toca la base.
-    const safetyBackup=await buildBackup('previo-restauracion');
-    triggerBackupDownload(safetyBackup,'previo-restauracion');
+    // Punto de recuperación del estado actual, solo si se va a reemplazar algo. Si falla su generación, no se toca la base.
+    if(impact.changed){const safetyBackup=await buildBackup('previo-restauracion');triggerBackupDownload(safetyBackup,'previo-restauracion');}
     const db=await (await import('./db.js')).openDB();
     await new Promise((resolve,reject)=>{
       const tx=db.transaction(BACKUP_STORES,'readwrite');
@@ -147,20 +165,24 @@ export async function importBackup(event) {
     const {reconcileTrash}=await import('./trash.js'); const reconciled=await reconcileTrash();
     // Cambio 122: la restauración escribe sin pasar por la cola de sincronización; la próxima sincronización compara todo.
     await (await import('./sync.js')).requestFullReconcile().catch(()=>{});
-    status.textContent=`Restauración completada: ${total} registros incorporados. ${integrity.message} Se descargó un respaldo preventivo del estado anterior.${reconciled.removed?` ${reconciled.removed} elemento(s) de la papelera volvieron a estar activos y se quitaron de ella.`:''} Recargá SIGESTEC.`;
+    status.textContent=`Restauración completada: ${impact.changed} reemplazados y ${impact.added} agregados. ${integrity.message}${impact.changed?' Se descargó una copia del estado anterior por las dudas.':''}${reconciled.removed?` ${reconciled.removed} elemento(s) de la papelera volvieron a estar activos y se quitaron de ella.`:''} Recargá SIGESTEC.`;
   } catch(error) { console.error(error); status.textContent=`No se restauró el archivo: ${error.message}`; }
   finally { event.target.value=''; }
 }
 export async function checkDataIntegrity() {
   const report=document.querySelector('#integrity-report'); if(!report)return;
-  report.textContent='Verificando almacenes y relaciones…';
+  report.textContent='Revisando tus datos…';
+  // Cambio 124: el resultado se muestra con nombres que el usuario reconoce, sin nombres internos.
+  const L={clients:'Clientes',properties:'Inmuebles',jobs:'Trabajos',settings:'Configuración',dpms_calculations:'Cálculos DPMS',measurements:'Mediciones',srt_protocols:'Protocolos SRT',instruments:'Instrumentos',labor_regions:'Regiones de precios',labor_quotes:'Presupuestos',labor_custom_items:'Ítems de mano de obra',materials:'Materiales',material_lists:'Listados de materiales',document_archives:'Documentos emitidos',unifilar_configs:'Unifilares',trash:'Papelera'};
+  const S={clients:'un cliente',properties:'un inmueble',jobs:'un trabajo',dpms_calculations:'un cálculo DPMS',measurements:'una medición',srt_protocols:'un protocolo SRT',material_lists:'un listado de materiales',labor_quotes:'un presupuesto',unifilar_configs:'un unifilar'};
+  const T={clients:'su cliente',jobs:'su trabajo'};
   try {
     const data=await collectBackupStores();
     const counts=BACKUP_STORES.map(name=>`${name}: ${data[name].length}`);
     const ids={}; let duplicateCount=0; const issues=[];
-    for(const name of BACKUP_STORES){const key=name==='settings'?'key':'id';ids[name]=new Set();for(const row of data[name]){const id=row?.[key];if(id===undefined||id===null){issues.push(`${name}: registro sin ${key}`);continue;}const token=String(id);if(ids[name].has(token)){duplicateCount++;issues.push(`${name}: identificador duplicado ${token}`);}ids[name].add(token);}}
+    for(const name of BACKUP_STORES){const key=name==='settings'?'key':'id';ids[name]=new Set();for(const row of data[name]){const id=row?.[key];if(id===undefined||id===null){issues.push(`${L[name]||name}: un registro sin identificar`);continue;}const token=String(id);if(ids[name].has(token)){duplicateCount++;issues.push(`${L[name]||name}: un registro repetido`);}ids[name].add(token);}}
     const refs=[['properties','clientId','clients'],['jobs','clientId','clients'],['dpms_calculations','jobId','jobs'],['measurements','jobId','jobs'],['srt_protocols','jobId','jobs'],['material_lists','clientId','clients'],['labor_quotes','clientId','clients'],['unifilar_configs','jobId','jobs']];
-    let broken=0;for(const [store,field,target] of refs){for(const row of data[store]){if(row?.[field]&&!ids[target].has(String(row[field]))){broken++;issues.push(`${store}: ${field}=${row[field]} no encuentra ${target}`);}}}
-    report.textContent=`Revisión local terminada. ${BACKUP_STORES.length} almacenes · ${BACKUP_STORES.reduce((n,k)=>n+data[k].length,0)} registros · ${duplicateCount} identificadores duplicados · ${broken} referencias no resueltas. ${issues.length?issues.slice(0,8).join(' · '):'No se detectaron anomalías en las comprobaciones realizadas.'} Esta revisión no sustituye una restauración de prueba.`;
+    let broken=0;for(const [store,field,target] of refs){for(const row of data[store]){if(row?.[field]&&!ids[target].has(String(row[field]))){broken++;issues.push(`${S[store]||store} quedó sin ${T[target]||target}`);}}}
+    report.textContent=`Revisión terminada: ${BACKUP_STORES.reduce((n,k)=>n+data[k].length,0)} registros (${BACKUP_STORES.filter(k=>data[k].length).map(k=>`${L[k]||k}: ${data[k].length}`).join(' · ')}). ${issues.length?`Para revisar: ${issues.slice(0,8).join(' · ')}${issues.length>8?` y ${issues.length-8} más`:''}.`:'Todo en orden: no hay registros repetidos ni datos sueltos.'}`;
   }catch(error){console.error(error);report.textContent=`No se pudo completar la revisión: ${error.message}`;}
 }

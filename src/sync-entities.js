@@ -11,6 +11,11 @@ export const SYNC_STORES = Object.freeze([
 ]);
 const SYNC_STORE_SET = new Set(SYNC_STORES);
 export const SETTINGS_SYNC_PREFIXES = Object.freeze(['voltage-drop:']);
+// Cambio 123: perfil (datos del profesional y logotipo) y oficios activos. La apariencia y el oficio elegido en
+// este momento (currentTrade) siguen siendo preferencias de cada equipo.
+export const SETTINGS_SYNC_KEYS = Object.freeze(['identity', 'workspaces']);
+// Límite del servidor: 1 MiB por registro. Un logotipo muy pesado no viaja (queda el de cada equipo).
+export const MAX_SYNC_LOGO_CHARS = 700000;
 export const SYNC_CONFIG_KEY = 'sync-config';
 
 export const isSyncStore = name => SYNC_STORE_SET.has(name) || name === 'settings';
@@ -24,7 +29,7 @@ const libraryEntityId = value => `lib:${normSearch(value.name)}`;
 export function entityFor(storeName, key, value) {
   if (storeName === 'settings') {
     const k = String(key ?? value?.key ?? '');
-    return SETTINGS_SYNC_PREFIXES.some(p => k.startsWith(p)) ? { entityType: 'settings', entityId: k } : null;
+    return SETTINGS_SYNC_KEYS.includes(k) || SETTINGS_SYNC_PREFIXES.some(p => k.startsWith(p)) ? { entityType: 'settings', entityId: k } : null;
   }
   if (!SYNC_STORE_SET.has(storeName)) return null;
   if (key === undefined || key === null) return null;
@@ -37,9 +42,45 @@ export function isPristineSeed(storeName, value) {
   return storeName === 'materials' && isLibraryMaterial(value) && (value.price === null || value.price === undefined || value.price === '') && !value.brand && !value.supplier;
 }
 
+// Lo que se sube al servidor (Cambio 123: el logotipo demasiado pesado se omite).
+export function outgoingPayload(entityType, entityId, value) {
+  if (!value) return value;
+  if (entityType === 'settings' && entityId === 'identity' && typeof value.value?.logo === 'string' && value.value.logo.length > MAX_SYNC_LOGO_CHARS) {
+    const { logo: _logo, ...rest } = value.value;
+    return { ...value, value: { ...rest, logoNotSynced: true } };
+  }
+  return value;
+}
+
+// Cómo se guarda en este equipo lo que llega del servidor, combinándolo con lo local cuando corresponde.
+export function mergeIncoming(entityType, entityId, payload, localValue) {
+  if (entityType !== 'settings' || !payload) return payload;
+  if (entityId === 'workspaces') {
+    const activeTrades = Array.isArray(payload.value?.activeTrades) ? payload.value.activeTrades : (localValue?.value?.activeTrades || ['electricity']);
+    const current = localValue?.value?.currentTrade;
+    return { key: 'workspaces', value: { ...(localValue?.value || {}), activeTrades, currentTrade: activeTrades.includes(current) ? current : (activeTrades[0] || '') } };
+  }
+  if (entityId === 'identity' && payload.value?.logoNotSynced) {
+    const { logoNotSynced: _flag, ...rest } = payload.value;
+    return { key: 'identity', value: { ...rest, ...(localValue?.value?.logo ? { logo: localValue.value.logo } : {}) } };
+  }
+  return payload;
+}
+
+// Cambio 124: los oficios activos nunca generan conflicto: se juntan los de los dos equipos.
+export function unionWorkspaces(localValue, remotePayload) {
+  const a = localValue?.value?.activeTrades || [], b = remotePayload?.value?.activeTrades || [];
+  const activeTrades = [...new Set([...b, ...a])];
+  return mergeIncoming('settings', 'workspaces', { key: 'workspaces', value: { activeTrades } }, localValue);
+}
+const isWorkspaces = (type, id) => type === 'settings' && id === 'workspaces';
+export { isWorkspaces };
+
 // Contenido que se compara entre dispositivos. En la biblioteca de materiales el ID local no cuenta.
 export function comparablePayload(entityType, entityId, value) {
   if (!value) return null;
+  if (entityType === 'settings' && entityId === 'workspaces') return { key: 'workspaces', value: { activeTrades: [...(value.value?.activeTrades || [])] } };
+  if (entityType === 'settings' && entityId === 'identity') return outgoingPayload(entityType, entityId, value);
   if (entityType === 'materials' && String(entityId).startsWith('lib:')) { const { id: _id, createdAt: _c, ...rest } = value; return rest; }
   return value;
 }
@@ -70,6 +111,8 @@ export const metaRange = workspaceId => [`m|${workspaceId}|`, `m|${workspaceId}|
 // Nombre legible para la pantalla de conflictos.
 const STORE_LABELS = { clients:'Cliente', properties:'Inmueble', jobs:'Trabajo', dpms_calculations:'Cálculo DPMS', measurements:'Medición', instruments:'Instrumento', labor_regions:'Región de precios', labor_custom_items:'Ítem de mano de obra', materials:'Material', material_lists:'Listado de materiales', labor_quotes:'Presupuesto', srt_protocols:'Protocolo SRT', unifilar_configs:'Esquema unifilar', settings:'Dimensionamiento TP–TS' };
 export function entityLabel(entityType, value) {
+  if (entityType === 'settings' && value?.key === 'identity') return { kind: 'Mi perfil', name: value.value?.tradeName || value.value?.name || 'Datos del profesional' };
+  if (entityType === 'settings' && value?.key === 'workspaces') return { kind: 'Oficios activos', name: (value.value?.activeTrades || []).join(', ') };
   const kind = STORE_LABELS[entityType] || entityType;
   const v = value || {};
   const person = [v.firstName, v.lastName].filter(Boolean).join(' ');
