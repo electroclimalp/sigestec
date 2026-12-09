@@ -2,6 +2,7 @@
 import { all, put, remove, get } from './db.js';
 import { normSearch } from './labor-shared.js';
 import { MATERIAL_LIBRARY } from './labor-material-library-data.js';
+import { REFRIGERATION_MATERIAL_LIBRARY } from './refrigeration-catalog.js';
 
 export async function ensureMaterialLibrary(){
  const marker=await get('settings','material-library-v5');
@@ -20,4 +21,29 @@ export async function ensureMaterialLibrary(){
   } else {i++;await put('materials',{id:`library-v5-${String(i).padStart(4,'0')}`,name:item.name,category:item.category,unit:item.unit,standard:item.standard||'',brand:'',supplier:'',price:null,isLibrary:true,createdAt:new Date().toISOString(),updatedAt:new Date().toISOString()});}
  }
  await put('settings',{key:'material-library-v5',value:{completed:true,added:i,updated,seededAt:new Date().toISOString()}});
+}
+
+// Cambio 132 (v0.6.26): biblioteca de materiales de otros oficios (hoy Refrigeración). Mismo criterio que la eléctrica:
+// se siembra una vez por equipo, con tradeId del oficio; la sincronización la identifica por el nombre.
+// v2–v3 (2026-12-09): correcciones de Juan (cinta de PVC aislante, manguera cristal 5/8", cables TPR y subterráneo).
+// Al pasar de versión se quitan los artículos de la versión anterior que ya no están en la lista y que el usuario no tocó
+// (sin precio, marca ni proveedor). IDs por nombre para no pisar artículos de versiones anteriores.
+const TRADE_LIBRARIES = { refrigeration: { marker: 'material-library-refrigeration-v3', prefix: 'library-ref-', items: REFRIGERATION_MATERIAL_LIBRARY } };
+const untouched = m => (m.price === null || m.price === undefined || m.price === '') && !m.brand && !m.supplier;
+export async function ensureTradeMaterialLibrary(tradeId){
+ if(tradeId==='electricity') return ensureMaterialLibrary();
+ const lib=TRADE_LIBRARIES[tradeId]; if(!lib) return;
+ const marker=await get('settings',lib.marker);
+ if(marker?.value?.completed) return;
+ const wanted=new Set(lib.items.map(x=>normSearch(x.name)));
+ const current=await all('materials'); let removed=0;
+ for(const m of current) if(m.isLibrary && m.tradeId===tradeId && !wanted.has(normSearch(m.name)) && untouched(m)){ await remove('materials',m.id); removed++; }
+ const existing=new Set((await all('materials')).map(x=>normSearch(x.name)));
+ const now=new Date().toISOString(); let added=0;
+ for(const item of lib.items){
+  const key=normSearch(item.name); if(existing.has(key)) continue;
+  await put('materials',{id:`${lib.prefix}${key.replace(/ /g,'-')}`,tradeId,name:item.name,category:item.category,unit:item.unit,standard:item.standard||'',brand:'',supplier:'',price:null,isLibrary:true,createdAt:now,updatedAt:now});
+  added++;
+ }
+ await put('settings',{key:lib.marker,value:{completed:true,added,removed,seededAt:now}});
 }

@@ -1,6 +1,8 @@
-// Cambio 130 (v0.6.24): espacio propio del oficio Refrigeración (aire acondicionado), armado igual que Electricidad.
+// Cambio 130 (v0.6.24) y 133–135 (v0.6.26): espacio propio del oficio Refrigeración (aire acondicionado), armado igual que Electricidad.
 // Incluye el cálculo básico de frigorías (volumen × 50 o 60) para dormitorios y casas comunes.
-// El cálculo completo por carga térmica para comercios e industrias llega en un Cambio posterior.
+// El cálculo completo por carga térmica está en refrigeration-load.js; equipos y planillas, en refrigeration-equipment.js.
+import { renderCoolingLoads } from './refrigeration-load.js';
+import { renderEquipmentList } from './refrigeration-equipment.js';
 // Igual que Electricidad: acá solo van las herramientas técnicas. Trabajos y presupuestos están en Gestión documental,
 // e Instrumentos de medición en el inicio (Cambio 131).
 
@@ -35,17 +37,14 @@ export function renderRefrigerationRoot(root, back = () => {}) {
   root.innerHTML = `<div class="page-heading"><div><p class="eyebrow">OPERACIONES TÉCNICAS</p><h1>Refrigeración</h1><p class="muted">Herramientas para aire acondicionado y refrigeración.</p></div></div>
   <section class="module-grid">
     <button class="module-card" id="open-basic-cooling"><span class="module-icon">❄</span><strong>Cálculo básico de frigorías</strong><small>Volumen del ambiente × 50 o 60. Para dormitorios y casas comunes.</small></button>
+    <button class="module-card" id="open-cooling-load"><span class="module-icon">∑</span><strong>Cálculo completo de frigorías</strong><small>Comercios, oficinas e industrias: sol, paredes, techo, personas, equipos y aire exterior.</small></button>
+    <button class="module-card" id="open-equipment"><span class="module-icon">☑</span><strong>Equipos y service</strong><small>Planilla de puesta en marcha, mantenimiento y reparación, constancia para el cliente e historial de cada equipo.</small></button>
   </section>
-  <section class="panel trade-context"><strong>Próximamente en Refrigeración</strong>
-    <ul class="refrigeration-next">
-      <li>Catálogo de mano de obra y lista de materiales de aire acondicionado (caños, aislación, ménsulas, gas).</li>
-      <li>Cálculo completo de frigorías para comercios e industrias (sol, personas, equipos, iluminación, ventilación).</li>
-      <li>Planilla de chequeo antes y después de la puesta en marcha, y de mantenimiento.</li>
-      <li>Constancia para el cliente e historial de cada equipo.</li>
-    </ul>
-  </section>`;
+  <p class="local-note">Trabajos y presupuestos de Refrigeración están en Gestión documental. Instrumentos de medición, en el inicio.</p>`;
   const self = () => renderRefrigerationRoot(root, back);
   root.querySelector('#open-basic-cooling').onclick = () => renderBasicCooling(root, self);
+  root.querySelector('#open-cooling-load').onclick = () => renderCoolingLoads(root, self);
+  root.querySelector('#open-equipment').onclick = () => renderEquipmentList(root, self);
 }
 
 const emptyRoom = n => ({ name: `Ambiente ${n}`, length: '', width: '', height: '2.6', factor: 50 });
@@ -59,7 +58,7 @@ export function renderBasicCooling(root, back = () => {}) {
   </section>
   <section class="panel"><h2>Cómo elegir el factor</h2>
     ${BASIC_FACTORS.map(f => `<p><b>Factor ${esc(f.label)}:</b> ${esc(f.hint)}</p>`).join('')}
-    <p class="local-note">Es una estimación rápida, pensada para dormitorios, livings y casas comunes. Para un comercio, una oficina grande o una industria hace falta el cálculo completo, que tiene en cuenta sol, personas, equipos, iluminación y ventilación. 1 frigoría/hora = 1 kcal/hora = 1,163 W. Los tamaños de equipo son los habituales del mercado; confirmá siempre con los datos del fabricante.</p>
+    <p class="local-note">Es una estimación rápida, pensada para dormitorios, livings y casas comunes. Para un comercio, una oficina grande o una industria usá el «Cálculo completo de frigorías», que tiene en cuenta sol, personas, equipos, iluminación y ventilación. 1 frigoría/hora = 1 kcal/hora = 1,163 W. Los tamaños de equipo son los habituales del mercado; confirmá siempre con los datos del fabricante.</p>
   </section>`;
   root.querySelector('#back-cooling').onclick = back;
   const host = root.querySelector('#cooling-rooms'), totalBox = root.querySelector('#cooling-total');

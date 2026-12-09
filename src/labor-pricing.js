@@ -1,6 +1,7 @@
 // Cambio 117 (v0.6.10): extraído de labor.js sin cambios de comportamiento.
 import { all, put, get } from './db.js';
 import { sources } from './labor-catalog-data.js';
+import { tradeItemPrice } from './refrigeration-catalog.js';
 
 export async function ensureSeed(){
  let regions=await all('labor_regions');
@@ -20,6 +21,7 @@ export function sourcePrice(item,region,source){const key=`${item.id}:${source}`
 export function itemPrice(item,region){
  const manual=region.overrides?.[`${item.id}:avg`];
  if(manual!==undefined)return {value:Number(manual),refs:[{key:'custom',label:'Valor regional personalizado',value:Number(manual),date:'Modificado por el usuario'}],method:'Valor personalizado'};
+ if(item.tradeCatalog)return tradeItemPrice(item,region);  // Cambio 132: catálogos de otros oficios
  if(item.custom)return {value:Number(item.basePrice)||0,refs:[{key:'custom',label:'Ítem creado por el usuario',value:Number(item.basePrice)||0,date:'Precio definido manualmente'}],method:'Precio personalizado'};
  const aa=sourcePrice(item,region,'aa'),ei=sourcePrice(item,region,'ei'),epac=sourcePrice(item,region,'epac');
  // Promedio entre AAIERIC y Electro Instalador cuando existen ambos. EPAC

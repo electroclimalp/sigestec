@@ -1,4 +1,4 @@
-const CACHE = 'sigestec-shell-v140';
+const CACHE = 'sigestec-shell-v141';
 const CACHE_PREFIX = 'sigestec-';
 const ASSETS = [
   './', './index.html', './privacidad.html', './styles.css', './css/01-base-colores.css', './css/02-modulos.css', './css/03-identidad-responsive.css', './css/04-apariencia-temas.css',
@@ -7,7 +7,7 @@ const ASSETS = [
   './src/app.js', './src/app-context.js', './src/account.js', './src/local-wipe.js', './src/profile.js', './src/settings.js', './src/backup.js', './src/appearance.js', './src/sync.js', './src/sync-entities.js', './src/sync-ui.js', './src/sync-describe.js', './src/sync-blobs.js', './src/cloud-backup.js', './src/cloud-backup-ui.js', './src/document-share.js', './src/contacts.js', './src/contacts-ui.js', './src/supabase-connection.js', './src/supabase-auth.js', './src/unifilar.js', './src/trash.js', './src/trash-ui.js', './src/unifilar-engine.js', './src/aea-review.js', './src/unifilar-boards.js', './src/form-autosave.js', './src/help.js', './src/document-engine.js', './src/workspaces.js', './src/brand-colors.js', './src/db.js', './src/clients.js', './src/properties.js',
   './src/jobs.js', './src/jobs-shared.js', './src/measurements.js', './src/measurement-forms.js', './src/measurement-print.js', './src/documents-hub.js',
   './src/dpms.js', './src/srt.js', './src/instruments.js', './src/labor.js', './src/labor-shared.js', './src/labor-catalog-data.js', './src/labor-pricing.js',
-  './src/labor-print.js', './src/labor-material-library.js', './src/labor-material-library-data.js', './src/labor-materials-ui.js', './src/refrigeration.js'
+  './src/labor-print.js', './src/labor-material-library.js', './src/labor-material-library-data.js', './src/labor-materials-ui.js', './src/refrigeration.js', './src/refrigeration-shared.js', './src/refrigeration-catalog.js', './src/refrigeration-load.js', './src/refrigeration-equipment.js'
 ];
 
 self.addEventListener('install', event => {

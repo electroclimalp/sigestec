@@ -5,3 +5,19 @@
 .cooling-room-foot { display: flex; justify-content: space-between; align-items: center; gap: .8rem; flex-wrap: wrap; margin-top: .4rem; }
 .cooling-result { display: flex; flex-wrap: wrap; gap: .4rem 1.2rem; margin: .2rem 0 0; }
 .cooling-total p { margin: .4rem 0 0; }
+/* Cambios 133–135 (v0.6.26): carga térmica, equipos y planillas. */
+.rf-grid-4 { grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); }
+.rf-link { grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); }
+.rf-row { align-items: end; border-bottom: 1px dashed var(--line, #dce3eb); padding-bottom: .4rem; }
+.rf-table { width: 100%; border-collapse: collapse; }
+.rf-table td { padding: .45rem .4rem; border-bottom: 1px solid var(--line, #dce3eb); vertical-align: middle; }
+.rf-table td.num { text-align: right; white-space: nowrap; }
+.rf-total { font-size: 1.15rem; margin: .8rem 0 .2rem; }
+.rf-checks td:first-child { width: 52%; }
+.rf-check-states { white-space: nowrap; }
+.rf-check-states label { display: inline-flex; align-items: center; gap: .25rem; margin: 0 .6rem 0 0; font-weight: 400; }
+.rf-check-states input { width: auto; margin: 0; }
+.rf-checks input[data-chk-note] { margin: 0; }
+.rf-derived { background: var(--surface-soft, #f3f7fa); border-radius: 10px; padding: .7rem .9rem; }
+#load-form .panel, #service-form .panel { margin-bottom: 14px; }
+@media (max-width: 640px) { .rf-checks td { display: block; width: 100% !important; border-bottom: 0; } .rf-checks tr { display: block; border-bottom: 1px solid var(--line, #dce3eb); padding: .3rem 0; } }
