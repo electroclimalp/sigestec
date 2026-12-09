@@ -33,13 +33,13 @@ for (const [size, file] of [[192, 'icons/icon-192.png'], [512, 'icons/icon-512.p
 }
 
 const index = read('index.html');
-assert.match(index, /v0\.6\.21/);
+assert.match(index, /v0\.6\.22/);
 assert.doesNotMatch(index, /id="business-logo"/, 'El logo de empresa no debe duplicarse en la cabecera SIGESTEC.');
 assert.match(index, /rel="manifest" href="manifest\.webmanifest"/);
 assert.match(index, /icons\/icon-192\.png/);
 
 const sw = read('sw.js');
-assert.match(sw, /sigestec-shell-v136/);
+assert.match(sw, /sigestec-shell-v137/);
 for (const file of ['index.html', 'styles.css', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'src/app.js', 'src/sync.js', 'src/supabase-connection.js', 'src/unifilar.js', 'src/unifilar-engine.js', 'src/help.js', 'src/workspaces.js', 'src/db.js', 'src/clients.js', 'src/properties.js', 'src/jobs.js', 'src/dpms.js', 'src/srt.js', 'src/instruments.js', 'src/labor.js']) {
   assert.ok(sw.includes(`'./${file}'`), `El Service Worker no precarga ${file}`);
 }
@@ -222,7 +222,7 @@ assert.match(quoteBody, /Los valores de mano de obra son orientativos y pueden v
 assert.match(quoteBody, /documentBrandMarkup\(documentSnapshot\)/, 'El presupuesto debe mostrar una única marca sin subtítulo redundante.');
 assert.doesNotMatch(jobsDocs, /DOCUMENTACIÓN TÉCNICA · ELECTRICIDAD/, 'El paquete técnico no debe duplicar el título de documentación técnica en la cabecera.');
 assert.doesNotMatch(jobsDocs, /record-reference|Registro \$\{esc\((?:e|r)\.id\)\}/, 'Los PDF no deben exponer UUID internos como registros.');
-assert.match(read('sw.js'), /sigestec-shell-v136/);
+assert.match(read('sw.js'), /sigestec-shell-v137/);
 
 // Cambio 96: configuración común de papel, orientación y márgenes en todas las salidas PDF.
 const printEngine=read('src/document-engine.js');
@@ -308,7 +308,7 @@ assert.match(change89App, /validateBackupStructure/);
 assert.match(change89App, /previo-restauracion/);
 assert.match(change89App, /checkDataIntegrity/);
 assert.match(change89App, /formatVersion===1/);
-assert.match(index, /application-version\" content=\"0\.6\.21/);
+assert.match(index, /application-version\" content=\"0\.6\.22/);
 console.log('OK: respaldo SHA-256, validación previa, compatibilidad v1 y revisión de integridad.');
 
 const hardening = read('supabase/migrations/20261201000200_sigestec_rls_hardening.sql');
@@ -550,4 +550,13 @@ console.log('OK: acceso permanente, login/alta/recuperación, cierre de sesión 
   for (const f of ['src/vendor/html2canvas.min.js', 'src/vendor/jspdf.umd.min.js', 'src/vendor/LICENSE-jspdf.txt', 'src/vendor/LICENSE-html2canvas.txt']) assert.ok(fs.existsSync(path.join(root, f)), `Falta ${f}`);
   assert.match(read('sw.js'), /'\.\/src\/document-share\.js'/);
   console.log('OK: botón «Compartir» en documentos y unifilar (Cambio 127).');
+}
+
+// Cambio 128 (v0.6.22): clientes y contactos.
+{
+  const c = read('src/contacts.js'); const cl = read('src/clients.js');
+  assert.match(c, /export function parseVCards/); assert.match(c, /export function clientToVCard/); assert.match(c, /export function findExistingClient/); assert.match(c, /navigator\.contacts/);
+  assert.match(cl, /contactsToolbarHtml\(\)/); assert.match(cl, /id="save-client-contact"/); assert.match(cl, /client-from-contacts/);
+  for (const f of ['src/contacts.js', 'src/contacts-ui.js']) assert.ok(read('sw.js').includes(`'./${f}'`), `El Service Worker no precarga ${f}`);
+  console.log('OK: clientes y contactos (Cambio 128).');
 }
