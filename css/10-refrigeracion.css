@@ -21,3 +21,16 @@
 .rf-derived { background: var(--surface-soft, #f3f7fa); border-radius: 10px; padding: .7rem .9rem; }
 #load-form .panel, #service-form .panel { margin-bottom: 14px; }
 @media (max-width: 640px) { .rf-checks td { display: block; width: 100% !important; border-bottom: 0; } .rf-checks tr { display: block; border-bottom: 1px solid var(--line, #dce3eb); padding: .3rem 0; } }
+/* Cambio 140: calculadoras de diagnóstico. */
+.rf-tool h3 { margin: 1rem 0 .3rem; font-size: 1rem; }
+.rf-tool-result { margin-top: .8rem; }
+.rf-verdict { border-radius: 10px; padding: .65rem .9rem; margin: .5rem 0; border-left: 4px solid var(--line, #dce3eb); background: var(--surface-soft, #f3f7fa); line-height: 1.5; }
+.rf-verdict.rf-ok { border-left-color: #2e8b57; background: rgba(46, 139, 87, .1); }
+.rf-verdict.rf-low, .rf-verdict.rf-high { border-left-color: #d08a1a; background: rgba(208, 138, 26, .12); }
+.rf-two { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: .6rem; }
+.rf-causes { margin: .3rem 0 .6rem; padding-left: 1.2rem; line-height: 1.55; }
+.rf-pt-wrap { max-height: 420px; overflow: auto; border: 1px solid var(--line, #dce3eb); border-radius: 10px; margin-top: .6rem; }
+.rf-pt thead th { position: sticky; top: 0; background: var(--surface, #fff); }
+.rf-pt th { text-align: left; padding: .45rem .4rem; }
+.rf-pt th.num { text-align: right; }
+.rf-pt td.rf-est { font-style: italic; opacity: .7; }
