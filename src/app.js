@@ -56,6 +56,9 @@ async function init() {
   document.querySelector('#account-shortcut').onclick = () => navigate('account');
   document.querySelector('#settings-shortcut').onclick = () => navigate('settings');
   document.querySelector('#help-shortcut').onclick = () => navigate('help');
+  // Cambio 143: pedir al navegador que NO borre los datos de SIGESTEC cuando le falta espacio en el disco.
+  // Sin este pedido, Chrome puede vaciar los datos del sitio (base local y sesión) y la app aparece como recién instalada.
+  navigator.storage?.persisted?.().then(ok => ok || navigator.storage.persist()).catch(() => {});
   installSyncIndicator();  // Cambio 122: el indicador de conexión muestra también el estado de la sincronización
   if ('serviceWorker' in navigator) {
     navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' })

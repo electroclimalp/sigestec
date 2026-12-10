@@ -650,3 +650,6 @@ console.log('OK: acceso permanente, login/alta/recuperación, cierre de sesión 
   assert.doesNotMatch(ui, /Guardá primero el listado/); assert.match(ui, /data-mat-quote/);
   console.log('OK: materiales directo en el presupuesto (Cambio 141).');
 }
+// Cambio 143: la app pide almacenamiento persistente (que el navegador no borre los datos locales por falta de espacio).
+assert.match(read('src/app.js'), /navigator\.storage\?\.persisted\?\.\(\)[\s\S]{0,80}navigator\.storage\.persist\(\)/);
+console.log('OK: almacenamiento persistente y sincronización automática (Cambio 143).');

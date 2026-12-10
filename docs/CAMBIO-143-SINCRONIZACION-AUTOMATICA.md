@@ -18,7 +18,11 @@ Se reprodujo con una prueba: app instalada, archivo nuevo publicado, sw.js igual
    cuenta después de la fecha local se borra en el equipo. Lo que solo está en el equipo se sube. Así una copia vieja
    restaurada no pisa lo cargado después en el teléfono. Restaurar una copia con la sincronización ya activa sigue
    preguntando (Cambio 124).
-4. Textos de ayuda y de la pantalla de sincronización actualizados.
+4. **Datos que el navegador no borra** (`src/app.js`): al abrir se pide almacenamiento persistente
+   (`navigator.storage.persist()`). Sin ese pedido Chrome puede vaciar los datos del sitio cuando falta espacio en el
+   disco; eso deja la app «como recién instalada» (base local y sesión vacías), que es lo que vio Juan en la página
+   publicada. Es la causa más probable, no confirmada.
+5. Textos de ayuda y de la pantalla de sincronización actualizados.
 
 ## Pruebas
 - e2e-actualizacion (nueva) 4/4; con el sw.js anterior falla 2 de 4.
