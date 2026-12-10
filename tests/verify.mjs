@@ -33,13 +33,13 @@ for (const [size, file] of [[192, 'icons/icon-192.png'], [512, 'icons/icon-512.p
 }
 
 const index = read('index.html');
-assert.match(index, /v0\.6\.27/);
+assert.match(index, /v0\.6\.28/);
 assert.doesNotMatch(index, /id="business-logo"/, 'El logo de empresa no debe duplicarse en la cabecera SIGESTEC.');
 assert.match(index, /rel="manifest" href="manifest\.webmanifest"/);
 assert.match(index, /icons\/icon-192\.png/);
 
 const sw = read('sw.js');
-assert.match(sw, /sigestec-shell-v148/);
+assert.match(sw, /sigestec-shell-v149/);
 for (const file of ['index.html', 'styles.css', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'src/app.js', 'src/sync.js', 'src/supabase-connection.js', 'src/unifilar.js', 'src/unifilar-engine.js', 'src/help.js', 'src/workspaces.js', 'src/db.js', 'src/clients.js', 'src/properties.js', 'src/jobs.js', 'src/dpms.js', 'src/srt.js', 'src/instruments.js', 'src/labor.js']) {
   assert.ok((sw.includes(`'./${file}'`) || sw.includes(`'./${file}?v=`)), `El Service Worker no precarga ${file}`);
 }
@@ -222,7 +222,7 @@ assert.match(quoteBody, /Los valores de mano de obra son orientativos y pueden v
 assert.match(quoteBody, /documentBrandMarkup\(documentSnapshot\)/, 'El presupuesto debe mostrar una única marca sin subtítulo redundante.');
 assert.doesNotMatch(jobsDocs, /DOCUMENTACIÓN TÉCNICA · ELECTRICIDAD/, 'El paquete técnico no debe duplicar el título de documentación técnica en la cabecera.');
 assert.doesNotMatch(jobsDocs, /record-reference|Registro \$\{esc\((?:e|r)\.id\)\}/, 'Los PDF no deben exponer UUID internos como registros.');
-assert.match(read('sw.js'), /sigestec-shell-v148/);
+assert.match(read('sw.js'), /sigestec-shell-v149/);
 
 // Cambio 96: configuración común de papel, orientación y márgenes en todas las salidas PDF.
 const printEngine=read('src/document-engine.js');
@@ -308,7 +308,7 @@ assert.match(change89App, /validateBackupStructure/);
 assert.match(change89App, /previo-restauracion/);
 assert.match(change89App, /checkDataIntegrity/);
 assert.match(change89App, /formatVersion===1/);
-assert.match(index, /application-version\" content=\"0\.6\.27/);
+assert.match(index, /application-version\" content=\"0\.6\.28/);
 console.log('OK: respaldo SHA-256, validación previa, compatibilidad v1 y revisión de integridad.');
 
 const hardening = read('supabase/migrations/20261201000200_sigestec_rls_hardening.sql');
@@ -661,3 +661,21 @@ console.log('OK: acceso permanente, login/alta/recuperación, cierre de sesión 
 // Cambio 143: la app pide almacenamiento persistente (que el navegador no borre los datos locales por falta de espacio).
 assert.match(read('src/app.js'), /navigator\.storage\?\.persisted\?\.\(\)[\s\S]{0,80}navigator\.storage\.persist\(\)/);
 console.log('OK: almacenamiento persistente y sincronización automática (Cambio 143).');
+
+// Cambio 145 (v0.6.28): gas del equipo y códigos de error por marca.
+{
+  const eq = await import(new URL('../src/refrigeration-equipment.js', import.meta.url));
+  assert.equal(eq.factoryChargeKg({ factoryCharge: '850', factoryChargeUnit: 'g' }), 0.85);
+  assert.equal(eq.factoryChargeKg({ factoryCharge: '1,2', factoryChargeUnit: 'kg' }), 1.2);
+  assert.equal(eq.factoryChargeKg({}), null);
+  const g = eq.gasSummary({ refrigerant: 'R32', factoryCharge: '700', factoryChargeUnit: 'g' }, [{ serviceType: 'Puesta en marcha', date: '2026-12-01', readings: { refrigerantAdded: '0,1' } }]);
+  assert.ok(Math.abs(g.totalKg - 0.8) < 1e-9); assert.match(g.text, /700 g de fábrica/); assert.match(g.text, /800 g en total/);
+  const codes = await import(new URL('../src/refrigeration-error-codes-data.js', import.meta.url));
+  assert.equal(codes.findBrand('Samsung Wind-Free')?.id, 'samsung'); assert.equal(codes.findBrand('lg'), codes.ERROR_CODE_BRANDS.find(b => b.id === 'lg'));
+  assert.equal(codes.findBrand('BGH'), null); assert.equal(codes.findPendingBrand('bgh silent air')?.name, 'BGH');
+  for (const b of codes.ERROR_CODE_BRANDS) { assert.ok(b.sources.length && b.sources.every(s => /^https:\/\//.test(s.url)), `${b.name} sin fuente`); assert.ok(b.codes.length >= 10, b.name); }
+  assert.equal(codes.searchCodes(codes.ERROR_CODE_BRANDS.find(b => b.id === 'samsung').codes, 'e 121')[0].code.startsWith('E121'), true);
+  assert.doesNotMatch(read('src/refrigeration-error-codes.js') + read('src/refrigeration-error-codes-data.js'), /BTU/);
+  for (const f of ['refrigeration-error-codes', 'refrigeration-error-codes-data']) assert.ok(read('sw.js').includes(`'./src/${f}.js'`), f);
+  console.log('OK: gas del equipo y códigos de error por marca (Cambio 145).');
+}

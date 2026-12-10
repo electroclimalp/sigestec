@@ -4,6 +4,7 @@
 import { renderCoolingLoads } from './refrigeration-load.js';
 import { renderEquipmentList } from './refrigeration-equipment.js';
 import { renderDiagnosticTools } from './refrigeration-tools.js';   // Cambio 140
+import { renderErrorCodes } from './refrigeration-error-codes.js';   // Cambio 145
 // Igual que Electricidad: acá solo van las herramientas técnicas. Trabajos y presupuestos están en Gestión documental,
 // e Instrumentos de medición en el inicio (Cambio 131).
 
@@ -41,6 +42,7 @@ export function renderRefrigerationRoot(root, back = () => {}) {
     <button class="module-card" id="open-cooling-load"><span class="module-icon">∑</span><strong>Cálculo completo de frigorías</strong><small>Comercios, oficinas e industrias: sol, paredes, techo, personas, equipos y aire exterior.</small></button>
     <button class="module-card" id="open-equipment"><span class="module-icon">☑</span><strong>Equipos y service</strong><small>Planilla de puesta en marcha, mantenimiento y reparación, constancia para el cliente e historial de cada equipo.</small></button>
     <button class="module-card" id="open-rf-diagnostic"><span class="module-icon">⇅</span><strong>Calculadoras de diagnóstico</strong><small>Tabla PT, presión estática, presiones de trabajo, recalentamiento, salto térmico y carga adicional de gas.</small></button>
+    <button class="module-card" id="open-rf-error-codes"><span class="module-icon">⚠</span><strong>Códigos de error por marca</strong><small>Samsung, LG, Midea, Daikin y Gree, con la fuente oficial de cada una. Podés sumar los de otras marcas desde tu manual.</small></button>
   </section>
   <p class="local-note">Trabajos y presupuestos de Refrigeración están en Gestión documental. Instrumentos de medición, en el inicio.</p>`;
   const self = () => renderRefrigerationRoot(root, back);
@@ -48,6 +50,7 @@ export function renderRefrigerationRoot(root, back = () => {}) {
   root.querySelector('#open-cooling-load').onclick = () => renderCoolingLoads(root, self);
   root.querySelector('#open-equipment').onclick = () => renderEquipmentList(root, self);
   root.querySelector('#open-rf-diagnostic').onclick = () => renderDiagnosticTools(root, self);
+  root.querySelector('#open-rf-error-codes').onclick = () => renderErrorCodes(root, self);
 }
 
 const emptyRoom = n => ({ name: `Ambiente ${n}`, length: '', width: '', height: '2.6', factor: 50 });

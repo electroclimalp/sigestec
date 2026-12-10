@@ -64,7 +64,7 @@ function labelOf(kind, record) {
   if (kind === 'unifilar') return `Esquema unifilar${record.updatedAt ? ` del ${stamp(record.updatedAt)}` : ''}`;
   if (kind === 'voltageDrop') return `Alimentador TP–TS${record.createdAt ? ` del ${stamp(record.createdAt)}` : ''}${has(record.input?.distance) ? ` · ${record.input.distance} m` : ''}`;
   if (kind === 'archive') return `${record.title || 'Documento emitido'}${record.emittedAt ? ` · emitido el ${stamp(record.emittedAt)}` : ''}`;
-  if (kind === 'refrigeration') return record.kind === 'equipment' ? `Equipo · ${[record.location, record.brand, record.model].filter(has).join(' · ') || 'sin datos'}` : record.kind === 'service' ? `${record.serviceType || 'Planilla de service'}${record.date ? ` del ${record.date}` : ''}` : `Cálculo de carga térmica${has(record.title) ? ` · ${record.title}` : ''}`;
+  if (kind === 'refrigeration') return record.kind === 'equipment' ? `Equipo · ${[record.location, record.brand, record.model].filter(has).join(' · ') || 'sin datos'}` : record.kind === 'service' ? `${record.serviceType || 'Planilla de service'}${record.date ? ` del ${record.date}` : ''}` : record.kind === 'error-code' ? `Código de error ${record.code || ''} · ${record.brand || ''}` : `Cálculo de carga térmica${has(record.title) ? ` · ${record.title}` : ''}`;
   if (kind === 'srt') return `Protocolo SRT${has(record.company) ? ` · ${record.company}` : ''}`;
   return [record.name, record.title, record.code && record.name ? `${record.code} · ${record.name}` : record.code, record.company, record.number].find(has) || KINDS[kind].title;
 }

@@ -5,6 +5,7 @@ import { all, put, get } from './db.js';
 import { moveToTrash } from './trash-ui.js';
 import { openDocumentPrintWindow, renderDocumentPrint, captureDocumentSnapshot, documentBrandMarkup, documentFooterMarkup, documentSharedStyles } from './document-engine.js';
 import { instrumentInTrade } from './instruments.js';
+import { renderErrorCodes, findBrand } from './refrigeration-error-codes.js';   // Cambio 145
 import { esc, num, fmtN, today, fmtDate, KCAL_TO_W, STORE, loadContext, linkFieldsHtml, bindLinkFields, linkLabel, printStyles, row } from './refrigeration-shared.js';
 
 export const EQUIPMENT_TYPES = ['Split', 'Split inverter', 'Multi split', 'Piso techo', 'Cassette', 'Ventana', 'Portátil', 'Central / roof-top', 'Otro'];
@@ -72,6 +73,22 @@ export function serviceDerived(m = {}) {
   return d;
 }
 const derivedHtml = d => [filled(d.superheat) ? `Recalentamiento: <b>${fmtN(d.superheat, 1)} °C</b>` : '', filled(d.subcooling) ? `Subenfriamiento: <b>${fmtN(d.subcooling, 1)} °C</b>` : '', filled(d.airDelta) ? `Salto térmico del aire: <b>${fmtN(d.airDelta, 1)} °C</b>` : ''].filter(Boolean).join(' · ') || 'Cargá las temperaturas para ver recalentamiento, subenfriamiento y salto térmico.';
+// Cambio 145: tipo y cantidad de gas como recordatorio (la etiqueta se borra y el manual se pierde). Siempre en g o kg.
+export const CHARGE_UNITS = ['g', 'kg'];
+/** Carga de fábrica en kg (o null si no está cargada). */
+export function factoryChargeKg(e = {}) { const n = num(e.factoryCharge); return n > 0 ? (e.factoryChargeUnit === 'kg' ? n : n / 1000) : null; }
+/** Gas agregado en la puesta en marcha (kg), tomado de la planilla de puesta en marcha más reciente. */
+export function installAddedKg(services = []) { const s = services.filter(x => x.serviceType === 'Puesta en marcha' && num(x.readings?.refrigerantAdded) > 0).sort((a, b) => (b.date || '').localeCompare(a.date || ''))[0]; return s ? num(s.readings.refrigerantAdded) : null; }
+export const fmtKg = kg => (kg < 1 ? `${fmtN(kg * 1000)} g` : `${fmtN(kg, 2)} kg`);
+/** Resumen de gas para mostrar: «R410A · 850 g de fábrica (cañería precargada 5 m) · + 120 g en la instalación ≈ 970 g en total». */
+export function gasSummary(e = {}, services = []) {
+  const f = factoryChargeKg(e), add = installAddedKg(services), parts = [];
+  if (f !== null) parts.push(`${fmtKg(f)} de fábrica${num(e.prechargedLength) > 0 ? ` (cañería precargada ${fmtN(num(e.prechargedLength), 1)} m)` : ''}`);
+  if (add !== null) parts.push(`+ ${fmtKg(add)} agregados en la instalación`);
+  if (f !== null && add !== null) parts.push(`≈ ${fmtKg(f + add)} en total`);
+  return { gas: e.refrigerant || '', factoryKg: f, addedKg: add, totalKg: f !== null && add !== null ? f + add : f, text: parts.join(' · ') };
+}
+const gasBoxHtml = (e, services) => { const g = gasSummary(e, services); return `<div class="rf-gas-box"><span class="rf-gas-tag">${esc(g.gas || 'Gas sin cargar')}</span><div><strong>${g.text ? esc(g.text) : 'Falta la carga de fábrica'}</strong><small>${g.factoryKg === null ? 'Anotala desde la etiqueta de la unidad exterior: es el dato que más se pierde con los años. Editá el equipo para cargarla.' : 'Recordatorio para el técnico y el cliente. La carga de fábrica figura en la etiqueta de la unidad exterior.'}</small></div></div>`; };
 const equipmentLabel = e => [e.location, e.brand, e.model].filter(Boolean).join(' · ') || 'Equipo sin datos';
 
 /* ─────────── Lista de equipos ─────────── */
@@ -88,7 +105,7 @@ export async function renderEquipmentList(root, back) {
   const draw = () => {
     const q = root.querySelector('#equipment-search').value.trim().toLocaleLowerCase('es');
     const visible = equipment.filter(e => `${equipmentLabel(e)} ${linkLabel(ctx, e)} ${e.serialIndoor || ''} ${e.serialOutdoor || ''}`.toLocaleLowerCase('es').includes(q));
-    root.querySelector('#equipment-rows').innerHTML = visible.length ? visible.map(e => { const last = services.filter(s => s.equipmentId === e.id).sort((a, b) => (b.date || '').localeCompare(a.date || ''))[0]; return `<div class="history-row"><div class="client-info"><strong>${esc(equipmentLabel(e))}</strong><small>${esc(linkLabel(ctx, e))} · ${e.capacityFrig ? `${fmtN(e.capacityFrig)} frigorías · ` : ''}${esc(e.refrigerant || '')}</small><small>${last ? `Último service: ${esc(last.serviceType)} · ${esc(fmtDate(last.date))}` : 'Sin planillas cargadas'}</small></div><div class="history-actions"><button class="secondary" data-open-equipment="${esc(e.id)}">Abrir</button></div></div>`; }).join('') : '<div class="empty"><div class="empty-icon">❄</div><strong>Todavía no hay equipos cargados</strong><p>Cargá el equipo y después su planilla de puesta en marcha o de mantenimiento.</p></div>';
+    root.querySelector('#equipment-rows').innerHTML = visible.length ? visible.map(e => { const last = services.filter(s => s.equipmentId === e.id).sort((a, b) => (b.date || '').localeCompare(a.date || ''))[0]; return `<div class="history-row"><div class="client-info"><strong>${esc(equipmentLabel(e))}</strong><small>${esc(linkLabel(ctx, e))} · ${e.capacityFrig ? `${fmtN(e.capacityFrig)} frigorías · ` : ''}${esc([e.refrigerant, factoryChargeKg(e) !== null ? fmtKg(factoryChargeKg(e)) : ''].filter(Boolean).join(' · '))}</small><small>${last ? `Último service: ${esc(last.serviceType)} · ${esc(fmtDate(last.date))}` : 'Sin planillas cargadas'}</small></div><div class="history-actions"><button class="secondary" data-open-equipment="${esc(e.id)}">Abrir</button></div></div>`; }).join('') : '<div class="empty"><div class="empty-icon">❄</div><strong>Todavía no hay equipos cargados</strong><p>Cargá el equipo y después su planilla de puesta en marcha o de mantenimiento.</p></div>';
     root.querySelectorAll('[data-open-equipment]').forEach(b => b.onclick = () => renderEquipmentDetail(root, b.dataset.openEquipment, self));
   };
   root.querySelector('#equipment-search').addEventListener('input', draw);
@@ -102,14 +119,15 @@ export async function renderEquipmentDetail(root, id, back) {
   const services = (await all(STORE)).filter(r => r.kind === 'service' && r.equipmentId === id).sort((a, b) => (b.date || '').localeCompare(a.date || ''));
   const self = () => renderEquipmentDetail(root, id, back);
   root.innerHTML = `<div class="page-heading"><div><p class="eyebrow">REFRIGERACIÓN · EQUIPO</p><h1>${esc(equipmentLabel(e))}</h1><p class="muted">${esc(linkLabel(ctx, e))}</p></div><div class="heading-actions"><button class="secondary" id="back-equipment-detail">← Equipos</button><button class="primary" id="new-service">＋ Nueva planilla</button></div></div>
-  <section class="detail-grid"><article class="panel detail-panel"><h2>Datos del equipo</h2><div class="rf-detail">${[['Tipo', e.type], ['Marca', e.brand], ['Modelo', e.model], ['Capacidad', e.capacityFrig ? `${fmtN(e.capacityFrig)} frigorías (≈ ${fmtN(num(e.capacityFrig) * KCAL_TO_W)} W)` : ''], ['Gas refrigerante', e.refrigerant], ['Serie unidad interior', e.serialIndoor], ['Serie unidad exterior', e.serialOutdoor], ['Ambiente', e.location], ['Fecha de instalación', e.installDate ? fmtDate(e.installDate) : ''], ['Garantía hasta', e.warrantyUntil ? fmtDate(e.warrantyUntil) : ''], ['Observaciones', e.notes]].filter(([, v]) => filled(v)).map(([k, v]) => `<div class="detail-line"><span>${esc(k)}</span><strong>${esc(v)}</strong></div>`).join('')}</div>
-  <div class="modal-actions"><button class="secondary" id="edit-equipment">Editar</button><button class="secondary" id="print-history" ${services.length ? '' : 'disabled'}>Imprimir historial</button><button class="danger" id="delete-equipment">Eliminar</button></div></article></section>
+  <section class="detail-grid"><article class="panel detail-panel"><h2>Datos del equipo</h2>${gasBoxHtml(e, services)}<div class="rf-detail">${[['Tipo', e.type], ['Marca', e.brand], ['Modelo', e.model], ['Capacidad', e.capacityFrig ? `${fmtN(e.capacityFrig)} frigorías (≈ ${fmtN(num(e.capacityFrig) * KCAL_TO_W)} W)` : ''], ['Gas refrigerante', e.refrigerant], ['Carga de fábrica', factoryChargeKg(e) !== null ? fmtKg(factoryChargeKg(e)) : ''], ['Cañería precargada', num(e.prechargedLength) > 0 ? `${fmtN(num(e.prechargedLength), 1)} m` : ''], ['Serie unidad interior', e.serialIndoor], ['Serie unidad exterior', e.serialOutdoor], ['Ambiente', e.location], ['Fecha de instalación', e.installDate ? fmtDate(e.installDate) : ''], ['Garantía hasta', e.warrantyUntil ? fmtDate(e.warrantyUntil) : ''], ['Observaciones', e.notes]].filter(([, v]) => filled(v)).map(([k, v]) => `<div class="detail-line"><span>${esc(k)}</span><strong>${esc(v)}</strong></div>`).join('')}</div>
+  <div class="modal-actions"><button class="secondary" id="edit-equipment">Editar</button><button class="secondary" id="print-history" ${services.length ? '' : 'disabled'}>Imprimir historial</button><button class="secondary" id="equipment-error-codes">Códigos de error${findBrand(e.brand) ? ` ${esc(findBrand(e.brand).name)}` : ''}</button><button class="danger" id="delete-equipment">Eliminar</button></div></article></section>
   <section class="panel" style="margin-top:18px"><div class="section-title"><div><h2>Historial de service</h2><p class="muted">${services.length} ${services.length === 1 ? 'planilla' : 'planillas'}</p></div></div>
   ${services.length ? services.map(s => { const d = serviceDerived(s.readings); return `<div class="history-row"><div class="client-info"><strong>${esc(s.serviceType)} · ${esc(fmtDate(s.date))}</strong><small>${esc([s.result, filled(d.airDelta) ? `salto térmico ${fmtN(d.airDelta, 1)} °C` : '', s.readings?.refrigerantAdded ? `${s.readings.refrigerantAdded} kg de gas` : ''].filter(Boolean).join(' · ') || 'Sin resumen')}</small>${s.nextServiceDate ? `<small>Próximo service: ${esc(fmtDate(s.nextServiceDate))}</small>` : ''}</div><div class="history-actions"><button class="secondary" data-service-edit="${esc(s.id)}">Abrir</button><button class="secondary" data-service-print="${esc(s.id)}">Constancia</button><button class="danger" data-service-delete="${esc(s.id)}">Eliminar</button></div></div>`; }).join('') : '<div class="empty"><strong>Sin planillas todavía</strong><p>Usá «Nueva planilla» para la puesta en marcha, un mantenimiento o una reparación.</p></div>'}</section>`;
   root.querySelector('#back-equipment-detail').onclick = back;
   root.querySelector('#new-service').onclick = () => editService(root, null, e, self);
   root.querySelector('#edit-equipment').onclick = () => editEquipment(root, e, self, ctx);
   root.querySelector('#print-history').onclick = () => printHistory(e, services, ctx);
+  root.querySelector('#equipment-error-codes').onclick = () => renderErrorCodes(root, self, { brand: e.brand || '' });
   root.querySelector('#delete-equipment').onclick = async () => { if (await moveToTrash('refrigeration', e.id, `el equipo «${equipmentLabel(e)}»`, { note: services.length ? `Sus ${services.length} planillas se van con él.` : '' })) back(); };
   root.querySelectorAll('[data-service-edit]').forEach(b => b.onclick = () => editService(root, services.find(s => s.id === b.dataset.serviceEdit), e, self));
   root.querySelectorAll('[data-service-print]').forEach(b => b.onclick = () => printService(services.find(s => s.id === b.dataset.servicePrint), e, ctx));
@@ -126,11 +144,14 @@ export function editEquipment(root, record, done, ctx) {
   ${linkFieldsHtml(ctx, v)}
   <label>Ambiente o ubicación<input name="location" maxlength="80" value="${esc(v.location || '')}" placeholder="Ej. Dormitorio principal"></label>
   <div class="form-grid"><label>Tipo${sel('type', EQUIPMENT_TYPES, v.type)}</label><label>Gas refrigerante${sel('refrigerant', REFRIGERANTS, v.refrigerant)}</label></div>
-  <div class="form-grid"><label>Marca<input name="brand" maxlength="60" value="${esc(v.brand || '')}"></label><label>Modelo<input name="model" maxlength="80" value="${esc(v.model || '')}"></label></div>
+  <div class="form-grid rf-grid-4"><label>Carga de gas de fábrica <span class="optional">(etiqueta de la unidad exterior)</span><input name="factoryCharge" inputmode="decimal" value="${esc(v.factoryCharge || '')}" placeholder="Ej. 850"></label><label>Unidad${sel('factoryChargeUnit', CHARGE_UNITS, v.factoryChargeUnit || 'g')}</label><label>Cañería precargada <span class="optional">(m, opcional)</span><input name="prechargedLength" inputmode="decimal" value="${esc(v.prechargedLength || '')}" placeholder="Ej. 5"></label></div>
+  <p class="muted rf-form-hint">El tipo y la cantidad de gas quedan en la ficha, la constancia y el historial como recordatorio. Si en la puesta en marcha agregás gas por el largo de la cañería, la ficha suma el total sola.</p>
+  <div class="form-grid"><label>Marca<input name="brand" maxlength="60" list="rf-brand-list" value="${esc(v.brand || '')}"></label><label>Modelo<input name="model" maxlength="80" value="${esc(v.model || '')}"></label></div>
   <div class="form-grid"><label>Capacidad <span class="optional">(frigorías)</span><input name="capacityFrig" inputmode="numeric" value="${esc(v.capacityFrig || '')}"></label><label>Fecha de instalación<input type="date" name="installDate" value="${esc(v.installDate || '')}"></label></div>
   <div class="form-grid"><label>N.º de serie unidad interior<input name="serialIndoor" maxlength="60" value="${esc(v.serialIndoor || '')}"></label><label>N.º de serie unidad exterior<input name="serialOutdoor" maxlength="60" value="${esc(v.serialOutdoor || '')}"></label></div>
   <label>Garantía hasta <span class="optional">(opcional)</span><input type="date" name="warrantyUntil" value="${esc(v.warrantyUntil || '')}"></label>
   <label>Observaciones<textarea name="notes" rows="2">${esc(v.notes || '')}</textarea></label>
+  <datalist id="rf-brand-list">${['BGH', 'Carrier', 'Daikin', 'Electra', 'Gree', 'Hisense', 'LG', 'Midea', 'Noblex', 'Philco', 'Samsung', 'Surrey', 'TCL'].map(b => `<option value="${b}">`).join('')}</datalist>
   <div class="modal-actions"><button type="button" class="secondary" id="cancel-equipment">Cancelar</button><button class="primary" type="submit">Guardar equipo</button></div></form>`;
   root.append(overlay);
   const form = overlay.querySelector('form'), close = () => overlay.remove();
@@ -189,18 +210,21 @@ export async function editService(root, record, equipment, back) {
 }
 
 /* ─────────── Impresión: constancia e historial ─────────── */
-function equipmentRows(e, ctx) {
-  return `<div class="grid">${row('Cliente e inmueble', linkLabel(ctx, e))}${row('Ambiente', e.location)}${row('Tipo', e.type)}${row('Marca y modelo', [e.brand, e.model].filter(Boolean).join(' '))}${row('Capacidad', e.capacityFrig ? `${fmtN(e.capacityFrig)} frigorías (≈ ${fmtN(num(e.capacityFrig) * KCAL_TO_W)} W)` : '')}${row('Gas refrigerante', e.refrigerant)}${row('Serie interior', e.serialIndoor)}${row('Serie exterior', e.serialOutdoor)}${row('Fecha de instalación', e.installDate ? fmtDate(e.installDate) : '')}${row('Garantía hasta', e.warrantyUntil ? fmtDate(e.warrantyUntil) : '')}</div>`;
+function equipmentRows(e, ctx, services = []) {
+  const g = gasSummary(e, services);
+  return `<div class="grid">${row('Cliente e inmueble', linkLabel(ctx, e))}${row('Ambiente', e.location)}${row('Tipo', e.type)}${row('Marca y modelo', [e.brand, e.model].filter(Boolean).join(' '))}${row('Capacidad', e.capacityFrig ? `${fmtN(e.capacityFrig)} frigorías (≈ ${fmtN(num(e.capacityFrig) * KCAL_TO_W)} W)` : '')}${row('Gas refrigerante', e.refrigerant)}${row('Carga de gas', g.text)}${row('Serie interior', e.serialIndoor)}${row('Serie exterior', e.serialOutdoor)}${row('Fecha de instalación', e.installDate ? fmtDate(e.installDate) : '')}${row('Garantía hasta', e.warrantyUntil ? fmtDate(e.warrantyUntil) : '')}</div>`;
 }
+const gasPrintNote = (e, services) => { const g = gasSummary(e, services); return g.gas || g.text ? `<p style="border:1.5px solid #1c5e8a;border-radius:8px;padding:7px 10px;margin:10px 0 0;font-size:13px"><b>Gas del equipo: ${esc(g.gas || 'sin dato')}</b>${g.text ? ` · ${esc(g.text)}` : ' · carga de fábrica sin anotar'}<br><span style="font-size:10px;color:#52677e">Dato para futuros service: conservar esta constancia.</span></p>` : ''; };
 export async function printService(s, equipment, ctx) {
   if (!s) return; ctx = ctx || await loadContext();
   const w = openDocumentPrintWindow(); if (!w) return alert('Permití las ventanas emergentes para imprimir.');
+  const eqServices = (await all(STORE)).filter(r => r.kind === 'service' && r.equipmentId === equipment.id);
   const snap = captureDocumentSnapshot(ctx.identity, 'refrigeration-service'), d = serviceDerived(s.readings), title = `Constancia de ${s.serviceType.toLocaleLowerCase('es')}`;
   const checksHtml = checkGroupsFor(s.serviceType).map(([group, label]) => { const rows = CHECKS[group].filter(([k]) => s.checks?.[group]?.[k]); return rows.length ? `<h2>${esc(label)}</h2><table><thead><tr><th>Control</th><th>Resultado</th><th>Nota</th></tr></thead><tbody>${rows.map(([k, l]) => `<tr><td>${esc(l)}</td><td>${esc(s.checks[group][k].state)}</td><td>${esc(s.checks[group][k].note)}</td></tr>`).join('')}</tbody></table>` : ''; }).join('');
   const readingsHtml = READINGS.filter(([k]) => filled(s.readings?.[k])).map(([k, l, u]) => row(l, `${s.readings[k]} ${u}`)).join('') + row('Recalentamiento', filled(d.superheat) ? `${fmtN(d.superheat, 1)} °C` : '') + row('Subenfriamiento', filled(d.subcooling) ? `${fmtN(d.subcooling, 1)} °C` : '') + row('Salto térmico del aire', filled(d.airDelta) ? `${fmtN(d.airDelta, 1)} °C` : '');
   const html = `<!doctype html><html lang="es"><head><meta charset="utf-8"><title>${esc(title)}</title><style>${documentSharedStyles()}${printStyles()}</style></head><body>${documentBrandMarkup(snap, 'Refrigeración · Aire acondicionado')}
   <h1>${esc(title)}</h1><p class="muted">Fecha: ${esc(fmtDate(s.date))}${s.nextServiceDate ? ` · Próximo service recomendado: ${esc(fmtDate(s.nextServiceDate))}` : ''}</p>
-  <h2>Equipo</h2>${equipmentRows(equipment, ctx)}
+  <h2>Equipo</h2>${equipmentRows(equipment, ctx, eqServices)}${gasPrintNote(equipment, eqServices)}
   ${s.fault || s.workDone ? `<h2>Reparación</h2><div class="grid">${row('Falla', s.fault)}${row('Trabajo realizado', s.workDone)}</div>` : ''}
   ${checksHtml}${readingsHtml ? `<h2>Mediciones</h2><div class="grid">${readingsHtml}</div>` : ''}
   ${(s.instrumentSnapshot || []).length ? `<h2>Instrumentos usados</h2><p>${s.instrumentSnapshot.map(i => esc([i.name, i.brand, i.model, i.serial ? `serie ${i.serial}` : ''].filter(Boolean).join(' · '))).join('<br>')}</p>` : ''}
@@ -214,7 +238,7 @@ export async function printHistory(e, services, ctx) {
   const snap = captureDocumentSnapshot(ctx.identity, 'refrigeration-history');
   const sorted = services.slice().sort((a, b) => (a.date || '').localeCompare(b.date || ''));
   const html = `<!doctype html><html lang="es"><head><meta charset="utf-8"><title>Historial del equipo</title><style>${documentSharedStyles()}${printStyles()}</style></head><body>${documentBrandMarkup(snap, 'Refrigeración · Historial de service')}
-  <h1>Historial del equipo</h1><h2>Equipo</h2>${equipmentRows(e, ctx)}
+  <h1>Historial del equipo</h1><h2>Equipo</h2>${equipmentRows(e, ctx, services)}${gasPrintNote(e, services)}
   <h2>Service realizados</h2><table><thead><tr><th>Fecha</th><th>Tipo</th><th>Resultado</th><th>Gas agregado</th><th>Salto térmico</th><th>Observaciones</th></tr></thead><tbody>${sorted.map(s => { const d = serviceDerived(s.readings); return `<tr><td>${esc(fmtDate(s.date))}</td><td>${esc(s.serviceType)}</td><td>${esc(s.result || '')}</td><td>${s.readings?.refrigerantAdded ? `${esc(s.readings.refrigerantAdded)} kg` : ''}</td><td>${filled(d.airDelta) ? `${fmtN(d.airDelta, 1)} °C` : ''}</td><td>${esc([s.workDone, s.observations].filter(Boolean).join(' · '))}</td></tr>`; }).join('')}</tbody></table>${documentFooterMarkup(snap)}</body></html>`;
   renderDocumentPrint(w, html, { documentType: 'refrigeration-history', title: `Historial del equipo · ${equipmentLabel(e)}`, identitySnapshot: snap, sourceRecordId: e.id, sourceStore: STORE, clientId: e.clientId || null, propertyId: e.propertyId || null });
 }
