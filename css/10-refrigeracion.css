@@ -34,3 +34,8 @@
 .rf-pt th { text-align: left; padding: .45rem .4rem; }
 .rf-pt th.num { text-align: right; }
 .rf-pt td.rf-est { font-style: italic; opacity: .7; }
+/* Cambio 144: tutorial de recalentamiento y aviso del manual. */
+.rf-tutorial { border: 1px solid var(--line, #dce3eb); border-radius: 10px; padding: .6rem .9rem; margin-bottom: .8rem; }
+.rf-tutorial summary { cursor: pointer; font-weight: 700; }
+.rf-steps { padding-left: 1.3rem; line-height: 1.6; }
+.rf-manual-note { margin-top: .8rem; }

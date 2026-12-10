@@ -39,7 +39,7 @@ assert.match(index, /rel="manifest" href="manifest\.webmanifest"/);
 assert.match(index, /icons\/icon-192\.png/);
 
 const sw = read('sw.js');
-assert.match(sw, /sigestec-shell-v147/);
+assert.match(sw, /sigestec-shell-v148/);
 for (const file of ['index.html', 'styles.css', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'src/app.js', 'src/sync.js', 'src/supabase-connection.js', 'src/unifilar.js', 'src/unifilar-engine.js', 'src/help.js', 'src/workspaces.js', 'src/db.js', 'src/clients.js', 'src/properties.js', 'src/jobs.js', 'src/dpms.js', 'src/srt.js', 'src/instruments.js', 'src/labor.js']) {
   assert.ok((sw.includes(`'./${file}'`) || sw.includes(`'./${file}?v=`)), `El Service Worker no precarga ${file}`);
 }
@@ -222,7 +222,7 @@ assert.match(quoteBody, /Los valores de mano de obra son orientativos y pueden v
 assert.match(quoteBody, /documentBrandMarkup\(documentSnapshot\)/, 'El presupuesto debe mostrar una única marca sin subtítulo redundante.');
 assert.doesNotMatch(jobsDocs, /DOCUMENTACIÓN TÉCNICA · ELECTRICIDAD/, 'El paquete técnico no debe duplicar el título de documentación técnica en la cabecera.');
 assert.doesNotMatch(jobsDocs, /record-reference|Registro \$\{esc\((?:e|r)\.id\)\}/, 'Los PDF no deben exponer UUID internos como registros.');
-assert.match(read('sw.js'), /sigestec-shell-v147/);
+assert.match(read('sw.js'), /sigestec-shell-v148/);
 
 // Cambio 96: configuración común de papel, orientación y márgenes en todas las salidas PDF.
 const printEngine=read('src/document-engine.js');
@@ -626,12 +626,20 @@ console.log('OK: acceso permanente, login/alta/recuperación, cierre de sesión 
   assert.equal(st.status, 'low'); near(st.expected, 194.9, 1, 'R410A detenido a 20 °C');
   assert.equal(t.staticPressure({ gas: 'R410A', ambientC: '20', measured: String(pt.satPressurePsi('R410A', 20.5)) }).status, 'ok');
   assert.ok(t.staticPressure({ gas: 'R410A', ambientC: '25', measured: '137' }).otherGases.includes('R22'), 'Avisa si la presión coincide con otro gas');
-  const w = t.workingPressures({ gas: 'R410A', returnC: '27', outdoorC: '35' });
-  assert.deepEqual(w.evap, [4, 9]); assert.deepEqual(w.cond, [45, 51]);
-  assert.equal(t.diagnoseWorking(w, { low: '90', high: '300' }).low, 'low');
+  // Cambio 144: baja en frío con la regla de campo de Juan (R22 32 + T, R410A 82 + T, R32 (82 + T) × 1,10, ±10 psi; T exterior).
+  const w = t.workingPressures({ gas: 'R410A', outdoorC: '30' });
+  assert.equal(w.rule.center, 112); assert.deepEqual(w.lowP, [102, 122]); assert.deepEqual(w.cond, [40, 46]);
+  assert.equal(t.workingPressures({ gas: 'R22', outdoorC: '30' }).rule.center, 62);
+  near(t.workingPressures({ gas: 'R32', outdoorC: '30' }).rule.center, 123.2, 0.01, 'R32 = (82 + T) × 1,10');
+  near(t.workingPressures({ gas: 'AN22 plus', outdoorC: '30' }).evap[0], t.workingPressures({ gas: 'R22', outdoorC: '30' }).evap[0], 1.5, 'AN22 plus evapora como el R22');
+  assert.equal(t.diagnoseWorking(w, { low: '90', high: '300' }).low, 'low'); assert.equal(t.diagnoseWorking(w, { low: '115' }).low, 'ok');
   const sh = t.superheatSubcooling({ gas: 'R22', lowP: String(pt.satPressurePsi('R22', 5)), suctionC: '12', highP: String(pt.satPressurePsi('R22', 45)), liquidC: '40' });
   near(sh.superheat, 7, 0.11, 'recalentamiento'); near(sh.subcooling, 5, 0.11, 'subenfriamiento'); assert.equal(sh.superheatStatus, 'ok');
-  assert.deepEqual(t.airDelta({ mode: 'cooling', returnC: '26', supplyC: '14' }), { delta: 12, range: [8, 14], status: 'ok' });
+  // Cambio 144: salto térmico en frío sin límite arriba (criterio de Juan): <8 bajo, 8–12 aceptable, >12 bueno; aviso suave si sale a menos de 6 °C.
+  assert.deepEqual(t.airDelta({ mode: 'cooling', returnC: '26', supplyC: '14' }), { delta: 12, range: [8, 12], status: 'fair', coldSupply: false });
+  assert.deepEqual(t.airDelta({ mode: 'cooling', returnC: '30', supplyC: '7' }), { delta: 23, range: [8, 12], status: 'ok', coldSupply: false });
+  assert.equal(t.airDelta({ mode: 'cooling', returnC: '28', supplyC: '5' }).coldSupply, true); assert.equal(t.airDelta({ mode: 'cooling', returnC: '26', supplyC: '20' }).status, 'low');
+  assert.doesNotMatch(read('src/refrigeration-tools.js'), /ventiladores? al máximo/); assert.match(read('src/refrigeration-tools.js'), /velocidad mínima/);
   assert.deepEqual(t.extraCharge({ lengthM: '8', prechargedM: '5', gramsPerM: '15' }), { extraM: 3, grams: 45 });
   assert.equal(t.extraCharge({ lengthM: '4', gramsPerM: '15' }).grams, 0);
   assert.doesNotMatch(read('src/refrigeration-pt.js') + read('src/refrigeration-tools.js'), /BTU/);
