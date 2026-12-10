@@ -29,7 +29,7 @@ for (const [size, file] of [[192, 'icons/icon-192.png'], [512, 'icons/icon-512.p
   assert.equal(png.subarray(0, 8).toString('hex'), '89504e470d0a1a0a', `${file} no es PNG válido`);
   assert.equal(png.readUInt32BE(16), size, `${file}: ancho incorrecto`);
   assert.equal(png.readUInt32BE(20), size, `${file}: alto incorrecto`);
-  assert.ok(manifest.icons.some(icon => icon.src === file && icon.sizes === `${size}x${size}`), `El manifiesto no referencia ${file}`);
+  assert.ok(manifest.icons.some(icon => icon.src.split("?")[0] === file && icon.sizes === `${size}x${size}`), `El manifiesto no referencia ${file}`);
 }
 
 const index = read('index.html');
@@ -41,7 +41,7 @@ assert.match(index, /icons\/icon-192\.png/);
 const sw = read('sw.js');
 assert.match(sw, /sigestec-shell-v146/);
 for (const file of ['index.html', 'styles.css', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'src/app.js', 'src/sync.js', 'src/supabase-connection.js', 'src/unifilar.js', 'src/unifilar-engine.js', 'src/help.js', 'src/workspaces.js', 'src/db.js', 'src/clients.js', 'src/properties.js', 'src/jobs.js', 'src/dpms.js', 'src/srt.js', 'src/instruments.js', 'src/labor.js']) {
-  assert.ok(sw.includes(`'./${file}'`), `El Service Worker no precarga ${file}`);
+  assert.ok((sw.includes(`'./${file}'`) || sw.includes(`'./${file}?v=`)), `El Service Worker no precarga ${file}`);
 }
 // Cambio 118: styles.css importa todas las hojas de css/ en orden y el Service Worker las precarga.
 { const cssFiles = fs.readdirSync(path.join(root, 'css')).filter(f => f.endsWith('.css')).sort(); const main = readFile('styles.css');
@@ -507,9 +507,9 @@ console.log('OK: acceso permanente, login/alta/recuperación, cierre de sesión 
 // Cambio 124 (logo): íconos de la app en icons/ y logo en la cabecera.
 {
   const manifest = JSON.parse(read('manifest.webmanifest'));
-  assert.ok(manifest.icons.some((i) => i.purpose === 'maskable' && i.src === 'icons/icon-maskable-512.png'));
-  assert.match(read('index.html'), /class="brand-mark brand-logo" src="icons\/icon-192\.png"/);
-  assert.match(read('index.html'), /apple-touch-icon" href="icons\/apple-touch-icon\.png"/);
+  assert.ok(manifest.icons.some((i) => i.purpose === 'maskable' && i.src === 'icons/icon-maskable-512.png?v=136'));
+  assert.match(read('index.html'), /class="brand-mark brand-logo" src="icons\/icon-192\.png\?v=136"/);
+  assert.match(read('index.html'), /apple-touch-icon" href="icons\/apple-touch-icon\.png\?v=136"/);
   for (const f of ['icon-192.png', 'icon-512.png', 'icon-maskable-512.png', 'apple-touch-icon.png', 'favicon-32.png']) assert.match(read('sw.js'), new RegExp(`icons/${f.replace('.', '\\.')}`));
   console.log('OK: logo de SIGESTEC en cabecera e íconos de la app (Cambio 124).');
 }
@@ -605,6 +605,39 @@ console.log('OK: acceso permanente, login/alta/recuperación, cierre de sesión 
   for (const f of ['refrigeration-shared', 'refrigeration-catalog', 'refrigeration-load', 'refrigeration-equipment']) assert.ok(read('sw.js').includes(`'./src/${f}.js'`), f);
   assert.doesNotMatch(read('src/refrigeration-load.js') + read('src/refrigeration-equipment.js') + read('src/refrigeration-catalog.js'), /BTU/);
   console.log('OK: Refrigeración completa (Cambios 132–135).');
+}
+
+// Cambio 140: calculadoras de diagnóstico de Refrigeración (tablas PT de Arkema y Chemours).
+{
+  const pt = await import(new URL('../src/refrigeration-pt.js', import.meta.url));
+  const near = (a, b, tol, msg) => assert.ok(Math.abs(a - b) <= tol, `${msg}: ${a} ≠ ${b}`);
+  near(pt.satPressurePsi('R410A', pt.PT_MIN_C + 0), 26.3, 0.01, 'R410A en el primer punto de la tabla');
+  near(pt.satPressurePsi('R410A', (40 - 32) / 1.8), 118.8, 0.01, 'R410A a 40 °F = 118,8 psig (Arkema)');
+  near(pt.satPressurePsi('R22', (100 - 32) / 1.8), 195.9, 0.01, 'R22 a 100 °F = 195,9 psig (Arkema)');
+  near(pt.satPressurePsi('R32', (70 - 32) / 1.8), 205.8, 0.01, 'R32 a 70 °F = 205,8 psig (Arkema)');
+  near(pt.satPressurePsi('R410A', 0), 101.4, 0.5, 'R410A a 0 °C');
+  near(pt.satPressurePsi('R22', 0), 57.5, 0.5, 'R22 a 0 °C');
+  near(pt.satPressurePsi('AN22 plus', 10, 'dew'), 67.8, 0.01, 'AN22 plus (ref. R417A) vapor a 50 °F');
+  near(pt.satPressurePsi('AN22 plus', 10, 'bubble'), 77.9, 0.01, 'AN22 plus (ref. R417A) líquido a 50 °F');
+  near(pt.satTempC('R410A', pt.satPressurePsi('R410A', 7.3)), 7.3, 0.01, 'De presión a temperatura y vuelta');
+  assert.equal(pt.satPressurePsi('R410A', 80), null); assert.equal(pt.satTempC('R22', 9999), null);
+  const t = await import(new URL('../src/refrigeration-tools.js', import.meta.url));
+  const st = t.staticPressure({ gas: 'R410A', ambientC: '20', measured: '130', unit: 'psi' });
+  assert.equal(st.status, 'low'); near(st.expected, 194.9, 1, 'R410A detenido a 20 °C');
+  assert.equal(t.staticPressure({ gas: 'R410A', ambientC: '20', measured: String(pt.satPressurePsi('R410A', 20.5)) }).status, 'ok');
+  assert.ok(t.staticPressure({ gas: 'R410A', ambientC: '25', measured: '137' }).otherGases.includes('R22'), 'Avisa si la presión coincide con otro gas');
+  const w = t.workingPressures({ gas: 'R410A', returnC: '27', outdoorC: '35' });
+  assert.deepEqual(w.evap, [4, 9]); assert.deepEqual(w.cond, [45, 51]);
+  assert.equal(t.diagnoseWorking(w, { low: '90', high: '300' }).low, 'low');
+  const sh = t.superheatSubcooling({ gas: 'R22', lowP: String(pt.satPressurePsi('R22', 5)), suctionC: '12', highP: String(pt.satPressurePsi('R22', 45)), liquidC: '40' });
+  near(sh.superheat, 7, 0.11, 'recalentamiento'); near(sh.subcooling, 5, 0.11, 'subenfriamiento'); assert.equal(sh.superheatStatus, 'ok');
+  assert.deepEqual(t.airDelta({ mode: 'cooling', returnC: '26', supplyC: '14' }), { delta: 12, range: [8, 14], status: 'ok' });
+  assert.deepEqual(t.extraCharge({ lengthM: '8', prechargedM: '5', gramsPerM: '15' }), { extraM: 3, grams: 45 });
+  assert.equal(t.extraCharge({ lengthM: '4', gramsPerM: '15' }).grams, 0);
+  assert.doesNotMatch(read('src/refrigeration-pt.js') + read('src/refrigeration-tools.js'), /BTU/);
+  assert.match(read('src/refrigeration-pt.js'), /forane-wall-chart-americas\.pdf/); assert.match(read('src/refrigeration-pt.js'), /k18311_ISCEON/);
+  for (const f of ['refrigeration-pt', 'refrigeration-tools']) assert.ok(read('sw.js').includes(`'./src/${f}.js'`), f);
+  console.log('OK: calculadoras de diagnóstico de Refrigeración (Cambio 140).');
 }
 
 // Cambio 141 (v0.6.27): materiales directo en el presupuesto y enlaces de presupuestos/listados/biblioteca.
