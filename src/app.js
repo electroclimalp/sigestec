@@ -20,6 +20,7 @@ import { renderProfile } from './profile.js';
 import { renderSetup, renderSettings } from './settings.js';
 import { installSyncIndicator, renderSync } from './sync-ui.js';
 import { startAutoSync } from './sync.js';
+import { renderAbout } from './about.js';
 
 // Cambio 118 (v0.6.11): app.js quedó con el arranque, la navegación y el inicio. Cuenta y acceso: account.js;
 // configuración: settings.js; respaldo: backup.js; apariencia: appearance.js; estado compartido: app-context.js.
@@ -47,7 +48,8 @@ const modules = [
   {id:'instruments', title:'Instrumentos de medición', desc:'Biblioteca personal de equipos', icon:'⌁'},
   {id:'trash', title:'Papelera', desc:'Registros eliminados: restaurar o eliminar definitivamente', icon:'⌫'},
   {id:'profile', title:'Mi perfil', desc:'Datos, logotipo, colores y cuenta', icon:'☺'},
-  {id:'settings', title:'Configuración', desc:'Oficios, apariencia, respaldo y preferencias', icon:'⚙'}
+  {id:'settings', title:'Configuración', desc:'Oficios, apariencia, respaldo y preferencias', icon:'⚙'},
+  {id:'about', title:'Acerca de', desc:'Quién hace SIGESTEC y cómo contactarlo', icon:'ⓘ'}  // Cambio 146
 ];
 
 async function init() {
@@ -56,6 +58,8 @@ async function init() {
   document.querySelector('#account-shortcut').onclick = () => navigate('account');
   document.querySelector('#settings-shortcut').onclick = () => navigate('settings');
   document.querySelector('#help-shortcut').onclick = () => navigate('help');
+  // Cambio 146: enlace «Acerca de» del pie; desde la pantalla de acceso vuelve a ella.
+  document.querySelector('#footer-about')?.addEventListener('click', () => root.querySelector('.access-gate') ? renderAbout(root, () => renderAccessGate()) : navigate('about'));
   // Cambio 143: pedir al navegador que NO borre los datos de SIGESTEC cuando le falta espacio en el disco.
   // Sin este pedido, Chrome puede vaciar los datos del sitio (base local y sesión) y la app aparece como recién instalada.
   navigator.storage?.persisted?.().then(ok => ok || navigator.storage.persist()).catch(() => {});
@@ -151,6 +155,7 @@ async function navigate(id) {
   if (id === 'account' || id === 'profile') return renderProfile();
   if (id === 'platform-admin') return renderPlatformAdmin();
   if (id === 'trash') return renderTrash(root, renderHome);
+  if (id === 'about') return renderAbout(root, renderHome);  // Cambio 146
   if (id === 'help') return renderHelp(root,renderHome,{startTour:()=>showWelcomeTour(root,null,{force:true})});
   if (id === 'instruments') return renderInstruments(root, renderHome);
   if (id === 'labor') return renderLabor(root, renderHome,{tradeId:app.workspaceConfig.currentTrade});
@@ -180,6 +185,7 @@ function currentArea() {
   if (/instrument/.test(allText)) return 'instruments';
   if (/configuración|preferencias/.test(allText)) return 'settings';
   if (/papelera/.test(allText)) return 'trash';
+  if (/acerca de/.test(allText)) return 'about';
   return 'home';
 }
 function installSectionNavigation() {
