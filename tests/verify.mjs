@@ -33,13 +33,13 @@ for (const [size, file] of [[192, 'icons/icon-192.png'], [512, 'icons/icon-512.p
 }
 
 const index = read('index.html');
-assert.match(index, /v0\.6\.28/);
+assert.match(index, /v0\.6\.29/);
 assert.doesNotMatch(index, /id="business-logo"/, 'El logo de empresa no debe duplicarse en la cabecera SIGESTEC.');
 assert.match(index, /rel="manifest" href="manifest\.webmanifest"/);
 assert.match(index, /icons\/icon-192\.png/);
 
 const sw = read('sw.js');
-assert.match(sw, /sigestec-shell-v149/);
+assert.match(sw, /sigestec-shell-v150/);
 for (const file of ['index.html', 'styles.css', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'src/app.js', 'src/sync.js', 'src/supabase-connection.js', 'src/unifilar.js', 'src/unifilar-engine.js', 'src/help.js', 'src/workspaces.js', 'src/db.js', 'src/clients.js', 'src/properties.js', 'src/jobs.js', 'src/dpms.js', 'src/srt.js', 'src/instruments.js', 'src/labor.js']) {
   assert.ok((sw.includes(`'./${file}'`) || sw.includes(`'./${file}?v=`)), `El Service Worker no precarga ${file}`);
 }
@@ -222,7 +222,7 @@ assert.match(quoteBody, /Los valores de mano de obra son orientativos y pueden v
 assert.match(quoteBody, /documentBrandMarkup\(documentSnapshot\)/, 'El presupuesto debe mostrar una única marca sin subtítulo redundante.');
 assert.doesNotMatch(jobsDocs, /DOCUMENTACIÓN TÉCNICA · ELECTRICIDAD/, 'El paquete técnico no debe duplicar el título de documentación técnica en la cabecera.');
 assert.doesNotMatch(jobsDocs, /record-reference|Registro \$\{esc\((?:e|r)\.id\)\}/, 'Los PDF no deben exponer UUID internos como registros.');
-assert.match(read('sw.js'), /sigestec-shell-v149/);
+assert.match(read('sw.js'), /sigestec-shell-v150/);
 
 // Cambio 96: configuración común de papel, orientación y márgenes en todas las salidas PDF.
 const printEngine=read('src/document-engine.js');
@@ -308,7 +308,7 @@ assert.match(change89App, /validateBackupStructure/);
 assert.match(change89App, /previo-restauracion/);
 assert.match(change89App, /checkDataIntegrity/);
 assert.match(change89App, /formatVersion===1/);
-assert.match(index, /application-version\" content=\"0\.6\.28/);
+assert.match(index, /application-version\" content=\"0\.6\.29/);
 console.log('OK: respaldo SHA-256, validación previa, compatibilidad v1 y revisión de integridad.');
 
 const hardening = read('supabase/migrations/20261201000200_sigestec_rls_hardening.sql');
@@ -681,4 +681,16 @@ console.log('OK: almacenamiento persistente y sincronización automática (Cambi
   assert.doesNotMatch(read('src/refrigeration-error-codes.js') + read('src/refrigeration-error-codes-data.js'), /BTU/);
   for (const f of ['refrigeration-error-codes', 'refrigeration-error-codes-data']) assert.ok(read('sw.js').includes(`'./src/${f}.js'`), f);
   console.log('OK: gas del equipo y códigos de error por marca (Cambio 145).');
+}
+
+// Cambio 146 (v0.6.29): sección «Acerca de».
+{
+  const about = read('src/about.js');
+  assert.match(about, /SIGESTEC empezó como una planilla de Excel\./); assert.match(about, /Soy Juan Pablo Roig, de Electroclima\./);
+  assert.match(about, /ninguna herramienta reemplaza el criterio del técnico\./); assert.match(about, /privacidad\.html/);
+  assert.match(about, /instagram\.com\/electroclimalp\//); assert.match(about, /electroclimalaplata@gmail\.com/);
+  assert.match(read('src/app.js'), /id === 'about'/); assert.match(read('src/account.js'), /id="access-about"/); assert.match(read('index.html'), /id="footer-about"/);
+  for (const f of ['./src/about.js', './css/11-acerca-de.css', './icons/juan-pablo-roig.webp?v=146']) assert.ok(read('sw.js').includes(`'${f}'`), f);
+  assert.match(read('styles.css'), /11-acerca-de\.css/);
+  console.log('OK: sección Acerca de (Cambio 146).');
 }

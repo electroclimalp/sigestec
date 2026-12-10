@@ -75,7 +75,7 @@ export async function renderAccessGate(notice='') {
   <div class="access-actions">${googleButtonHtml('access-google')}<button class="primary access-wide" id="access-create">Crear cuenta con correo</button><button class="secondary access-wide" id="access-login">Iniciar sesión con correo</button></div>
   <div class="access-separator"><span>O TAMBIÉN</span></div><button class="secondary access-wide" id="access-guest">Ingresar como invitado</button>
   <p class="access-warning"><strong>Modo invitado:</strong> tus datos quedarán guardados localmente en este dispositivo. No se sincronizarán con otros equipos. Activá y conservá copias de seguridad locales para evitar perder información.</p>
-  <div id="access-form-area" hidden></div><p class="access-footnote">Crear una cuenta es opcional. Si elegís registrarte, deberás verificar tu correo electrónico antes de utilizar la cuenta. ${privacyLinkHtml('link')}</p></div></section>`;
+  <div id="access-form-area" hidden></div><p class="access-footnote">Crear una cuenta es opcional. Si elegís registrarte, deberás verificar tu correo electrónico antes de utilizar la cuenta. ${privacyLinkHtml('link')} · <button type="button" class="access-about" id="access-about">Acerca de SIGESTEC</button></p></div></section>`;
   const area=root.querySelector('#access-form-area');
   const renderForm=(mode)=>{
     area.hidden=false;
@@ -96,6 +96,7 @@ export async function renderAccessGate(notice='') {
   root.querySelector('#access-create').onclick=()=>renderForm('signup');
   root.querySelector('#access-login').onclick=()=>renderForm('login');
   root.querySelector('#access-guest').onclick=async()=>{await put('settings',{key:'access-mode',value:'guest'});await afterAccess();};
+  root.querySelector('#access-about').onclick=()=>import('./about.js').then(m=>m.renderAbout(root,()=>renderAccessGate()));  // Cambio 146
 }
 // Cambio 118: «Cuenta y acceso» es una sección de Mi perfil. Dibuja el estado de la cuenta dentro de `panel`;
 // rerender(notice) vuelve a dibujar el perfil completo (por ejemplo después de cerrar sesión).
