@@ -97,6 +97,8 @@ srv.listen(0, async () => {
   await page.click('#ml-save'); await page.waitForTimeout(600);
   const ml = (await allOf('material_lists'))[0];
   check('listado: Guardar lo guarda y borra la copia', ml?.title === 'Materiales TS cocina' && ml.items.length === 1 && (await keys('form-autosave:material-list:')).length === 0);
+  // Cambio 141: guardar ya no saca del listado; se vuelve a «Mis listados» con Atrás.
+  await page.click("[data-nav-back]"); await page.waitForSelector("[data-open-list]");
   await page.click(`[data-open-list="${ml.id}"]`); await page.waitForSelector('#ml-title'); await page.fill('#ml-title', 'Otro nombre'); await page.waitForTimeout(900);
   dialogs = []; await page.evaluate(() => document.querySelector('#back-lists').click()); await page.waitForTimeout(400); // el botón está oculto por la navegación general; se prueba su acción
   check('listado: volver con cambios pide confirmación (salir sin guardar) y no toca lo guardado', dialogs.some(d => /Salir sin guardar/.test(d)) && (await db('material_lists', ml.id)).title === 'Materiales TS cocina' && (await keys('form-autosave:material-list:')).length === 0, JSON.stringify({ dialogs, t: (await db('material_lists', ml.id)).title, k: await keys('form-autosave:material-list:') }));

@@ -33,13 +33,13 @@ for (const [size, file] of [[192, 'icons/icon-192.png'], [512, 'icons/icon-512.p
 }
 
 const index = read('index.html');
-assert.match(index, /v0\.6\.26/);
+assert.match(index, /v0\.6\.27/);
 assert.doesNotMatch(index, /id="business-logo"/, 'El logo de empresa no debe duplicarse en la cabecera SIGESTEC.');
 assert.match(index, /rel="manifest" href="manifest\.webmanifest"/);
 assert.match(index, /icons\/icon-192\.png/);
 
 const sw = read('sw.js');
-assert.match(sw, /sigestec-shell-v145/);
+assert.match(sw, /sigestec-shell-v146/);
 for (const file of ['index.html', 'styles.css', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'src/app.js', 'src/sync.js', 'src/supabase-connection.js', 'src/unifilar.js', 'src/unifilar-engine.js', 'src/help.js', 'src/workspaces.js', 'src/db.js', 'src/clients.js', 'src/properties.js', 'src/jobs.js', 'src/dpms.js', 'src/srt.js', 'src/instruments.js', 'src/labor.js']) {
   assert.ok((sw.includes(`'./${file}'`) || sw.includes(`'./${file}?v=`)), `El Service Worker no precarga ${file}`);
 }
@@ -161,7 +161,7 @@ assert.match(brandModule, /alpha < 0\.18/, 'Debe ignorar píxeles transparentes.
 assert.match(brandModule, /neutralPenalty/, 'Debe reducir la influencia de fondos neutros en logos cromáticos.');
 
 const labor = read('src/labor.js');
-assert.match(labor, /<\/section><\/section>`:\(TRADE_SOURCES_NOTE\[activeTradeId\]\?.*?:''\)}\s*<aside/s, 'La sección de referencias debe cerrar su condición antes del panel del presupuesto.');
+assert.match(labor, /<\/section><\/section>`:\(TRADE_SOURCES_NOTE\[activeTradeId\]\?.*?:''\)\+'<\/section>'}\s*<aside/s, 'La sección de referencias debe cerrar su condición antes del panel del presupuesto.');
 assert.match(labor, /function printQuote\(q,region,clients,properties,jobs=\[\],tradeId='electricity'\)/, 'La impresión debe recibir el oficio sin depender del ámbito de renderLabor.');
 assert.match(labor, /const isElectricity=activeTrade==='electricity'/, 'La impresión debe determinar su oficio dentro de su propio ámbito.');
 
@@ -222,7 +222,7 @@ assert.match(quoteBody, /Los valores de mano de obra son orientativos y pueden v
 assert.match(quoteBody, /documentBrandMarkup\(documentSnapshot\)/, 'El presupuesto debe mostrar una única marca sin subtítulo redundante.');
 assert.doesNotMatch(jobsDocs, /DOCUMENTACIÓN TÉCNICA · ELECTRICIDAD/, 'El paquete técnico no debe duplicar el título de documentación técnica en la cabecera.');
 assert.doesNotMatch(jobsDocs, /record-reference|Registro \$\{esc\((?:e|r)\.id\)\}/, 'Los PDF no deben exponer UUID internos como registros.');
-assert.match(read('sw.js'), /sigestec-shell-v145/);
+assert.match(read('sw.js'), /sigestec-shell-v146/);
 
 // Cambio 96: configuración común de papel, orientación y márgenes en todas las salidas PDF.
 const printEngine=read('src/document-engine.js');
@@ -308,7 +308,7 @@ assert.match(change89App, /validateBackupStructure/);
 assert.match(change89App, /previo-restauracion/);
 assert.match(change89App, /checkDataIntegrity/);
 assert.match(change89App, /formatVersion===1/);
-assert.match(index, /application-version\" content=\"0\.6\.26/);
+assert.match(index, /application-version\" content=\"0\.6\.27/);
 console.log('OK: respaldo SHA-256, validación previa, compatibilidad v1 y revisión de integridad.');
 
 const hardening = read('supabase/migrations/20261201000200_sigestec_rls_hardening.sql');
@@ -638,4 +638,15 @@ console.log('OK: acceso permanente, login/alta/recuperación, cierre de sesión 
   assert.match(read('src/refrigeration-pt.js'), /forane-wall-chart-americas\.pdf/); assert.match(read('src/refrigeration-pt.js'), /k18311_ISCEON/);
   for (const f of ['refrigeration-pt', 'refrigeration-tools']) assert.ok(read('sw.js').includes(`'./src/${f}.js'`), f);
   console.log('OK: calculadoras de diagnóstico de Refrigeración (Cambio 140).');
+}
+
+// Cambio 141 (v0.6.27): materiales directo en el presupuesto y enlaces de presupuestos/listados/biblioteca.
+{
+  const labor = read('src/labor.js'), ui = read('src/labor-materials-ui.js');
+  assert.match(labor, /mountQuoteMaterialPicker/); assert.match(labor, /id="quote-add-material"/);
+  assert.match(labor, /\+'<\/section>'\}/, 'el catálogo de los otros oficios cierra su sección (el presupuesto no queda adentro)');
+  assert.match(labor, /initialQuote\?recordTrade\(initialQuote\)/, 'abrir un presupuesto desde el cliente respeta su oficio');
+  assert.doesNotMatch(labor, /alert\('Presupuesto guardado\.'\)/); assert.doesNotMatch(ui, /showMaterialLists\(\)\};\s*root\.querySelector\('#ml-pdf'\)/);
+  assert.doesNotMatch(ui, /Guardá primero el listado/); assert.match(ui, /data-mat-quote/);
+  console.log('OK: materiales directo en el presupuesto (Cambio 141).');
 }

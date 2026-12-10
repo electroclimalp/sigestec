@@ -7,3 +7,10 @@ export const normSearch = value => String(value??'').normalize('NFD').replace(/[
 export const canonicalLaborTrade = id => ({air_conditioning:'refrigeration',masonry:'construction'}[id]||id||'electricity');
 export const laborTradeLabel = id => ({electricity:'Electricidad',refrigeration:'Refrigeración',plumbing:'Plomería',gas:'Gas',construction:'Construcción'}[canonicalLaborTrade(id)]||'Otro oficio');
 export const recordTrade = record => canonicalLaborTrade(record?.tradeId || 'electricity');
+// Cambio 141: aviso breve que no bloquea la pantalla ni la cambia (reemplaza a los alert de «guardado»).
+export const flash = message => {
+ let el = document.getElementById('sg-flash');
+ if (!el) { el = document.createElement('div'); el.id = 'sg-flash'; el.className = 'sg-flash'; el.setAttribute('role', 'status'); el.setAttribute('aria-live', 'polite'); document.body.appendChild(el); }
+ el.textContent = message; el.classList.add('show');
+ clearTimeout(el._timer); el._timer = setTimeout(() => el.classList.remove('show'), 2800);
+};
