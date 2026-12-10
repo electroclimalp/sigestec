@@ -15,7 +15,7 @@ import { app, safe, initials } from './app-context.js';
 import { applyAppearance } from './appearance.js';
 import { runScheduledBackup } from './backup.js';
 import { startCloudBackupSchedule } from './cloud-backup.js';
-import { renderAccessGate, renderPlatformAdmin } from './account.js';
+import { renderAccessGate, renderPlatformAdmin, restoreFromAccount } from './account.js';
 import { renderProfile } from './profile.js';
 import { renderSetup, renderSettings } from './settings.js';
 import { installSyncIndicator, renderSync } from './sync-ui.js';
@@ -64,7 +64,7 @@ async function init() {
   }
   const savedConnection = await get('sync_state','connection');
   if (!savedConnection?.value) await put('sync_state',{key:'connection',value:DEFAULT_SUPABASE_CONFIG});
-  const identity = await get('settings', 'identity');
+  let identity = await get('settings', 'identity');
   const accessMode = await get('settings','access-mode');
   const appearance = await get('settings', 'appearance');
   const workspaceRecord = await get('settings','workspaces');
@@ -85,6 +85,8 @@ async function init() {
   const oauth = await completeOAuthRedirect().catch(error => ({ error: error.message }));
   if (oauth) { cleanOAuthParams(); if (oauth.signedIn) await put('settings',{key:'access-mode',value:'account'}); }
   const user = await getCurrentUser().catch(()=>null);
+  // Cambio 142: sesión iniciada en un equipo vacío (por ejemplo, al volver de Google): se traen los datos de la cuenta.
+  if (user && !identity?.value?.completed && !oauth?.error && (await restoreFromAccount())?.linked) identity = await get('settings', 'identity');
   app.platformAccess = user ? await getPlatformAccess().catch(()=>null) : null;
   app.currentUser = user; await updateAccountButton(identity?.value || {}, user);
   if (oauth?.error) {

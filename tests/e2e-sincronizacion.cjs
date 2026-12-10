@@ -42,7 +42,7 @@ async function routeSupabase(ctx, dev) {
     if (u.pathname === '/auth/v1/user') return json(200, user);
     if (u.pathname === '/auth/v1/logout') return r.fulfill({ status: 204, body: '' });
     if (/get_my_platform_access/.test(u.pathname)) return json(200, null);
-    if (u.pathname === '/rest/v1/workspace_members') return json(200, server.workspaces.map(w => ({ workspace_id: w.id, role: 'owner', workspaces: w })));
+    if (u.pathname === '/rest/v1/workspace_members') return json(200, (server.hideWorkspaces ? [] : server.workspaces).map(w => ({ workspace_id: w.id, role: 'owner', workspaces: w })));
     if (u.pathname === '/rest/v1/workspaces' && req.method() === 'POST') {
       // Como el Supabase real: con return=representation la política de lectura rechaza la fila recién creada.
       if (/return=representation/.test(req.headers()['prefer'] || '')) return json(403, { code: '42501', message: 'new row violates row-level security policy for table "workspaces"' });
@@ -72,7 +72,7 @@ srv.listen(0, async () => {
   const url = `http://localhost:${srv.address().port}/`;
   const browser = await chromium.launch();
   const errors = [];
-  async function device(name) {
+  async function device(name, { expectSetup = true } = {}) {
     const ctx = await browser.newContext({ serviceWorkers: 'block', viewport: { width: 1280, height: 900 } });
     const dev = { name, ctx, offline: false };
     await routeSupabase(ctx, dev);
@@ -82,7 +82,8 @@ srv.listen(0, async () => {
     page.on('dialog', d => d.accept());
     await page.goto(url); await page.waitForSelector('#access-login');
     await page.click('#access-login'); await page.fill('#access-auth-form [name=email]', user.email); await page.fill('#access-auth-form [name=password]', 'clave-segura'); await page.click('#access-auth-form [type=submit]');
-    await page.waitForSelector('#setup-form', { timeout: 10000 }); await page.fill('#setup-form [name=name]', `Juan ${name}`); await page.click('#setup-form button[type=submit]'); await page.waitForTimeout(600);
+    if (!expectSetup) { await page.waitForFunction(() => !/Trayendo tus datos/.test(document.querySelector('#app')?.textContent || '') && (document.querySelector('#setup-form') || document.querySelector('.module-grid,.home-grid,[data-module]')), null, { timeout: 15000 }); await page.waitForTimeout(800); dev.sawSetup = !!(await page.$('#setup-form')); }
+    else { await page.waitForSelector('#setup-form', { timeout: 10000 }); await page.fill('#setup-form [name=name]', `Juan ${name}`); await page.click('#setup-form button[type=submit]'); await page.waitForTimeout(600); }
     await page.evaluate(() => document.querySelectorAll('.modal-overlay,.overlay,[class*="tour"]').forEach(n => n.remove()));
     return dev;
   }
@@ -109,7 +110,8 @@ srv.listen(0, async () => {
     check('A: las demás claves de configuración no viajan', !remote('settings', 'identity-test-local'));
     check('A: la cabecera dice «Sincronizado»', /Sincronizado/.test(await A.page.textContent('#connection-state')));
 
-    const B = await device('B');
+    // B se instala antes de ver el espacio de la cuenta (como invitado): completa su propio perfil (escenario del Cambio 129).
+    server.hideWorkspaces = true; const B = await device('B'); server.hideWorkspaces = false;
     await put(B, 'clients', client('c2', 'Beto'));
     await put(B, 'settings', { key: 'identity', value: { ...(await get(B, 'settings', 'identity')).value, phone: '2944-B' } });
     await ev(B, async () => { const { syncProfileCardHtml } = await import('/src/sync-ui.js'); return syncProfileCardHtml(); });
@@ -307,6 +309,18 @@ srv.listen(0, async () => {
     for (const c of restoreConf) await ev(A, async id => (await import('/src/sync.js')).resolveConflict(id, 'remote'), (await ev(A, async () => (await (await import('/src/sync.js')).listConflicts()).map(x => x.id)))[0]);
     await A.page.waitForTimeout(800);
     check('«Mantener la de la cuenta» deja el dato nuevo', (await get(A, 'clients', 'c2')).phone === 'NUEVO-B');
+
+    // Cambio 142: equipo vacío (instalación nueva o navegador sin datos) que inicia sesión: se vincula solo y trae todo,
+    // sin pedir «Mi perfil» de nuevo y sin conflictos.
+    const C = await device('C', { expectSetup: false });
+    await C.page.waitForTimeout(1500);
+    const sC = await status(C); const idC = (await get(C, 'settings', 'identity'))?.value; const cC = await allOf(C, 'clients');
+    check('Cambio 142 · C (equipo vacío): al iniciar sesión NO pide «Mi perfil» y queda sincronizado solo', !C.sawSetup && sC.enabled && sC.conflicts === 0, JSON.stringify({ saw: C.sawSetup, sC }));
+    check('Cambio 142 · C: trae el perfil y los clientes de la cuenta', idC?.completed === true && idC?.name === 'Juan A' && cC.some(c => c.id === 'c1') && cC.some(c => c.id === 'c2'), JSON.stringify({ idC, n: cC.length }));
+    check('Cambio 142 · C: la pantalla de inicio muestra el nombre de la cuenta', /Juan A/.test(await C.page.textContent('body')));
+    await put(C, 'clients', client('c42', 'Desde C')); await sync(C); await sync(A);
+    check('Cambio 142 · lo que se carga en C llega a A', !!(await get(A, 'clients', 'c42')));
+    await C.ctx.close();
 
     // Cambio 124: oficios activos distintos al vincular → se juntan, sin conflicto.
     const wsUnion = await ev(A, async () => { const { unionWorkspaces } = await import('/src/sync-entities.js'); return unionWorkspaces({ key: 'workspaces', value: { activeTrades: ['electricity', 'gas'], currentTrade: 'gas' } }, { key: 'workspaces', value: { activeTrades: ['electricity', 'refrigeration'] } }); });

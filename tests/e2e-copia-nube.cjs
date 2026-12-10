@@ -89,7 +89,10 @@ srv.listen(0, async () => {
     page.on('dialog', d => d.accept());
     await page.goto(url); await page.waitForSelector('#access-login');
     await page.click('#access-login'); await page.fill('#access-auth-form [name=email]', user.email); await page.fill('#access-auth-form [name=password]', 'clave-segura'); await page.click('#access-auth-form [type=submit]');
-    await page.waitForSelector('#setup-form', { timeout: 10000 }); await page.fill('#setup-form [name=name]', `Juan ${name}`); await page.click('#setup-form button[type=submit]'); await page.waitForTimeout(600);
+    // Cambio 142: si la cuenta ya tiene datos, el equipo vacío se vincula solo y no pide «Mi perfil».
+    await page.waitForFunction(() => !/Trayendo tus datos/.test(document.querySelector('#app')?.textContent || '') && (document.querySelector('#setup-form') || document.querySelector('[data-module]')), null, { timeout: 15000 });
+    if (await page.$('#setup-form')) { await page.fill('#setup-form [name=name]', `Juan ${name}`); await page.click('#setup-form button[type=submit]'); }
+    await page.waitForTimeout(600);
     await page.evaluate(() => document.querySelectorAll('.modal-overlay,.overlay,[class*="tour"]').forEach(n => n.remove()));
     return dev;
   }
@@ -115,7 +118,8 @@ srv.listen(0, async () => {
     const stored = [...server.blobMeta.entries()].find(([k]) => k.includes('/copias/'));
     check('la copia va comprimida a la carpeta privada del espacio (<espacio>/copias/)', stored && stored[1].type === 'application/gzip' && stored[0].startsWith(server.workspaces[0].id + '/copias/'), JSON.stringify(stored));
     check('volver a abrir no hace otra copia hasta que corresponda', (await due(A)).skipped === 'no corresponde' && (await listCopies(A)).length === 1);
-    const B = await device('B'); await enable(B);
+    const B = await device('B');  // Cambio 142: se vincula solo al iniciar sesión (la cuenta ya tiene su espacio)
+    check('el segundo equipo queda sincronizado solo al iniciar sesión', (await ev(B, async () => (await (await import('/src/sync.js')).getSyncStatus()).enabled)));
     check('otro equipo de la misma cuenta no duplica la copia del período', (await due(B)).skipped === 'no corresponde' && (await listCopies(B)).length === 1);
     for (let i = 0; i < 6; i++) await ev(A, async () => (await import('/src/cloud-backup.js')).makeCloudBackup());
     check('se conservan solo las últimas 5 copias', (await listCopies(A)).length === 5 && server.deletes > 0);
