@@ -5,7 +5,7 @@
 import { all, put } from './db.js';
 import { moveToTrash } from './trash-ui.js';
 import { esc, STORE } from './refrigeration-shared.js';
-import { ERROR_CODE_BRANDS, BRANDS_PENDING, ERROR_CODES_CHECKED, findBrand, findPendingBrand, searchCodes } from './refrigeration-error-codes-data.js';
+import { ERROR_CODE_BRANDS, BRANDS_PENDING, TRUST_LEVELS, ERROR_CODES_CHECKED, findBrand, findPendingBrand, searchCodes } from './refrigeration-error-codes-data.js';
 
 export { findBrand };
 const OWN = 'own';
@@ -18,14 +18,15 @@ export async function renderErrorCodes(root, back = () => {}, { brand = '' } = {
   let ownBrand = verified ? '' : (pending?.name || String(brand || '').trim());
   let own = (await all(STORE)).filter(r => r.kind === 'error-code');
 
-  root.innerHTML = `<div class="page-heading"><div><p class="eyebrow">REFRIGERACIÓN · CONSULTA</p><h1>Códigos de error por marca</h1><p class="muted">Tomados de manuales y páginas oficiales de cada fabricante. Revisado en ${esc(ERROR_CODES_CHECKED)}.</p></div><button class="secondary" id="back-error-codes">← Volver</button></div>
+  root.innerHTML = `<div class="page-heading"><div><p class="eyebrow">REFRIGERACIÓN · CONSULTA</p><h1>Códigos de error por marca</h1><p class="muted">Cada marca muestra de dónde salen los códigos y qué tan confiables son. Revisado en ${esc(ERROR_CODES_CHECKED)}.</p></div><button class="secondary" id="back-error-codes">← Volver</button></div>
   <section class="panel rf-codes-warning"><strong>Importante:</strong> los códigos pueden cambiar según el modelo y el año del equipo. Usalos como guía rápida: <b>siempre manda el manual de service del modelo</b>. Antes de cambiar una placa o un compresor, verificá con el instrumento.</section>
   <section class="panel">
-    <div class="rf-brand-chips" role="tablist">${ERROR_CODE_BRANDS.map(b => `<button type="button" class="rf-chip" data-brand="${b.id}">${esc(b.name)}</button>`).join('')}<button type="button" class="rf-chip" data-brand="${OWN}">Otra marca · mis códigos</button></div>
+    <div class="rf-brand-chips" role="tablist">${ERROR_CODE_BRANDS.map(b => `<button type="button" class="rf-chip rf-chip-${b.trust}" data-brand="${b.id}" title="${esc(TRUST_LEVELS[b.trust].label)}">${esc(b.name)}</button>`).join('')}<button type="button" class="rf-chip" data-brand="${OWN}">Otra marca · mis códigos</button></div>
+    <p class="rf-trust-legend">${Object.entries(TRUST_LEVELS).map(([k, t]) => `<span><i class="rf-dot rf-dot-${k}"></i><b>${esc(t.label)}:</b> ${esc(t.hint)}</span>`).join('')}</p>
     <div class="list-toolbar"><input id="error-code-search" type="search" placeholder="Buscar código (ej. E1, CH05, U4) o palabra (ej. sensor, comunicación)…"><span class="count-label" id="error-code-count"></span></div>
     <div id="error-code-body"></div>
   </section>
-  <section class="panel"><h2>Marcas que todavía no están</h2><p class="muted">Son marcas comunes en Argentina, pero no encontramos documentación del fabricante confiable. Preferimos no cargar tablas de sitios de terceros. Si tenés el manual, cargá los códigos en «Otra marca · mis códigos» y quedan guardados en tu cuenta.</p>
+  <section class="panel"><h2>Marcas que todavía no están</h2><p class="muted">No encontramos una tabla de códigos que se pueda verificar. Si tenés el manual, cargá los códigos en «Otra marca · mis códigos» y quedan guardados en tu cuenta.</p>
     <ul class="rf-pending">${BRANDS_PENDING.map(b => `<li><b>${esc(b.name)}:</b> ${esc(b.why)}</li>`).join('')}</ul></section>`;
   root.querySelector('#back-error-codes').onclick = back;
   const body = root.querySelector('#error-code-body'), search = root.querySelector('#error-code-search'), count = root.querySelector('#error-code-count');
@@ -82,9 +83,11 @@ export async function renderErrorCodes(root, back = () => {}, { brand = '' } = {
     const mineHere = own.filter(r => norm(r.brand) === norm(b.name)).map(r => ({ ...r, level: 'falla' }));
     const list = searchCodes(b.codes, q), extra = searchCodes(mineHere, q);
     count.textContent = `${list.length + extra.length} ${list.length + extra.length === 1 ? 'código' : 'códigos'}`;
-    body.innerHTML = `<p class="rf-codes-note">${esc(b.note)}</p>${codeTable(list)}
+    const trust = TRUST_LEVELS[b.trust];
+    body.innerHTML = `<p class="rf-trust-line"><span class="rf-trust rf-trust-${b.trust}">${esc(trust.label)}</span>${b.models ? ` <span class="muted">Modelos: ${esc(b.models)}</span>` : ''}</p>
+      <p class="rf-codes-note">${esc(b.note)}</p>${codeTable(list)}
       ${mineHere.length ? `<h3>Mis códigos de ${esc(b.name)}</h3>${extra.length ? codeTable(extra, { owned: true }) : '<p class="muted">Ninguno coincide con la búsqueda.</p>'}` : ''}
-      <details class="rf-sources"><summary>Fuentes (${b.sources.length})</summary><ul>${b.sources.map(s => `<li><a href="${esc(s.url)}" target="_blank" rel="noopener noreferrer">${esc(s.title)}</a></li>`).join('')}</ul></details>
+      <details class="rf-sources" ${b.trust === 'oficial' ? '' : 'open'}><summary>Fuentes (${b.sources.length})</summary><ul>${b.sources.map(s => `<li><a href="${esc(s.url)}" target="_blank" rel="noopener noreferrer">${esc(s.title)}</a></li>`).join('')}</ul></details>
       <p class="muted">¿Falta un código de ${esc(b.name)}? Cargalo desde el manual en «Otra marca · mis códigos» con la marca ${esc(b.name)} y aparece acá abajo.</p>`;
     bindOwn();
   };

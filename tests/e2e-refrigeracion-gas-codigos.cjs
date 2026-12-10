@@ -61,24 +61,35 @@ srv.listen(0, async () => {
     check('Midea: código nuevo y viejo (EC · EL 0C fuga)', /EC · EL 0C/.test(await text('#error-code-body')) && /fuga/.test(await text('#error-code-body')));
     await page.click('[data-brand=lg]'); await page.fill('#error-code-search', 'refrigerante'); await page.waitForTimeout(150);
     check('LG: búsqueda por palabra (CH38 poco refrigerante)', /CH38/.test(await text('#error-code-body')));
-    check('lista de marcas que quedaron afuera (BGH, Surrey, Philco…)', /BGH/.test(await text('.rf-pending')) && /Surrey/.test(await text('.rf-pending')) && /Philco/.test(await text('.rf-pending')));
+    check('marcas que quedaron afuera: solo Electra, con el motivo', /Electra/.test(await text('.rf-pending')) && !/BGH/.test(await text('.rf-pending')));
+    await page.fill('#error-code-search', ''); await page.click('[data-brand=bgh-inverter]'); await page.waitForTimeout(150);
+    check('BGH Silent Air Inverter: oficial, con modelos y EC', /Oficial/.test(await text('.rf-trust')) && /BSI35WCCR/.test(await text('#error-code-body')) && /EC/.test(await text('#error-code-body')));
+    await page.click('[data-brand=surrey-carrier]'); await page.waitForTimeout(150);
+    check('Surrey y Carrier: OEM compartido con fuentes abiertas', /OEM compartido/.test(await text('.rf-trust')) && await page.$eval('.rf-sources', d => d.open) && /surrey\.com\.ar/.test(await page.$eval('.rf-sources', n => n.innerHTML)));
+    await page.click('[data-brand=hisense]'); await page.fill('#error-code-search', '36'); await page.waitForTimeout(150);
+    check('Hisense: servicio técnico / comunidad, código 36 comunicación', /comunidad/.test(await text('.rf-trust')) && /comunicación/.test(await text('#error-code-body')));
+    check('leyenda de niveles de confianza', /Oficial/.test(await text('.rf-trust-legend')) && /OEM compartido/.test(await text('.rf-trust-legend')));
     // Mis códigos (marca no verificada)
     await page.fill('#error-code-search', ''); await page.click('[data-brand=own]'); await page.waitForSelector('#own-code-form');
-    await page.fill('#own-code-form [name=brand]', 'BGH'); await page.fill('#own-code-form [name=code]', 'E9'); await page.fill('#own-code-form [name=meaning]', 'Prueba desde el manual'); await page.fill('#own-code-form [name=source]', 'Manual BGH de prueba');
+    await page.fill('#own-code-form [name=brand]', 'Electra'); await page.fill('#own-code-form [name=code]', 'E9'); await page.fill('#own-code-form [name=meaning]', 'Prueba desde el manual'); await page.fill('#own-code-form [name=source]', 'Manual Electra de prueba');
     await page.click('#own-code-form button[type=submit]'); await page.waitForTimeout(300);
     body = await text('#error-code-body');
-    check('mis códigos: se guarda y muestra con su fuente', /E9/.test(body) && /Prueba desde el manual/.test(body) && /Manual BGH de prueba/.test(body) && /BGH: No encontramos/.test(body), body.slice(0, 300));
+    check('mis códigos: se guarda y muestra con su fuente', /E9/.test(body) && /Prueba desde el manual/.test(body) && /Manual Electra de prueba/.test(body) && /Electra: El manual/.test(body), body.slice(0, 300));
     const saved = await page.evaluate(async () => (await (await import('/src/db.js')).all('refrigeration_records')).filter(r => r.kind === 'error-code'));
-    check('mis códigos: guardado en refrigeration_records (se sincroniza y va al respaldo)', saved.length === 1 && saved[0].brand === 'BGH' && saved[0].tradeId === 'refrigeration');
+    check('mis códigos: guardado en refrigeration_records (se sincroniza y va al respaldo)', saved.length === 1 && saved[0].brand === 'Electra' && saved[0].tradeId === 'refrigeration');
     await page.click('[data-own-delete]'); await page.waitForTimeout(400);
     const left = await page.evaluate(async () => (await (await import('/src/db.js')).all('refrigeration_records')).filter(r => r.kind === 'error-code').length);
-    check('mis códigos: quitar manda a la papelera', left === 0 && /código E9 de BGH/.test(lastDialog), lastDialog);
+    check('mis códigos: quitar manda a la papelera', left === 0 && /código E9 de Electra/.test(lastDialog), lastDialog);
     // Equipo de marca no verificada abre en «mis códigos» con el aviso
-    await page.evaluate(async () => { const { put } = await import('/src/db.js'); await put('refrigeration_records', { id: 'eq-bgh', kind: 'equipment', tradeId: 'refrigeration', clientId: 'c1', brand: 'BGH', refrigerant: 'R22', type: 'Split', updatedAt: new Date().toISOString() }); });
+    await page.evaluate(async () => { const { put } = await import('/src/db.js'); await put('refrigeration_records', { id: 'eq-bgh', kind: 'equipment', tradeId: 'refrigeration', clientId: 'c1', brand: 'Electra', refrigerant: 'R22', type: 'Split', updatedAt: new Date().toISOString() }); });
     await nav('refrigeration'); await page.click('#open-equipment'); await page.waitForSelector('[data-open-equipment="eq-bgh"]'); await page.click('[data-open-equipment="eq-bgh"]'); await page.waitForSelector('#equipment-error-codes');
     check('equipo viejo sin carga cargada: avisa que falta la carga de fábrica', /Falta la carga de fábrica/.test(await text('.rf-gas-box')) && /R22/.test(await text('.rf-gas-box')));
     await page.click('#equipment-error-codes'); await page.waitForSelector('#own-code-form');
-    check('marca BGH desde la ficha: abre «mis códigos» con la marca puesta y el aviso', (await page.$eval('#own-code-form [name=brand]', i => i.value)) === 'BGH' && /BGH: No encontramos/.test(await text('#error-code-body')));
+    check('marca Electra desde la ficha: abre «mis códigos» con la marca puesta y el aviso', (await page.$eval('#own-code-form [name=brand]', i => i.value)) === 'Electra' && /Electra: El manual/.test(await text('#error-code-body')));
+    await page.evaluate(async () => { const { put } = await import('/src/db.js'); await put('refrigeration_records', { id: 'eq-bgh2', kind: 'equipment', tradeId: 'refrigeration', clientId: 'c1', brand: 'BGH Silent Air', refrigerant: 'R410A', type: 'Split', updatedAt: new Date().toISOString() }); });
+    await nav('refrigeration'); await page.click('#open-equipment'); await page.waitForSelector('[data-open-equipment="eq-bgh2"]'); await page.click('[data-open-equipment="eq-bgh2"]'); await page.waitForSelector('#equipment-error-codes');
+    await page.click('#equipment-error-codes'); await page.waitForSelector('#error-code-body');
+    check('equipo «BGH Silent Air» abre la tabla On/Off', /BGH Silent Air On\/Off/.test(await text('.rf-chip.active')) && /parpadeo/.test(await text('#error-code-body')));
     check('sin BTU en lo nuevo', !/BTU/.test(await text('#app')));
     check('sin errores en consola', errors.length === 0, errors.join(' | '));
   } catch (e) { check('ejecución sin excepciones', false, String(e)); }

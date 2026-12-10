@@ -1,14 +1,13 @@
 // Cambio 145 (v0.6.28): biblioteca de códigos de error por marca, solo con documentación del fabricante.
-// Criterio: mejor pocas marcas bien verificadas que muchas dudosas. Cada marca cita sus fuentes oficiales (consultadas en
-// diciembre de 2026). Los textos están resumidos en castellano, sin agregar nada que la fuente no diga.
-// Las marcas sin documentación oficial accesible quedan en BRANDS_PENDING y el técnico puede cargar sus propios códigos
-// desde el manual del equipo («Mis códigos»).
+// Criterio: cada marca cita sus fuentes (consultadas en diciembre de 2026) y su nivel de confianza (TRUST_LEVELS):
+// oficial, servicio técnico / comunidad u OEM compartido. Los textos están resumidos en castellano, sin agregar nada que la fuente no diga.
+// Las marcas sin tabla verificable quedan en BRANDS_PENDING y el técnico puede cargar sus propios códigos («Mis códigos»).
 
 export const ERROR_CODES_CHECKED = 'diciembre de 2026';
 
 export const ERROR_CODE_BRANDS = Object.freeze([
   {
-    id: 'samsung', name: 'Samsung', aliases: ['samsung'],
+    id: 'samsung', trust: 'oficial', name: 'Samsung', aliases: ['samsung'],
     note: 'Según el año del equipo, el código empieza con E o con C, y en pantallas de dos dígitos se ve alternado (por ejemplo «E1» y después «21» = E121). Los códigos con números titilan en el display.',
     sources: [
       { title: 'Samsung Turquía · Códigos de error del aire acondicionado y soluciones (página oficial de soporte)', url: 'https://www.samsung.com/tr/support/home-appliances/what-are-samsung-air-conditioner-error-codes-and-solutions' },
@@ -45,7 +44,7 @@ export const ERROR_CODE_BRANDS = Object.freeze([
     ]
   },
   {
-    id: 'lg', name: 'LG', aliases: ['lg', 'l.g.', 'lg electronics'],
+    id: 'lg', trust: 'oficial', name: 'LG', aliases: ['lg', 'l.g.', 'lg electronics'],
     note: 'LG usa el prefijo CH y, según el modelo, una letra equivalente (por ejemplo CH05 = E0, CH38 = F4). Ante un código que no figure, LG indica pedir revisión técnica. Después de un reset (cortar la alimentación 5 minutos), si el código vuelve, no seguir usando el equipo.',
     sources: [
       { title: 'LG Argentina · [Aire acondicionado LG] Guía de códigos de error (biblioteca de ayuda oficial, 23/02/2026)', url: 'https://www.lg.com/ar/soporte/ayuda-producto/CT20084080-20155047720009' },
@@ -74,7 +73,7 @@ export const ERROR_CODE_BRANDS = Object.freeze([
     ]
   },
   {
-    id: 'midea', name: 'Midea', aliases: ['midea'],
+    id: 'midea', trust: 'oficial', name: 'Midea', aliases: ['midea'],
     note: 'Midea pasó a un sistema nuevo de códigos de cuatro caracteres (EH 00, EL 01, PC 00…). Los equipos nuevos muestran el código nuevo y los anteriores el viejo; acá están los dos. Los manuales de Midea Argentina (Split MSAGFC y MSAUC 36H) confirman EL0C / EC como detección de fuga de refrigerante.',
     sources: [
       { title: 'Midea · New Error Code System: Typical Troubleshooting Cases (Departamento de Soporte Técnico de Midea)', url: 'https://uploads.prod01.london.platform-os.com/instances/827/assets/documentation/MURAL-XSA-12/Guide-depannage-Midea-Msag.pdf' },
@@ -106,7 +105,7 @@ export const ERROR_CODE_BRANDS = Object.freeze([
     ]
   },
   {
-    id: 'daikin', name: 'Daikin', aliases: ['daikin'],
+    id: 'daikin', trust: 'oficial', name: 'Daikin', aliases: ['daikin'],
     note: 'Listado de equipos residenciales (Room Air). En muchos controles Daikin el código se ve manteniendo apretado el botón de cancelar temporizador unos 5 segundos hasta que titila «00», y apretándolo de nuevo hasta que suena un pitido largo: el código que queda en pantalla es la falla. Algunos códigos (E5, E6, UA) cambian de significado en equipos VRV o Sky Air.',
     sources: [
       { title: 'Daikin Filipinas (filial de Daikin Industries) · Error Code Search Tool (página oficial)', url: 'https://www.daikin.com.ph/services/error-code-search-tool/' },
@@ -145,7 +144,7 @@ export const ERROR_CODE_BRANDS = Object.freeze([
     ]
   },
   {
-    id: 'gree', name: 'Gree', aliases: ['gree'],
+    id: 'gree', trust: 'oficial', name: 'Gree', aliases: ['gree'],
     note: 'Gree publica pocos códigos en sus páginas públicas: estos son los confirmados por el fabricante. H1 es un estado (descongelamiento), no una falla.',
     sources: [
       { title: 'GREE Comfort (Gree Estados Unidos) · Understanding GREE mini split error codes, 30/01/2024 (página oficial)', url: 'https://greecomfort.com/news-and-events/understanding-gree-mini-split-error-codes' },
@@ -169,27 +168,237 @@ export const ERROR_CODE_BRANDS = Object.freeze([
       ['U3', 'Caída de tensión en el bus de continua (DC).', 'falla'],
       ['L9', 'Protección de potencia (por ejemplo, un pico de tensión importante).', 'falla']
     ]
+  },
+  {
+    id: 'bgh-inverter', trust: 'oficial', name: 'BGH Silent Air Inverter', aliases: ['bgh', 'bgh silent air inverter', 'bgh inverter'],
+    models: 'BSI26WCCR, BSI35WCCR, BSI53WCCR y BSI65WCCR',
+    note: 'Tabla «Códigos de fallas unidad interior» del manual de BGH S.A. para la serie Silent Air Inverter CCR. Coincide código por código con la plataforma Midea (E0 a P4 y EC). Otras series inverter de BGH pueden usar otra tabla.',
+    sources: [
+      { title: 'BGH S.A. · Manual de instrucciones Split de pared BSI26/35/53/65WCCR, «Códigos de fallas unidad interior» (copia del manual en el sitio de un comercio)', url: 'https://maers.com.ar/uploads/products/documents/MANUAL%20SILENTAIR%20INVERTER%20BGH.pdf' },
+      { title: 'Servidos · Códigos BGH Silent Air Inverter (revisado contra el manual de BGH, septiembre 2026)', url: 'https://servidos.ar/codigos-de-error/aire-acondicionado/bgh-silent-air-inverter' }
+    ],
+    codes: [
+      ['E0', 'Error de placa electrónica.', 'falla'],
+      ['E1', 'Error de comunicación entre unidad interior y exterior.', 'falla'],
+      ['E2', 'Error de placa: el chip principal no detecta el paso por cero de la señal.', 'falla'],
+      ['E3', 'Velocidad del ventilador interior fuera del rango normal.', 'falla'],
+      ['E4', 'Sensor de temperatura ambiente abierto o en cortocircuito.', 'falla'],
+      ['E5', 'Sensor de temperatura de caño (serpentina interior) abierto o en cortocircuito.', 'falla'],
+      ['EC', 'Error de refrigerante / fuga de refrigerante.', 'falla'],
+      ['F0', 'Protección por sobrecarga de corriente.', 'falla'],
+      ['F1', 'Sensor de temperatura ambiente exterior abierto o en cortocircuito.', 'falla'],
+      ['F2', 'Sensor de temperatura de caño del condensador abierto o en cortocircuito.', 'falla'],
+      ['F3', 'Sensor de temperatura de descarga del compresor abierto o en cortocircuito.', 'falla'],
+      ['F4', 'Error de placa electrónica (exterior).', 'falla'],
+      ['F5', 'Velocidad del ventilador exterior fuera del rango normal.', 'falla'],
+      ['P0', 'Mal funcionamiento del IPM o protección del IGBT por corriente alta.', 'falla'],
+      ['P1', 'Protección por sobretensión o baja tensión.', 'falla'],
+      ['P2', 'Protección por alta temperatura del módulo IPM.', 'falla'],
+      ['P4', 'Error de accionamiento del compresor inverter.', 'falla']
+    ]
+  },
+  {
+    id: 'bgh-onoff', trust: 'oficial', name: 'BGH Silent Air On/Off', aliases: ['bgh silent air', 'bgh on off', 'bgh on/off'],
+    models: '2600, 3500, 4500 y 5300 W (BS26/35WCCR, BS26/35/53WFCR, BS45CP) y 5500 W',
+    note: 'Equipos on/off de BGH. El código también se cuenta en parpadeos del LED (E1 = 1 parpadeo, E5 = 5, E9 = 9; EC = 2 parpadeos). E7 y E9 figuran en la tabla del modelo 5500.',
+    sources: [
+      { title: 'BGH S.A. · Manual del Split de pared on/off, «Códigos de fallas unidad interior» (copia del manual en Guía de la Calefacción)', url: 'https://guiadelacalefaccion.com.ar/files/manuales/manual-split-bgh-on-off-c.pdf' },
+      { title: 'Servidos · Códigos BGH Silent Air On/Off (revisado contra el manual de BGH, septiembre 2026)', url: 'https://servidos.ar/codigos-de-error/aire-acondicionado/bgh-silent-air' }
+    ],
+    codes: [
+      ['E1', 'Error de placa electrónica (memoria EEPROM). 1 parpadeo.', 'falla'],
+      ['E2', 'Error de placa electrónica. 2 parpadeos.', 'falla'],
+      ['E3', 'Error de placa de ventilación: el ventilador no funciona bien. 3 parpadeos.', 'falla'],
+      ['E5', 'Error de sensor de ambiente (abierto o en corto). 5 parpadeos.', 'falla'],
+      ['E6', 'Error de sensor de caño (abierto o en corto). 6 parpadeos.', 'falla'],
+      ['E7', 'Error de sensores de la unidad exterior (modelo 5500). 7 parpadeos.', 'falla'],
+      ['E9', 'Error de comunicación entre unidades (modelo 5500). 9 parpadeos.', 'falla'],
+      ['EC', 'Error de refrigerante (fuga).', 'falla']
+    ]
+  },
+  {
+    id: 'surrey-carrier', trust: 'oem', name: 'Surrey y Carrier', aliases: ['surrey', 'carrier', 'comfee'],
+    models: 'Split de pared inverter de Midea Carrier Argentina (por ejemplo Surrey 553INQ y 553ICQ, Carrier 53HCV)',
+    note: 'Los manuales oficiales de Surrey y Carrier Argentina solo explican EC (pérdida de refrigerante) y muestran el mismo formato de códigos E0, E1…, P0, P1… que Midea: son el mismo grupo (Midea Carrier, fabricados en Tierra del Fuego). Por eso esta tabla es la de la plataforma Midea. Confirmá con el manual de service del modelo. Los equipos más nuevos pueden mostrar el formato largo de Midea (EH 00, EL 01…): mirá la pestaña Midea.',
+    sources: [
+      { title: 'Surrey · Manual de instalación, usuario y control remoto 553INQ0901F/1201F, junio 2014 (oficial: EC y formato de códigos)', url: 'https://www.surrey.com.ar/productos/manuales/Inverter_553INQ-09-12-1M.pdf' },
+      { title: 'Carrier Fueguina · Manual 53HCV0901F a 2201F, septiembre 2018 (oficial: EC y formato de códigos)', url: 'https://www.carrier.com.ar/wp-content/uploads/2017/11/53HCV-01M-2019.pdf' },
+      { title: 'Midea · New Error Code System (Soporte Técnico de Midea): significado de cada código', url: 'https://uploads.prod01.london.platform-os.com/instances/827/assets/documentation/MURAL-XSA-12/Guide-depannage-Midea-Msag.pdf' },
+      { title: 'Servidos · Códigos Midea, Surrey y Carrier inverter (plataforma Midea)', url: 'https://servidos.ar/codigos-de-error/aire-acondicionado/midea-surrey-carrier' }
+    ],
+    codes: [
+      ['E0', 'Error de parámetros de la EEPROM de la unidad interior.', 'falla'],
+      ['E1', 'Error de comunicación entre unidad interior y exterior.', 'falla'],
+      ['E2', 'Error de detección del cruce por cero.', 'falla'],
+      ['E3', 'Velocidad del ventilador interior fuera de control.', 'falla'],
+      ['E4', 'Sensor de temperatura ambiente interior (T1) abierto o en cortocircuito.', 'falla'],
+      ['E5', 'Sensor de la serpentina del evaporador (T2) abierto o en cortocircuito.', 'falla'],
+      ['EC', 'Pérdida de refrigerante detectada (lo dicen los manuales oficiales de Surrey y Carrier).', 'falla'],
+      ['F0', 'Protección por sobrecorriente.', 'falla'],
+      ['F1', 'Sensor de temperatura ambiente exterior (T4) abierto o en cortocircuito.', 'falla'],
+      ['F2', 'Sensor de la serpentina del condensador (T3) abierto o en cortocircuito.', 'falla'],
+      ['F3', 'Sensor de descarga del compresor (T5) abierto o en cortocircuito.', 'falla'],
+      ['F4', 'Error de parámetros de la EEPROM de la unidad exterior.', 'falla'],
+      ['F5', 'Velocidad del ventilador exterior fuera de control.', 'falla'],
+      ['P0', 'Falla del IPM o sobrecorriente del IGBT.', 'falla'],
+      ['P1', 'Protección por tensión alta o baja.', 'falla'],
+      ['P2', 'Alta temperatura en la parte superior del compresor o en el IPM.', 'falla'],
+      ['P4', 'Error del driver del compresor inverter.', 'falla']
+    ]
+  },
+  {
+    id: 'tcl', trust: 'oficial', name: 'TCL', aliases: ['tcl'],
+    models: 'Split inverter de pared TAC-09/12CHSD/XA82I',
+    note: 'Es la tabla del manual de service de TCL para la serie XA82I, que no es la línea TACA que se vende en Argentina: puede no coincidir con tu equipo. Los códigos F0 y F1 se consultan desde el control remoto.',
+    sources: [
+      { title: 'TCL · Inverter Air Conditioner Service Manual TAC-09/12CHSD/XA82I, tabla de fallas parte II 3.1 (copia en el sitio del distribuidor de TCL en Ucrania)', url: 'https://tcl-aircon.ua/wp-content/uploads/2024/06/tcl-inverter-ac-service-manual-tac-09-12chsdxa82i.pdf' },
+      { title: 'Servidos · Códigos TCL split inverter de pared (revisado contra el manual, septiembre 2026)', url: 'https://servidos.ar/codigos-de-error/aire-acondicionado/tcl-split-inverter' }
+    ],
+    codes: [
+      ['E0', 'Falla de comunicación entre unidad interior y exterior.', 'falla'],
+      ['E1', 'Falla del sensor de temperatura ambiente interior.', 'falla'],
+      ['E2', 'Falla del sensor de serpentina interior.', 'falla'],
+      ['E3', 'Falla del sensor de serpentina exterior.', 'falla'],
+      ['E4', 'Anomalía del sistema de refrigeración (posible falta de gas).', 'falla'],
+      ['E5', 'Unidad interior y exterior que no corresponden entre sí.', 'falla'],
+      ['E6', 'Motor del ventilador interior (PG o DC) con funcionamiento anormal.', 'falla'],
+      ['E7', 'Falla del sensor de temperatura ambiente exterior.', 'falla'],
+      ['E8', 'Falla del sensor de temperatura de descarga.', 'falla'],
+      ['E9', 'Anomalía del IPM o del control del compresor.', 'falla'],
+      ['EA', 'Falla del circuito de medición de corriente de la unidad exterior.', 'falla'],
+      ['Eb', 'Falla de comunicación entre la placa principal y el display.', 'falla'],
+      ['EE', 'Falla de la EEPROM de la unidad exterior.', 'falla'],
+      ['EF', 'Falla del motor de continua del ventilador exterior.', 'falla'],
+      ['P0', 'Protección del módulo IPM.', 'falla'],
+      ['P1', 'Protección por sobretensión o baja tensión.', 'falla'],
+      ['P2', 'Protección por sobrecorriente.', 'falla'],
+      ['P4', 'Protección por sobretemperatura de la cañería de descarga.', 'falla'],
+      ['P5', 'Protección por subenfriamiento en frío.', 'falla'],
+      ['P6', 'Protección por sobrecalentamiento en frío.', 'falla'],
+      ['P7', 'Protección por sobrecalentamiento en calor.', 'falla'],
+      ['P8', 'Protección por temperatura exterior demasiado alta o baja.', 'falla'],
+      ['P9', 'Protección del driver del compresor (carga anormal).', 'falla'],
+      ['F0', 'Falla del sensor infrarrojo de presencia (interior).', 'falla'],
+      ['F1', 'Falla del módulo de medición de potencia (interior).', 'falla'],
+      ['F2', 'Protección por falla del sensor de descarga.', 'falla'],
+      ['F3', 'Protección por temperatura de serpentina exterior.', 'falla'],
+      ['F4', 'Protección por flujo de gas anormal en el sistema.', 'falla'],
+      ['F5', 'Protección PFC.', 'falla'],
+      ['F6', 'Falta de fase o fase invertida del compresor.', 'falla'],
+      ['F7', 'Protección por temperatura del módulo IPM.', 'falla'],
+      ['F8', 'Inversión anormal de la válvula de 4 vías.', 'falla'],
+      ['F9', 'Falla del circuito de medición de temperatura del módulo.', 'falla'],
+      ['Fy', 'Protección por pérdida de gas.', 'falla'],
+      ['PA', 'Falla de comunicación con la unidad TOP flow o conflicto de modo.', 'falla']
+    ]
+  },
+  {
+    id: 'hisense', trust: 'comunidad', name: 'Hisense', aliases: ['hisense'],
+    models: 'Split inverter de pared (tabla del AS-09/12UR4SVETE5)',
+    note: 'En los equipos con display de 7 segmentos el código se ve apretando 4 veces el botón SLEEP del control en menos de 10 segundos (10 veces con el control Hisense design). Si hay dos fallas, se vuelve a apretar para ver la segunda. Los números (1, 2, 5…) son los que aparecen en el display.',
+    sources: [
+      { title: 'Tabla de códigos de error Hisense (Trouble Shooting: Error Code Table), publicada por Parte y Pieza, repuestos Hisense en Chile', url: 'https://parteypieza.cl/hisense/wp-content/themes/flatsome-child/documentos-hisense/codigos-error.pdf' },
+      { title: 'Manual de service Hisense AS-09UR4SVETE5, «Indication by the indoor unit» (copia en ManualsLib; confirma E2, E4 y EA)', url: 'https://www.manualslib.com/manual/1388567/Hisense-As-09ur4svete5.html?page=26' },
+      { title: 'Servidos · Códigos Hisense split inverter (revisado contra el manual, septiembre 2026)', url: 'https://servidos.ar/codigos-de-error/aire-acondicionado/hisense-split-inverter' }
+    ],
+    codes: [
+      ['0', 'Normal, sin falla.', 'aviso'],
+      ['1', 'Falla del sensor de serpentina exterior.', 'falla'],
+      ['2', 'Falla del sensor de temperatura de descarga del compresor.', 'falla'],
+      ['5', 'Protección del módulo IPM.', 'falla'],
+      ['6', 'Protección por tensión de alimentación alta o baja.', 'falla'],
+      ['7', 'Falla de comunicación entre unidad interior y exterior.', 'falla'],
+      ['8', 'Protección por sobrecarga de corriente.', 'falla'],
+      ['9', 'Protección por corriente máxima.', 'falla'],
+      ['10', 'Falla de comunicación entre la placa exterior y la placa driver.', 'falla'],
+      ['11', 'Falla de la EEPROM exterior.', 'falla'],
+      ['12', 'Protección por temperatura exterior demasiado baja.', 'falla'],
+      ['13', 'Protección por temperatura de descarga demasiado alta.', 'falla'],
+      ['14', 'Falla del sensor de temperatura ambiente exterior.', 'falla'],
+      ['15', 'Protección por temperatura de la carcasa del compresor demasiado alta.', 'falla'],
+      ['16', 'Protección antihielo interior (frío) o por sobrecarga interior (calor).', 'falla'],
+      ['17', 'Protección PFC.', 'falla'],
+      ['18', 'Falla de arranque del compresor de continua.', 'falla'],
+      ['19', 'Falla del driver del compresor.', 'falla'],
+      ['20', 'Protección por rotor trabado del ventilador exterior.', 'falla'],
+      ['21', 'Protección por sobrecarga de la serpentina exterior en frío.', 'falla'],
+      ['22', 'Precalentamiento del compresor (normal con frío).', 'aviso'],
+      ['24', 'Falla del chip de la placa exterior.', 'falla'],
+      ['26', 'Sobretemperatura del disipador exterior.', 'falla'],
+      ['27', 'Protección por presión del sistema demasiado alta.', 'falla'],
+      ['33', 'Falla del sensor de temperatura ambiente interior.', 'falla'],
+      ['34', 'Falla del sensor de serpentina interior.', 'falla'],
+      ['36', 'Falla de comunicación entre unidad interior y exterior.', 'falla'],
+      ['38', 'Falla de la EEPROM interior.', 'falla'],
+      ['39', 'Motor del ventilador interior con funcionamiento anormal.', 'falla'],
+      ['41', 'Falla de la protección de puesta a tierra interior.', 'falla'],
+      ['E2', 'Protección por sobretemperatura del evaporador en calor (más de 63 °C en la cañería).', 'falla'],
+      ['E4', 'Ventilador interior por debajo de 200 rpm.', 'falla'],
+      ['EA', 'Falla de comunicación entre la placa del display y la placa de control.', 'falla']
+    ]
+  },
+  {
+    id: 'philco', trust: 'comunidad', name: 'Philco', aliases: ['philco'],
+    models: 'Split inverter PHIN39HC2AWFPI (y los que comparten esa tabla)',
+    note: 'Hay dos familias. La tabla de abajo es la del manual del PHIN39HC2AWFPI (ojo: ahí E1 es sensor, no comunicación). Los Philco inverter más nuevos de Newsan traen otro manual, con el mismo formato que Midea (E0, E1…, P1…, F1…, CL a las 240 h, nF a las 2880 h, EC fuga): para esos mirá la pestaña Midea como referencia. Solo encontramos una fuente que transcribe la tabla del PHIN39; no pudimos abrir el PDF original.',
+    sources: [
+      { title: 'Servidos · Códigos Philco PHIN, transcripción del manual Newsan/Pilisar PHIN39HC2AWFPI (revisado noviembre 2026)', url: 'https://servidos.ar/codigos-de-error/aire-acondicionado/philco-phin' },
+      { title: 'Newsan · Manual original PHIN39HC2AWFPI (enlace que cita la fuente anterior)', url: 'https://magnoliapublic2.newsan.com.ar/dam/jcr:4a350803-fb87-4c38-9f1f-9081c4684ff9/PHIN39HC2AWFPI_PHILCO_MU_ALTA.pdf' },
+      { title: 'Newsan · Manual de usuario Philco split inverter 91PHIN32H17N (oficial: EC, CL, nF y formato tipo Midea)', url: 'https://conocimiento.gruponewsan.com.ar/Base%20de%20Conocimiento/PHILCO/Climatizacion/Aire%20Acondicionado/Residencial/Split/Inverter/91PHIN32H17N/Manual%20de%20usuario%2091PHIN32H17N.pdf' }
+    ],
+    codes: [
+      ['CL', 'Aviso de limpieza de filtro.', 'aviso'],
+      ['E0', 'Falla de comunicación entre unidad interior y exterior.', 'falla'],
+      ['E1', 'Falla del sensor de temperatura ambiente interior.', 'falla'],
+      ['E2', 'Falla del sensor de serpentina interior (evaporador).', 'falla'],
+      ['E3', 'Falla del sensor de serpentina exterior.', 'falla'],
+      ['E4', 'Fuga de refrigerante o falla del circuito de refrigeración.', 'falla'],
+      ['E6', 'Falla del motor del ventilador interior.', 'falla'],
+      ['E7', 'Falla del sensor de temperatura ambiente exterior.', 'falla'],
+      ['E8', 'Falla del sensor de temperatura de descarga del compresor.', 'falla'],
+      ['E9', 'Falla del módulo IPM.', 'falla'],
+      ['EA', 'Falla del detector de corriente de la unidad exterior.', 'falla'],
+      ['EE', 'Falla de la EEPROM de la unidad exterior.', 'falla'],
+      ['EF', 'Falla del motor del ventilador exterior.', 'falla'],
+      ['EH', 'Falla del sensor de temperatura de succión de la unidad exterior.', 'falla']
+    ]
+  },
+  {
+    id: 'noblex', trust: 'oem', name: 'Noblex', aliases: ['noblex'],
+    models: 'Split inverter de Newsan (por ejemplo 91NBXIN32H17N)',
+    note: 'El manual oficial de Noblex (Newsan) solo explica EC y muestra el mismo formato de códigos que Midea (E0, E1…, P1…, F1…). Usá la pestaña Midea como referencia, sin confirmar, y verificá con el manual de service.',
+    sources: [
+      { title: 'Newsan · Manual de usuario Noblex split inverter 91NBXIN32H17N (oficial)', url: 'https://conocimiento.gruponewsan.com.ar/Base%20de%20Conocimiento/NOBLEX/Climatizacion/Aire%20Acondicionado/Residencial/Split/Inverter/91NBXIN32H17N/Manual%20de%20usuario%2091NBXIN32H17N.pdf' },
+      { title: 'Midea · New Error Code System (Soporte Técnico de Midea), como referencia', url: 'https://uploads.prod01.london.platform-os.com/instances/827/assets/documentation/MURAL-XSA-12/Guide-depannage-Midea-Msag.pdf' }
+    ],
+    codes: [
+      ['EC', 'Detección de fuga de refrigerante (lo dice el manual oficial).', 'falla'],
+      ['E0, E1, E2…', 'Códigos de falla de la unidad: el manual oficial no los detalla. Referencia: misma numeración que Midea (pestaña Midea), sin confirmar.', 'falla'],
+      ['P1, P2, P3… / F1, F2, F3…', 'Protecciones y fallas de la unidad exterior: el manual oficial no los detalla. Referencia: Midea, sin confirmar.', 'falla']
+    ]
   }
 ].map(b => Object.freeze({ ...b, codes: Object.freeze(b.codes.map(([code, meaning, level]) => Object.freeze({ code, meaning, level }))) })));
 
-// Marcas comunes en Argentina que NO se incluyeron: no se encontró manual de service ni página de soporte del fabricante
-// con la tabla de códigos (las que circulan son de sitios de terceros). Se pueden cargar a mano desde el manual del equipo.
+// Marcas comunes en Argentina sin tabla de códigos que se pueda verificar. Se pueden cargar a mano desde el manual.
 export const BRANDS_PENDING = Object.freeze([
-  { name: 'BGH', aliases: ['bgh'], why: 'No encontramos manual de service ni tabla oficial de BGH publicada.' },
-  { name: 'Surrey', aliases: ['surrey'], why: 'Sin tabla oficial publicada. Surrey, Carrier y Midea en Argentina son del mismo grupo (Midea Carrier) y muchos modelos usan códigos parecidos a los de Midea, pero no está confirmado por el fabricante: verificá con el manual.' },
-  { name: 'Carrier', aliases: ['carrier'], why: 'Sin tabla oficial publicada para los split residenciales de Argentina. Pueden coincidir con Midea (mismo grupo), sin confirmar.' },
-  { name: 'Philco', aliases: ['philco'], why: 'No encontramos documentación oficial con códigos de error.' },
-  { name: 'Hisense', aliases: ['hisense'], why: 'Los manuales oficiales que encontramos (México, España) no traen tabla de códigos.' },
-  { name: 'TCL', aliases: ['tcl'], why: 'TCL solo publica códigos oficiales de equipos portátiles, no de split.' },
-  { name: 'Electra', aliases: ['electra'], why: 'No encontramos documentación oficial con códigos de error.' },
-  { name: 'Noblex', aliases: ['noblex'], why: 'No encontramos documentación oficial con códigos de error.' }
+  { name: 'Electra', aliases: ['electra'], why: 'El manual de Electra Inverter (Aires del Sur S.A., INV26 a INV67) no trae tabla de códigos: solo el aviso FC de limpieza de filtro (unas 200 horas) y el LED Run que parpadea durante el descongelamiento.' }
 ]);
+
+// Nivel de confianza de cada marca, para mostrar en la app.
+export const TRUST_LEVELS = Object.freeze({
+  oficial: { label: 'Oficial', hint: 'Manual o página del fabricante (a veces en copia publicada por un comercio o distribuidor).' },
+  comunidad: { label: 'Servicio técnico / comunidad', hint: 'Tablas de servicio técnico o repuestos que coinciden entre sí, sin documento oficial accesible.' },
+  oem: { label: 'OEM compartido', hint: 'La marca usa la plataforma de otro fabricante: el manual oficial confirma el formato, el significado viene del fabricante original.' }
+});
 
 const norm = v => String(v || '').trim().toLocaleLowerCase('es').normalize('NFD').replace(/[̀-ͯ]/g, '');
 /** Busca la marca verificada que corresponde a lo escrito en la ficha del equipo («Samsung Wind-Free» → Samsung). */
 export function findBrand(text) {
   const t = norm(text); if (!t) return null;
-  return ERROR_CODE_BRANDS.find(b => b.aliases.some(a => t === a || t.startsWith(`${a} `))) || null;
+  // Gana el alias más largo que coincida («bgh silent air» → On/Off; «bgh silent air inverter» o «bgh» → Inverter).
+  let best = null, len = -1;
+  for (const b of ERROR_CODE_BRANDS) for (const a of b.aliases) if ((t === a || t.startsWith(`${a} `)) && a.length > len) { best = b; len = a.length; }
+  return best;
 }
 export function findPendingBrand(text) {
   const t = norm(text); if (!t) return null;
