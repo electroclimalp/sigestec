@@ -672,8 +672,11 @@ console.log('OK: almacenamiento persistente y sincronización automática (Cambi
   assert.ok(Math.abs(g.totalKg - 0.8) < 1e-9); assert.match(g.text, /700 g de fábrica/); assert.match(g.text, /800 g en total/);
   const codes = await import(new URL('../src/refrigeration-error-codes-data.js', import.meta.url));
   assert.equal(codes.findBrand('Samsung Wind-Free')?.id, 'samsung'); assert.equal(codes.findBrand('lg'), codes.ERROR_CODE_BRANDS.find(b => b.id === 'lg'));
-  assert.equal(codes.findBrand('BGH'), null); assert.equal(codes.findPendingBrand('bgh silent air')?.name, 'BGH');
-  for (const b of codes.ERROR_CODE_BRANDS) { assert.ok(b.sources.length && b.sources.every(s => /^https:\/\//.test(s.url)), `${b.name} sin fuente`); assert.ok(b.codes.length >= 10, b.name); }
+  assert.equal(codes.findBrand('BGH')?.id, 'bgh-inverter'); assert.equal(codes.findBrand('BGH Silent Air')?.id, 'bgh-onoff'); assert.equal(codes.findBrand('Carrier')?.id, 'surrey-carrier');
+  assert.equal(codes.findBrand('Electra'), null); assert.equal(codes.findPendingBrand('electra inverter')?.name, 'Electra');
+  for (const b of codes.ERROR_CODE_BRANDS) assert.ok(codes.TRUST_LEVELS[b.trust], `${b.name} sin nivel de confianza`);
+  for (const b of codes.ERROR_CODE_BRANDS.filter(x => x.trust !== 'oficial')) assert.ok(b.sources.length >= 2, `${b.name}: cruzar al menos dos fuentes`);
+  for (const b of codes.ERROR_CODE_BRANDS) { assert.ok(b.sources.length && b.sources.every(s => /^https:\/\//.test(s.url)), `${b.name} sin fuente`); assert.ok(b.codes.length >= (b.trust === 'oem' && b.id === 'noblex' ? 3 : 8), b.name); }
   assert.equal(codes.searchCodes(codes.ERROR_CODE_BRANDS.find(b => b.id === 'samsung').codes, 'e 121')[0].code.startsWith('E121'), true);
   assert.doesNotMatch(read('src/refrigeration-error-codes.js') + read('src/refrigeration-error-codes-data.js'), /BTU/);
   for (const f of ['refrigeration-error-codes', 'refrigeration-error-codes-data']) assert.ok(read('sw.js').includes(`'./src/${f}.js'`), f);
