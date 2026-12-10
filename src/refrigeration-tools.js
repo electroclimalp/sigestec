@@ -1,4 +1,4 @@
-// Cambio 140 (v0.6.26 · SW v145): calculadoras de diagnóstico de campo para aire acondicionado.
+// Cambio 140 (v0.6.26 · SW v145) y Cambio 144 (criterios de campo de Juan): calculadoras de diagnóstico de campo para aire acondicionado.
 // Tabla PT, presión estática con el equipo detenido, presiones de trabajo esperadas, recalentamiento y subenfriamiento,
 // salto térmico del aire y carga adicional de gas por metro de cañería. No se guardan: son herramientas de cálculo,
 // igual que el cálculo básico de frigorías. Las tablas PT y sus fuentes están en refrigeration-pt.js.
@@ -12,12 +12,19 @@ const r1 = n => Math.round(n * 10) / 10;
 const fix = (n, d) => new Intl.NumberFormat('es-AR', { minimumFractionDigits: d, maximumFractionDigits: d }).format(n);
 
 /* ─────────── Reglas orientativas (para que Juan las revise y ajuste) ─────────── */
-// Equipo funcionando en FRÍO, con caudal de aire normal, filtros limpios y el compresor a plena marcha.
-// Evaporación ≈ temperatura del aire de retorno de la unidad interior menos 18 a 23 °C.
-// Condensación ≈ temperatura del aire exterior (el que entra a la unidad exterior) más 10 a 16 °C.
-export const WORKING_RULES = Object.freeze({ evapBelowReturn: [18, 23], condAboveOutdoor: [10, 16] });
-// Salto térmico del aire (retorno − salida en frío; salida − retorno en calor).
-export const AIR_DELTA = Object.freeze({ cooling: [8, 14], heating: [14, 25] });
+// Cambio 144: BAJA EN FRÍO según la regla de campo de Juan (medida en la llave de servicio, T = temperatura EXTERIOR):
+//   R22 = 32 + T psi · R410A = 82 + T psi · R32 = (82 + T) × 1,10 psi (los R32 son inverter y trabajan algo más alto).
+//   AN22 plus: misma temperatura de evaporación que da la regla del R22, pasada a presión con su tabla.
+//   Se toma como normal ±10 psi de esa cuenta. No sirve para calor.
+// ALTA EN FRÍO: condensación ≈ temperatura exterior más 10 a 16 °C, pasada a presión con la tabla PT.
+export const LOW_SIDE_RULES = Object.freeze({ R22: { add: 32, factor: 1 }, R410A: { add: 82, factor: 1 }, R32: { add: 82, factor: 1.1 } });
+export const LOW_SIDE_TOLERANCE_PSI = 10;
+export const WORKING_RULES = Object.freeze({ condAboveOutdoor: [10, 16] });
+// Salto térmico del aire (retorno − salida en frío; salida − retorno en calor), con la turbina interior en velocidad MÍNIMA.
+// Cambio 144 (criterio de Juan): en frío, menos de 8 °C es bajo; de 8 a 12 °C aceptable; más de 12 °C bueno, sin límite arriba.
+// Si el aire sale a menos de 6 °C solo se avisa que la serpentina está muy fría (no es falla).
+export const AIR_DELTA = Object.freeze({ cooling: [8, 12], heating: [14, 25] });
+export const COLD_SUPPLY_C = 6;
 // Recalentamiento medido en la válvula de servicio de la unidad exterior; subenfriamiento a la salida del condensador.
 export const SUPERHEAT_RANGE = [5, 10];
 export const SUBCOOLING_RANGE = [4, 8];
@@ -35,6 +42,7 @@ export const EXTRA_CHARGE_G_M = Object.freeze({
   'AN22 plus': { '1/4': 20, '3/8': 40, '1/2': 80 }
 });
 export const PRECHARGED_LENGTH_M = 5;
+export const PRECHARGED_OPTIONS = Object.freeze([5, 3]);   // la mayoría trae 3 o 5 m; mínimo instalable 3 m, muchas marcas recomiendan 5 m
 
 /* ─────────── Cálculos (sin pantalla, para poder probarlos) ─────────── */
 const toPsi = (value, unit) => (unit === 'bar' ? barToPsi(num(value)) : num(value));
@@ -56,13 +64,25 @@ export function staticPressure({ gas, ambientC, measured, unit = 'psi' }) {
   return out;
 }
 
-/** Presiones de trabajo esperadas en frío según la temperatura interior (retorno) y exterior. */
-export function workingPressures({ gas, returnC, outdoorC }) {
-  if (!gasInfo(gas) || !filled(returnC) || !filled(outdoorC)) return null;
-  const tr = num(returnC), to = num(outdoorC), R = WORKING_RULES;
-  const evap = [tr - R.evapBelowReturn[1], tr - R.evapBelowReturn[0]], cond = [to + R.condAboveOutdoor[0], to + R.condAboveOutdoor[1]];
-  const lowP = evap.map(t => satPressurePsi(gas, t, 'dew')), highP = cond.map(t => satPressurePsi(gas, t, 'bubble'));
-  return { evap, cond, lowP, highP, freezeRisk: evap[0] < 0, outOfRange: [...lowP, ...highP].some(p => p === null), estimated: isEstimated(gas, evap[1], 'dew') || isEstimated(gas, cond[0], 'bubble') };
+/** Baja esperada en frío con la regla de campo (psi). Devuelve null si el gas no tiene regla. */
+export function lowSideRule(gas, outdoorC) {
+  const t = num(outdoorC), r = LOW_SIDE_RULES[gas];
+  if (r) return { center: (r.add + t) * r.factor, text: r.factor === 1 ? `${r.add} + ${fmtN(t, 1)} °C` : `(${r.add} + ${fmtN(t, 1)} °C) × ${fmtN(r.factor, 2)}` };
+  if (gas === 'AN22 plus') {
+    const evap = satTempC('R22', 32 + t, 'bubble'), p = evap === null ? null : satPressurePsi(gas, evap, 'dew');
+    return p === null ? null : { center: p, text: `misma evaporación que el R22 (32 + ${fmtN(t, 1)} °C ≈ ${fmtN(evap, 1)} °C)` };
+  }
+  return null;
+}
+/** Presiones de trabajo esperadas en frío según la temperatura exterior (donde se mide la presión). */
+export function workingPressures({ gas, outdoorC }) {
+  if (!gasInfo(gas) || !filled(outdoorC)) return null;
+  const to = num(outdoorC), R = WORKING_RULES, rule = lowSideRule(gas, to);
+  const cond = [to + R.condAboveOutdoor[0], to + R.condAboveOutdoor[1]];
+  const lowP = rule ? [Math.max(0, rule.center - LOW_SIDE_TOLERANCE_PSI), rule.center + LOW_SIDE_TOLERANCE_PSI] : [null, null];
+  const evap = lowP.map(p => (p === null ? null : satTempC(gas, p, 'dew')));
+  const highP = cond.map(t => satPressurePsi(gas, t, 'bubble'));
+  return { rule, evap, cond, lowP, highP, outOfRange: [...lowP, ...highP].some(p => p === null) || evap.some(t => t === null), estimated: isEstimated(gas, cond[0], 'bubble') };
 }
 const band = (v, [a, b]) => (v === null || v === undefined || a === null || b === null ? null : v < a ? 'low' : v > b ? 'high' : 'ok');
 /** Compara presiones medidas con las esperadas y sugiere causas posibles (orientativo). */
@@ -103,8 +123,11 @@ export function superheatSubcooling({ gas, lowP, suctionC, highP, liquidC, unit 
 /** Salto térmico del aire en la unidad interior. */
 export function airDelta({ mode = 'cooling', returnC, supplyC }) {
   if (!filled(returnC) || !filled(supplyC)) return null;
-  const delta = r1(mode === 'heating' ? num(supplyC) - num(returnC) : num(returnC) - num(supplyC));
-  return { delta, range: AIR_DELTA[mode] || AIR_DELTA.cooling, status: band(delta, AIR_DELTA[mode] || AIR_DELTA.cooling) };
+  const heating = mode === 'heating', range = heating ? AIR_DELTA.heating : AIR_DELTA.cooling;
+  const delta = r1(heating ? num(supplyC) - num(returnC) : num(returnC) - num(supplyC));
+  // En frío no hay límite arriba: de 8 a 12 °C es aceptable y más de 12 °C, bueno.
+  const status = heating ? band(delta, range) : delta < range[0] ? 'low' : delta <= range[1] ? 'fair' : 'ok';
+  return { delta, range, status, coldSupply: !heating && num(supplyC) < COLD_SUPPLY_C };
 }
 
 /** Carga adicional: (largo − largo precargado) × gramos por metro. */
@@ -119,7 +142,7 @@ const gasSelect = (name = 'gas', value = 'R410A') => `<label>Gas refrigerante<se
 const unitSelect = (value = 'psi') => `<label>Unidad del manómetro<select name="unit"><option value="psi" ${value === 'psi' ? 'selected' : ''}>psi</option><option value="bar" ${value === 'bar' ? 'selected' : ''}>bar</option></select></label>`;
 const field = (name, label, unitTxt, extra = '') => `<label>${esc(label)} <span class="optional">(${esc(unitTxt)})</span><input name="${name}" inputmode="decimal" ${extra}></label>`;
 const verdict = (status, text) => `<p class="rf-verdict rf-${status || 'none'}">${text}</p>`;
-const STATUS_WORD = { low: 'Bajo', ok: 'Normal', high: 'Alto' };
+const STATUS_WORD = { low: 'Bajo', ok: 'Normal', high: 'Alto', fair: 'Aceptable' };
 const sourceNote = gas => { const g = gasInfo(gas); return g ? `<p class="local-note">Tabla: ${esc(g.source)}.${g.blend ? ' El AN22 plus es una mezcla: en la baja se usa la presión de vapor (rocío) y en la alta y con el equipo detenido, la de líquido (burbuja). Cargalo siempre en fase líquida.' : ''}</p>` : ''; };
 const ORIENTATIVE = '<p class="local-note"><b>Valores orientativos.</b> Son reglas prácticas de campo para ayudar al diagnóstico. Lo que manda es el manual y la etiqueta del equipo; los inverter cambian de presión según la velocidad del compresor.</p>';
 
@@ -137,8 +160,8 @@ export function renderDiagnosticTools(root, back = () => {}) {
   const tools = [
     ['pt', '⇅', 'Tabla presión-temperatura', 'R410A, R32, R22 y AN22 plus. De temperatura a presión y de presión a temperatura.', renderPtTool],
     ['static', '⏸', 'Presión estática (equipo detenido)', 'Qué presión tiene que marcar el equipo apagado según la temperatura ambiente.', renderStaticTool],
-    ['working', '▶', 'Presiones de trabajo esperadas', 'Baja y alta orientativas en frío según la temperatura interior y exterior, con posibles causas.', renderWorkingTool],
-    ['superheat', '🌡', 'Recalentamiento y subenfriamiento', 'Con la presión del manómetro y la temperatura del caño.', renderSuperheatTool],
+    ['working', '▶', 'Presiones de trabajo esperadas', 'Baja en frío con la cuenta de campo (R22 32 + T, R410A 82 + T) y alta orientativa, con posibles causas.', renderWorkingTool],
+    ['superheat', '🌡', 'Recalentamiento y subenfriamiento', 'Con la presión del manómetro y la temperatura del caño. Incluye cómo medirlo paso a paso.', renderSuperheatTool],
     ['airdelta', 'Δ', 'Salto térmico del aire', 'Diferencia entre el aire que entra y el que sale de la unidad interior.', renderAirDeltaTool],
     ['charge', '⚖', 'Carga adicional por metro de cañería', 'Gramos de gas a agregar cuando la cañería supera lo que trae cargado el equipo.', renderChargeTool]
   ];
@@ -204,19 +227,19 @@ export function renderStaticTool(root, back) {
 export function renderWorkingTool(root, back) {
   const R = WORKING_RULES;
   const { form, out, values } = page(root, back, {
-    title: 'Presiones de trabajo esperadas', intro: 'Rango orientativo de baja y alta con el equipo funcionando en frío, según las temperaturas del momento.',
-    body: `<div class="form-grid rf-grid-4">${gasSelect()}${field('returnT', 'Aire que entra a la unidad interior (retorno)', '°C')}${field('outdoorT', 'Aire exterior que entra a la condensadora', '°C')}${unitSelect()}${field('low', 'Baja medida', 'opcional')}${field('high', 'Alta medida', 'opcional')}</div>`,
-    help: `<p>Cómo se estima: la evaporación queda entre ${R.evapBelowReturn[0]} y ${R.evapBelowReturn[1]} °C por debajo del aire de retorno y la condensación entre ${R.condAboveOutdoor[0]} y ${R.condAboveOutdoor[1]} °C por encima del aire exterior. Después se pasa a presión con la tabla PT del gas.</p>
-      <p>Medí con el equipo funcionando al menos 10 a 15 minutos, filtros limpios, ventiladores al máximo y, en inverter, en modo prueba o turbo para que el compresor esté a plena velocidad. En la mayoría de los split solo hay toma de baja (válvula de servicio de la unidad exterior).</p>
-      <p>En modo calor las serpentinas cambian de función y estos rangos no aplican.</p>`
+    title: 'Presiones de trabajo esperadas', intro: 'Rango orientativo de baja y alta con el equipo funcionando en frío, según la temperatura exterior.',
+    body: `<div class="form-grid rf-grid-4">${gasSelect()}${field('outdoorT', 'Temperatura exterior (donde medís la presión)', '°C')}${unitSelect()}${field('low', 'Baja medida', 'opcional')}${field('high', 'Alta medida', 'opcional')}</div>`,
+    help: `<p><b>Baja en frío</b>, la cuenta de campo que usan los técnicos, medida en la llave de servicio de la unidad exterior con la temperatura exterior: <b>R22 = 32 + T</b> · <b>R410A = 82 + T</b> · <b>R32 = (82 + T) × 1,10</b> (los R32 son inverter y trabajan algo más alto) · AN22 plus: la misma temperatura de evaporación que da la cuenta del R22. Se toma como normal ±${LOW_SIDE_TOLERANCE_PSI} psi. Por ejemplo, R410A con 30 °C afuera: 82 + 30 = 112 psi.</p>
+      <p><b>Alta en frío</b> (si el equipo tiene toma): la condensación queda entre ${R.condAboveOutdoor[0]} y ${R.condAboveOutdoor[1]} °C por encima de la temperatura exterior, pasada a presión con la tabla PT del gas.</p>
+      <p>Medí con el equipo funcionando al menos 10 a 15 minutos, filtros limpios, la turbina interior en velocidad mínima y, en inverter, en modo prueba para que el compresor trabaje a velocidad fija. En la mayoría de los split residenciales hay una sola llave de servicio: en frío mide la baja (succión) y en calor, la alta.</p>
+      <p>En modo calor esta cuenta no sirve.</p>`
   });
   const draw = () => {
-    const v = values(), e = workingPressures({ gas: v.gas, returnC: v.returnT, outdoorC: v.outdoorT });
-    if (!e) { out.innerHTML = '<p class="muted">Cargá la temperatura del aire de retorno y la exterior.</p>' + sourceNote(v.gas); return; }
-    if (e.outOfRange) { out.innerHTML = '<p class="rf-verdict rf-high">Alguna temperatura queda fuera de la tabla.</p>'; return; }
-    let html = `<div class="rf-two"><p class="rf-verdict rf-none">Baja (evaporación ${fmtN(e.evap[0], 0)} a ${fmtN(e.evap[1], 0)} °C)<br><b>${pressText(e.lowP[0])} a ${pressText(e.lowP[1])}</b></p>
+    const v = values(), e = workingPressures({ gas: v.gas, outdoorC: v.outdoorT });
+    if (!e) { out.innerHTML = '<p class="muted">Cargá la temperatura exterior.</p>' + sourceNote(v.gas); return; }
+    if (e.outOfRange) { out.innerHTML = '<p class="rf-verdict rf-high">La temperatura queda fuera de la tabla.</p>'; return; }
+    let html = `<div class="rf-two"><p class="rf-verdict rf-none">Baja: ${esc(e.rule.text)} = <b>${pressText(e.rule.center)}</b><br><small>Normal (±${LOW_SIDE_TOLERANCE_PSI} psi): ${pressText(e.lowP[0])} a ${pressText(e.lowP[1])} · evaporación ${fmtN(e.evap[0], 0)} a ${fmtN(e.evap[1], 0)} °C</small></p>
       <p class="rf-verdict rf-none">Alta (condensación ${fmtN(e.cond[0], 0)} a ${fmtN(e.cond[1], 0)} °C)<br><b>${pressText(e.highP[0])} a ${pressText(e.highP[1])}</b></p></div>`;
-    if (e.freezeRisk) html += '<p class="rf-verdict rf-high">Con ese aire de retorno la evaporación puede quedar bajo 0 °C: riesgo de que se congele la serpentina interior.</p>';
     const d = diagnoseWorking(e, { low: v.low, high: v.high, unit: v.unit });
     if (d) {
       const worst = [d.low, d.high].filter(Boolean).every(x => x === 'ok') ? 'ok' : 'low';
@@ -233,7 +256,19 @@ export function renderSuperheatTool(root, back) {
     body: `<div class="form-grid rf-grid-4">${gasSelect()}${unitSelect()}</div>
       <h3>Recalentamiento</h3><div class="form-grid rf-grid-4">${field('lowP', 'Presión de baja', 'psi o bar')}${field('suction', 'Temperatura del caño de succión (grueso)', '°C')}</div>
       <h3>Subenfriamiento <span class="optional">(si el equipo tiene toma de alta)</span></h3><div class="form-grid rf-grid-4">${field('highP', 'Presión de alta', 'psi o bar')}${field('liquid', 'Temperatura del caño de líquido (fino)', '°C')}</div>`,
-    help: `<p>Recalentamiento = temperatura del caño de succión − temperatura de saturación de la baja. Medilo cerca de la válvula de servicio, con el termómetro de contacto bien apretado y aislado.</p>
+    help: `<details class="rf-tutorial" open><summary>Qué es y cómo se mide, paso a paso</summary>
+      <p><b>Qué es el recalentamiento.</b> En la serpentina interior el gas hierve a una temperatura fija, la de saturación, que depende de la presión (la que ves en la escala de temperatura del manómetro). Cuando termina de evaporarse, el vapor se sigue calentando un poco antes de volver al compresor. Esa diferencia es el recalentamiento: <b>temperatura del caño grueso − temperatura de saturación de la baja</b>. Sirve para saber si el gas alcanza justo para la serpentina: muy alto, falta gas o hay una restricción; muy bajo, sobra gas o falta aire, y puede volver líquido al compresor.</p>
+      <p><b>Qué es el subenfriamiento.</b> Es lo mismo del lado de alta: el gas condensa a su temperatura de saturación y después el líquido se enfría un poco más. <b>Temperatura de saturación de la alta − temperatura del caño fino</b>. Solo se puede medir si el equipo tiene toma de alta.</p>
+      <p><b>Qué necesitás.</b> El manifold (o manómetro de baja) y un termómetro de contacto. Lo ideal es una <b>sonda de pinza</b> para caño, que abraza el cobre y lee bien. Si usás la sonda de un termómetro común, la lectura puede tener 2 a 3 °C de error: pegala con cinta contra el caño, tapala con un pedazo de aislante (cubrecañería) y esperá a que se estabilice.</p>
+      <ol class="rf-steps">
+        <li>Poné el equipo en frío, con la turbina interior en velocidad mínima, y dejalo funcionar 10 a 15 minutos.</li>
+        <li>Conectá el manómetro a la llave de servicio de baja y anotá la presión.</li>
+        <li>Limpiá el caño grueso a unos 10 a 15 cm de la llave de servicio y colocá la sonda. Si el caño está aislado, abrí un poco la aislación, medí y después volvé a cerrarla.</li>
+        <li>Esperá a que la temperatura se estabilice y anotala.</li>
+        <li>Cargá la presión y la temperatura acá: la app busca la temperatura de saturación en la tabla del gas y hace la resta.</li>
+        <li>Para el subenfriamiento, lo mismo con la presión de alta y el caño fino, a la salida de la unidad exterior.</li>
+      </ol>
+      <p><b>Ejemplo:</b> R410A con 120 psi en la baja: la saturación es unos 4,7 °C. Si el caño grueso marca 12 °C, el recalentamiento es 12 − 4,7 = 7,3 °C.</p></details>
       <p>Rango orientativo de recalentamiento en equipos con capilar: ${SUPERHEAT_RANGE[0]} a ${SUPERHEAT_RANGE[1]} °C. Subenfriamiento en equipos con válvula de expansión: ${SUBCOOLING_RANGE[0]} a ${SUBCOOLING_RANGE[1]} °C. En inverter con válvula electrónica, lo correcto es cargar por peso según la etiqueta.</p>`
   });
   const draw = () => {
@@ -262,16 +297,19 @@ export function renderAirDeltaTool(root, back) {
   const { form, out, values } = page(root, back, {
     title: 'Salto térmico del aire', intro: 'Temperatura del aire que entra (retorno) y del que sale (rejilla) de la unidad interior.',
     body: `<div class="form-grid rf-grid-4"><label>Modo<select name="mode"><option value="cooling">Frío</option><option value="heating">Calor</option></select></label>${field('returnT', 'Aire que entra (retorno)', '°C')}${field('supplyT', 'Aire que sale (rejilla)', '°C')}</div>`,
-    help: `<p>Medí con el equipo funcionando al menos 10 a 15 minutos, ventilador al máximo y el termómetro en el centro de la rejilla de salida y del filtro de entrada.</p>
-      <p>Rango orientativo: en frío ${AIR_DELTA.cooling[0]} a ${AIR_DELTA.cooling[1]} °C; en calor ${AIR_DELTA.heating[0]} a ${AIR_DELTA.heating[1]} °C. Con mucha humedad en el ambiente el salto en frío baja, porque parte del trabajo se va en sacar agua.</p>`
+    help: `<p>Medí con el equipo funcionando al menos 10 a 15 minutos, con la <b>turbina interior en velocidad mínima</b> (así se prueban los equipos: a más velocidad el aire sale menos frío o menos caliente) y el termómetro en el centro de la rejilla de salida y del filtro de entrada.</p>
+      <p>Rango orientativo en frío: menos de ${AIR_DELTA.cooling[0]} °C es bajo; de ${AIR_DELTA.cooling[0]} a ${AIR_DELTA.cooling[1]} °C, aceptable; más de ${AIR_DELTA.cooling[1]} °C, bueno. En un on/off funcionando bien es normal que el aire salga a 5 a 7 °C; en un inverter a plena velocidad puede salir todavía más frío. En calor: ${AIR_DELTA.heating[0]} a ${AIR_DELTA.heating[1]} °C. Con mucha humedad en el ambiente el salto en frío baja, porque parte del trabajo se va en sacar agua.</p>`
   });
   const draw = () => {
     const v = values(), r = airDelta({ mode: v.mode, returnC: v.returnT, supplyC: v.supplyT });
     if (!r) { out.innerHTML = '<p class="muted">Cargá las dos temperaturas.</p>'; return; }
     const cool = v.mode !== 'heating';
     const why = r.status === 'low' ? (cool ? 'Puede faltar gas, el compresor no rinde, el inverter está a baja velocidad, mucho caudal de aire o mucha humedad.' : 'Puede faltar gas, el compresor no rinde o hay hielo en la unidad exterior (desescarche).')
-      : r.status === 'high' ? (cool ? 'Poco caudal de aire: filtros o turbina sucios, serpentina sucia o con hielo, o velocidad del ventilador baja.' : 'Poco caudal de aire: filtros o turbina sucios.') : 'Dentro de lo esperable.';
-    out.innerHTML = verdict(r.status, `Salto térmico: <b>${fmtN(r.delta, 1)} °C</b> · ${STATUS_WORD[r.status]} (orientativo ${r.range[0]} a ${r.range[1]} °C). ${why}`) + ORIENTATIVE;
+      : r.status === 'high' ? 'Poco caudal de aire: filtros o turbina sucios.'
+      : r.status === 'fair' ? 'Está bien; arriba de 12 °C es lo ideal.' : cool ? 'El equipo enfría bien.' : 'Dentro de lo esperable.';
+    const range = cool ? `orientativo: bajo con menos de ${r.range[0]} °C, bueno con más de ${r.range[1]} °C` : `orientativo ${r.range[0]} a ${r.range[1]} °C`;
+    out.innerHTML = verdict(r.status === 'fair' ? 'ok' : r.status, `Salto térmico: <b>${fmtN(r.delta, 1)} °C</b> · ${STATUS_WORD[r.status]} (${range}). ${why}`)
+      + (r.coldSupply ? `<p class="rf-verdict rf-none">El aire sale a menos de ${COLD_SUPPLY_C} °C: la serpentina está muy fría. No es una falla, pero si se sostiene puede escarchar. Revisá que los filtros estén limpios y fijate que no aparezca hielo.</p>` : '') + ORIENTATIVE;
   };
   live(form, draw);
 }
@@ -280,8 +318,10 @@ export function renderChargeTool(root, back) {
   const { form, out, values } = page(root, back, {
     title: 'Carga adicional por metro de cañería', intro: 'Gas a agregar cuando la cañería es más larga que la que el equipo trae cargada de fábrica.',
     body: `<div class="form-grid rf-grid-4">${gasSelect()}<label>Caño de líquido (el fino)<select name="line">${LIQUID_LINES.map(l => `<option value="${l.id}">${esc(l.label)}</option>`).join('')}</select></label>
-      ${field('length', 'Largo real de la cañería', 'm')}${field('precharged', 'Largo que trae cargado', 'm', `value="${PRECHARGED_LENGTH_M}"`)}${field('gpm', 'Gramos por metro', 'g/m')}</div>`,
-    help: '<p>El largo precargado y los gramos por metro <b>están en el manual o en la etiqueta de la unidad exterior</b>; usá siempre esos datos. Los valores que propone la app son los habituales de varios fabricantes, para cuando no tenés el manual a mano.</p><p>R410A, R32 en mezclas y AN22 plus se cargan en fase líquida (garrafa invertida o con tubo buzo), de a poco y por la baja con el equipo funcionando.</p><p>Si la cañería es más corta que la precargada, en general no se saca gas: consultá el manual.</p>'
+      ${field('length', 'Largo real de la cañería', 'm')}<label>Largo que trae cargado<select name="prechargedSel">${PRECHARGED_OPTIONS.map(m => `<option value="${m}">${m} m</option>`).join('')}<option value="other">Otro (escribir)</option></select></label>
+      <label data-precharged-other hidden>Largo precargado <span class="optional">(m, según el manual)</span><input name="precharged" inputmode="decimal"></label>${field('gpm', 'Gramos por metro', 'g/m')}</div>
+      <p class="rf-verdict rf-none rf-manual-note"><b>Revisá siempre el manual del fabricante.</b> Los gramos por metro que propone la app son los que usa la mayoría de las marcas, pero cada equipo trae los suyos en el manual o en la etiqueta de la unidad exterior.</p>`,
+    help: '<p><b>Largo precargado:</b> la mayoría de los equipos vienen cargados para 3 o 5 m de cañería; fijate en el manual cuál es el tuyo. El mínimo que se instala es 3 m: muchas marcas recomiendan 5 m, pero aclaran que 3 m es el mínimo aceptable para no perder rendimiento.</p><p><b>Gramos por metro:</b> la app sugiere los que usa la mayoría de los fabricantes según el gas y el caño de líquido. Son una sugerencia: si el manual dice otra cosa, cambiá el valor.</p><p>R410A y AN22 plus son mezclas: se cargan en fase líquida (garrafa invertida o con tubo buzo), de a poco y por la baja con el equipo funcionando. El R32 también se suele cargar en líquido.</p><p>Si la cañería es más corta que la precargada, en general no se saca gas: consultá el manual.</p>'
   });
   const gpm = form.querySelector('[name=gpm]');
   let touched = false;
@@ -290,11 +330,15 @@ export function renderChargeTool(root, back) {
   form.querySelector('[name=gas]').addEventListener('change', suggest);
   form.querySelector('[name=line]').addEventListener('change', suggest);
   suggest();
+  const sel = form.querySelector('[name=prechargedSel]'), other = form.querySelector('[data-precharged-other]');
+  sel.addEventListener('change', () => { other.hidden = sel.value !== 'other'; if (!other.hidden) other.querySelector('input').focus(); });
   const draw = () => {
-    const v = values(), r = extraCharge({ lengthM: v.length, prechargedM: filled(v.precharged) ? v.precharged : PRECHARGED_LENGTH_M, gramsPerM: v.gpm });
+    const v = values(), pre = v.prechargedSel === 'other' ? (filled(v.precharged) ? v.precharged : '') : v.prechargedSel;
+    if (!filled(pre)) { out.innerHTML = '<p class="muted">Escribí el largo precargado que dice el manual.</p>'; return; }
+    const r = extraCharge({ lengthM: v.length, prechargedM: pre, gramsPerM: v.gpm });
     if (!r) { out.innerHTML = '<p class="muted">Cargá el largo real de la cañería.</p>'; return; }
     out.innerHTML = r.extraM <= 0 ? verdict('ok', 'La cañería no supera el largo precargado: <b>no hace falta agregar gas</b>.')
-      : verdict('none', `Metros de más: <b>${fmtN(r.extraM, 1)} m</b> × ${fmtN(num(v.gpm), 0)} g/m = <b>${fmtN(r.grams, 0)} g</b> de ${esc(v.gas)} a agregar${r.grams >= 1000 ? ` (${fmtN(r.grams / 1000, 2)} kg)` : ''}.`) + (touched ? '' : '<p class="local-note">Gramos por metro sugeridos por la app: confirmalos con el manual del equipo.</p>');
+      : verdict('none', `Metros de más: <b>${fmtN(r.extraM, 1)} m</b> × ${fmtN(num(v.gpm), 0)} g/m = <b>${fmtN(r.grams, 0)} g</b> de ${esc(v.gas)} a agregar${r.grams >= 1000 ? ` (${fmtN(r.grams / 1000, 2)} kg)` : ''}.`) + (touched ? '' : '<p class="local-note">Gramos por metro sugeridos (los de la mayoría de las marcas): confirmalos con el manual del equipo.</p>');
   };
   live(form, draw);
 }
