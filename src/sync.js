@@ -102,6 +102,20 @@ export async function enableSync(workspace = null) {
   return syncNow({ reason: 'enable' });
 }
 
+// Cambio 142: equipo nuevo (o navegador con los datos locales vacíos). Si este equipo nunca completó «Mi perfil»
+// todavía no tiene datos propios: al iniciar sesión se vincula solo al espacio de la cuenta y baja todo, en vez de
+// pedir los datos del profesional de nuevo. Solo si la cuenta ya tiene un único espacio (no crea ninguno ni elige).
+export async function autoLinkFreshDevice({ timeoutMs = 20000 } = {}) {
+  const cfg = await getSyncConfig(); if (cfg?.enabled) return null;
+  if ((await get('settings', 'identity'))?.value?.completed) return null;
+  const session = await getAuthSession(); if (!session?.access_token) return null;
+  const list = (await listAvailableWorkspaces()).filter(w => w.role !== 'viewer');
+  if (list.length !== 1) return null;
+  const run = enableSync(list[0]);
+  const result = await Promise.race([run, new Promise(resolve => setTimeout(() => resolve({ slow: true }), timeoutMs))]);
+  return { linked: true, workspace: list[0].name, ...(result || {}) };
+}
+
 export async function disableSync() {
   await saveSyncConfig({ enabled: false, disabledAt: new Date().toISOString() });
   await transact(['sync_outbox'], 'readwrite', stores => { stores.sync_outbox.clear(); });

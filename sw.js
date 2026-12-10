@@ -69,3 +69,4 @@ self.addEventListener('fetch', event => {
     }
   })());
 });
+// Cambio 142: equipo vacío que inicia sesión toma los datos de la cuenta solo (account.js, sync.js).

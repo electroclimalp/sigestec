@@ -139,9 +139,16 @@ export async function renderAccountAccess(panel, rerender, user) {
   panel.querySelector('#account-login').onclick=()=>renderForm('login');
 }
 
+// Cambio 142: si el equipo está vacío y la cuenta ya tiene datos, se traen solos (sin volver a cargar «Mi perfil»).
+export async function restoreFromAccount(){
+  root.innerHTML=`<section class="panel"><p class="eyebrow">TU CUENTA</p><h1>Trayendo tus datos…</h1><p class="muted">Este equipo está vacío y tu cuenta ya tiene datos: los estamos copiando acá. Puede tardar unos segundos.</p></section>`;
+  try { const { autoLinkFreshDevice } = await import('./sync.js'); return await autoLinkFreshDevice(); }
+  catch (e) { console.warn('No se pudieron traer los datos de la cuenta:', e); return null; }
+}
 export async function afterAccess(){
-  const identity=await get('settings','identity');
+  let identity=await get('settings','identity');
   const user=await getCurrentUser().catch(()=>null);
+  if(user && !identity?.value?.completed && (await restoreFromAccount())?.linked) identity=await get('settings','identity');
   app.platformAccess=user?await getPlatformAccess().catch(()=>null):null;
   app.currentUser=user; await app.updateAccountButton(identity?.value||{}, user);
   if(!identity?.value?.completed) await renderSetup();
