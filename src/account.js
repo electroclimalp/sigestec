@@ -140,10 +140,14 @@ export async function renderAccountAccess(panel, rerender, user) {
 }
 
 // Cambio 142: si el equipo está vacío y la cuenta ya tiene datos, se traen solos (sin volver a cargar «Mi perfil»).
-export async function restoreFromAccount(){
+export async function restoreFromAccount({ fromLogin = true } = {}){
   root.innerHTML=`<section class="panel"><p class="eyebrow">TU CUENTA</p><h1>Trayendo tus datos…</h1><p class="muted">Este equipo está vacío y tu cuenta ya tiene datos: los estamos copiando acá. Puede tardar unos segundos.</p></section>`;
-  try { const { autoLinkFreshDevice } = await import('./sync.js'); return await autoLinkFreshDevice(); }
+  try { const { autoLinkOnLogin } = await import('./sync.js'); return await autoLinkOnLogin({ fromLogin }); }
   catch (e) { console.warn('No se pudieron traer los datos de la cuenta:', e); return null; }
+}
+// Cambio 143: equipo que ya tiene datos y sesión iniciada: la sincronización se activa sola, sin frenar la pantalla.
+export function linkInBackground({ fromLogin = false } = {}){
+  return import('./sync.js').then(m => m.autoLinkOnLogin({ fromLogin })).catch(e => { console.warn('No se pudo activar la sincronización:', e); return null; });
 }
 export async function afterAccess(){
   let identity=await get('settings','identity');
@@ -153,6 +157,7 @@ export async function afterAccess(){
   app.currentUser=user; await app.updateAccountButton(identity?.value||{}, user);
   if(!identity?.value?.completed) await renderSetup();
   else {updateBrand(identity.value);await renderHome();await showWelcomeTour(root);}
+  if(user) linkInBackground({ fromLogin:true });
 }
 function showToast(message){const node=document.createElement('p');node.className='local-note';node.textContent=message;root.prepend(node);}
 

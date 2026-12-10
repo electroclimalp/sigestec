@@ -85,7 +85,7 @@ export async function renderSync(notice = '') {
   }
 
   if (!s.enabled) {
-    main.innerHTML = `<h2>Activar en este equipo</h2><p class="muted">La primera vez se comparan los datos de este equipo con los de tu cuenta: lo que falta en un lado se copia al otro, y si un mismo registro es distinto te lo mostramos para que elijas. Al activarla se guarda una copia de tus datos de trabajo en tu cuenta (<a href="privacidad.html" target="_blank" rel="noopener">política de privacidad</a>).</p>
+    main.innerHTML = `<h2>Activar en este equipo</h2><p class="muted">La primera vez se comparan los datos de este equipo con los de tu cuenta: lo que falta en un lado se copia al otro, y si un mismo registro es distinto queda la versión más nueva. Al iniciar sesión esto se hace solo. Al activarla se guarda una copia de tus datos de trabajo en tu cuenta (<a href="privacidad.html" target="_blank" rel="noopener">política de privacidad</a>).</p>
       <div id="sync-ws-choice"></div><div class="backup-actions"><button class="primary" id="sync-enable">Activar sincronización</button></div><p class="local-note" id="sync-status" role="status" aria-live="polite"></p>`;
     const status = main.querySelector('#sync-status');
     let workspaces = [];

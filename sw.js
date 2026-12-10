@@ -1,4 +1,4 @@
-const CACHE = 'sigestec-shell-v146';
+const CACHE = 'sigestec-shell-v147';
 const CACHE_PREFIX = 'sigestec-';
 const ASSETS = [
   './', './index.html', './privacidad.html', './styles.css', './css/01-base-colores.css', './css/02-modulos.css', './css/03-identidad-responsive.css', './css/04-apariencia-temas.css',
@@ -53,20 +53,19 @@ self.addEventListener('fetch', event => {
     return;
   }
 
-  // Recursos del mismo origen: caché primero para mantener funcionamiento offline.
+  // Cambio 143: recursos del mismo origen, primero la red (así cada actualización se toma al abrir, sin depender
+  // del número de caché) y la copia guardada si no hay conexión o la red tarda más de 4 segundos.
+  // Antes era «caché primero»: si una actualización no cambiaba el número de caché, el equipo seguía con los archivos viejos.
   event.respondWith((async () => {
-    const cached = await caches.match(request);
-    if (cached) return cached;
-    try {
-      const response = await fetch(request);
-      if (response && response.ok && response.type === 'basic') {
-        const cache = await caches.open(CACHE);
-        await cache.put(request, response.clone());
-      }
+    const cache = await caches.open(CACHE);
+    const network = fetch(request).then(async response => {
+      if (response && response.ok && response.type === 'basic') await cache.put(request, response.clone());
       return response;
-    } catch (error) {
-      throw error;
-    }
+    });
+    const cached = await caches.match(request);
+    if (!cached) return network;
+    const timeout = new Promise(resolve => setTimeout(() => resolve(null), 4000));
+    try { return (await Promise.race([network, timeout])) || cached; }
+    catch (_) { return cached; }
   })());
 });
-// Cambio 142: equipo vacío que inicia sesión toma los datos de la cuenta solo (account.js, sync.js).

@@ -96,18 +96,19 @@ export async function enableSync(workspace = null) {
   const previous = await getSyncConfig();
   // La cola anterior se descarta: la comparación completa de la primera sincronización detecta cualquier diferencia.
   await transact(['sync_outbox'], 'readwrite', stores => { stores.sync_outbox.clear(); });
-  await saveSyncConfig({ enabled: true, workspaceId: ws.id, workspaceName: ws.name || 'Espacio de trabajo', userId: session.user?.id || null,
+  await saveSyncConfig({ enabled: true, userDisabled: false, workspaceId: ws.id, workspaceName: ws.name || 'Espacio de trabajo', userId: session.user?.id || null,
     linkedAt: new Date().toISOString(), initialDone: false, cursor: previous?.workspaceId === ws.id ? previous.cursor || null : null });
   emit('sigestec-sync-status');
   return syncNow({ reason: 'enable' });
 }
 
-// Cambio 142: equipo nuevo (o navegador con los datos locales vacíos). Si este equipo nunca completó «Mi perfil»
-// todavía no tiene datos propios: al iniciar sesión se vincula solo al espacio de la cuenta y baja todo, en vez de
-// pedir los datos del profesional de nuevo. Solo si la cuenta ya tiene un único espacio (no crea ninguno ni elige).
-export async function autoLinkFreshDevice({ timeoutMs = 20000 } = {}) {
+// Cambio 143: con la sesión iniciada, la sincronización se activa sola (antes había que tocar «Activar
+// sincronización»). Solo si la cuenta ya tiene un único espacio de trabajo (no crea ni elige espacios) y si el
+// usuario no la desactivó a mano en este equipo (al iniciar sesión de nuevo sí se vuelve a activar).
+// La primera unión no pregunta: en cada registro distinto queda el más nuevo (ver initialReconcile).
+export async function autoLinkOnLogin({ fromLogin = false, timeoutMs = 20000 } = {}) {
   const cfg = await getSyncConfig(); if (cfg?.enabled) return null;
-  if ((await get('settings', 'identity'))?.value?.completed) return null;
+  if (!fromLogin && cfg?.userDisabled) return null;
   const session = await getAuthSession(); if (!session?.access_token) return null;
   const list = (await listAvailableWorkspaces()).filter(w => w.role !== 'viewer');
   if (list.length !== 1) return null;
@@ -115,9 +116,10 @@ export async function autoLinkFreshDevice({ timeoutMs = 20000 } = {}) {
   const result = await Promise.race([run, new Promise(resolve => setTimeout(() => resolve({ slow: true }), timeoutMs))]);
   return { linked: true, workspace: list[0].name, ...(result || {}) };
 }
+export const autoLinkFreshDevice = options => autoLinkOnLogin({ fromLogin: true, ...options });  // Cambio 142 (compatibilidad)
 
 export async function disableSync() {
-  await saveSyncConfig({ enabled: false, disabledAt: new Date().toISOString() });
+  await saveSyncConfig({ enabled: false, userDisabled: true, disabledAt: new Date().toISOString() });
   await transact(['sync_outbox'], 'readwrite', stores => { stores.sync_outbox.clear(); });
   emit('sigestec-sync-status');
 }
@@ -344,6 +346,11 @@ async function pullChanges(cfg, stats) {
 }
 
 // ---------- primera vinculación: comparación completa ----------
+// Cambio 143: fecha de la última modificación que guarda el propio registro (0 si no tiene).
+function changedAt(value) {
+  const t = Date.parse(value?.updatedAt || value?.updated_at || value?.value?.updatedAt || '');
+  return Number.isFinite(t) ? t : 0;
+}
 async function initialReconcile(cfg, stats) {
   const fetched = await fetchRemote(cfg, '1970-01-01T00:00:00Z');
   const { maxUpdated } = fetched;
@@ -370,6 +377,21 @@ async function initialReconcile(cfg, stats) {
         continue;
       }
       const localHash = contentHash(type, id, localEnt.value);
+      // Cambio 143: primera unión de este equipo con el registro (sin historia en común): no se pregunta, queda el
+      // más nuevo. Así una copia vieja restaurada no pisa lo que se cargó después en otro equipo, y lo que este
+      // equipo cambió después sí se sube. Sin fecha local, gana la cuenta.
+      const firstJoin = !meta && cfg.reconcileMode !== 'restore' && !isIdentity(type, id) && !isWorkspaces(type, id);
+      if (firstJoin && deleted) {
+        if (changedAt(localEnt.value) > (Date.parse(r.deleted_at) || 0)) { setMeta(stores, cfg.workspaceId, type, id, { rev, hash: null, deleted: true }); stores.sync_outbox.put(newOutboxEntry(cfg, ent, 'upsert')); stats.keptLocal = (stats.keptLocal || 0) + 1; }
+        else { await applyRemoteLocally(stores, type, id, null, true, localEnt); stats.received++; setMeta(stores, cfg.workspaceId, type, id, { rev, hash: null, deleted: true }); }
+        continue;
+      }
+      if (firstJoin && localHash !== remoteHash) {
+        setMeta(stores, cfg.workspaceId, type, id, { rev, hash: remoteHash });
+        if (changedAt(localEnt.value) > (changedAt(r.payload) || Date.parse(r.updated_at) || 0)) { stores.sync_outbox.put(newOutboxEntry(cfg, ent, 'upsert')); stats.keptLocal = (stats.keptLocal || 0) + 1; }
+        else { await applyRemoteLocally(stores, type, id, r.payload, false, localEnt); stats.received++; }
+        continue;
+      }
       if (deleted) {
         if (meta && meta.hash === localHash) { await applyRemoteLocally(stores, type, id, null, true, localEnt); stats.received++; setMeta(stores, cfg.workspaceId, type, id, { rev, hash: null, deleted: true }); }
         else { stores.sync_conflicts.put(conflictRecord(cfg, ent, localEnt.value, r)); stats.conflicts++; }
