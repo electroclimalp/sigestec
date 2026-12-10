@@ -15,7 +15,7 @@ import { app, safe, initials } from './app-context.js';
 import { applyAppearance } from './appearance.js';
 import { runScheduledBackup } from './backup.js';
 import { startCloudBackupSchedule } from './cloud-backup.js';
-import { renderAccessGate, renderPlatformAdmin, restoreFromAccount } from './account.js';
+import { renderAccessGate, renderPlatformAdmin, restoreFromAccount, linkInBackground } from './account.js';
 import { renderProfile } from './profile.js';
 import { renderSetup, renderSettings } from './settings.js';
 import { installSyncIndicator, renderSync } from './sync-ui.js';
@@ -86,7 +86,7 @@ async function init() {
   if (oauth) { cleanOAuthParams(); if (oauth.signedIn) await put('settings',{key:'access-mode',value:'account'}); }
   const user = await getCurrentUser().catch(()=>null);
   // Cambio 142: sesión iniciada en un equipo vacío (por ejemplo, al volver de Google): se traen los datos de la cuenta.
-  if (user && !identity?.value?.completed && !oauth?.error && (await restoreFromAccount())?.linked) identity = await get('settings', 'identity');
+  if (user && !identity?.value?.completed && !oauth?.error && (await restoreFromAccount({ fromLogin: true }))?.linked) identity = await get('settings', 'identity');
   app.platformAccess = user ? await getPlatformAccess().catch(()=>null) : null;
   app.currentUser = user; await updateAccountButton(identity?.value || {}, user);
   if (oauth?.error) {
@@ -97,6 +97,7 @@ async function init() {
   else if (!identity?.value?.completed) { await renderSetup(); }
   else { updateBrand(identity.value); await renderHome(); await showWelcomeTour(root); }
   startAutoSync();
+  if (user) linkInBackground({ fromLogin: !!oauth?.signedIn });  // Cambio 143: con sesión, la sincronización se activa sola
   startCloudBackupSchedule();  // Cambio 126: copia automática en la nube
   await runScheduledBackup();
 }

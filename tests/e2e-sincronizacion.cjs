@@ -72,7 +72,7 @@ srv.listen(0, async () => {
   const url = `http://localhost:${srv.address().port}/`;
   const browser = await chromium.launch();
   const errors = [];
-  async function device(name, { expectSetup = true } = {}) {
+  async function device(name, { expectSetup = true, guest = false } = {}) {
     const ctx = await browser.newContext({ serviceWorkers: 'block', viewport: { width: 1280, height: 900 } });
     const dev = { name, ctx, offline: false };
     await routeSupabase(ctx, dev);
@@ -81,6 +81,7 @@ srv.listen(0, async () => {
     page.on('console', m => { if (m.type() === 'error' && !/status of 40[0-4]|ERR_INTERNET_DISCONNECTED|ERR_CONNECTION_RESET|Failed to load resource/.test(m.text())) errors.push(`${name}: ${m.text()}`); });
     page.on('dialog', d => d.accept());
     await page.goto(url); await page.waitForSelector('#access-login');
+    if (guest) { await page.click('#access-guest'); await page.waitForSelector('#setup-form', { timeout: 10000 }); await page.fill('#setup-form [name=name]', `Juan ${name}`); await page.click('#setup-form button[type=submit]'); await page.waitForTimeout(600); await page.evaluate(() => document.querySelectorAll('.modal-overlay,.overlay,[class*="tour"]').forEach(n => n.remove())); return dev; }
     await page.click('#access-login'); await page.fill('#access-auth-form [name=email]', user.email); await page.fill('#access-auth-form [name=password]', 'clave-segura'); await page.click('#access-auth-form [type=submit]');
     if (!expectSetup) { await page.waitForFunction(() => !/Trayendo tus datos/.test(document.querySelector('#app')?.textContent || '') && (document.querySelector('#setup-form') || document.querySelector('.module-grid,.home-grid,[data-module]')), null, { timeout: 15000 }); await page.waitForTimeout(800); dev.sawSetup = !!(await page.$('#setup-form')); }
     else { await page.waitForSelector('#setup-form', { timeout: 10000 }); await page.fill('#setup-form [name=name]', `Juan ${name}`); await page.click('#setup-form button[type=submit]'); await page.waitForTimeout(600); }
@@ -93,6 +94,7 @@ srv.listen(0, async () => {
   const allOf = (dev, store) => ev(dev, async s => { const { all } = await import('/src/db.js'); return all(s); }, store);
   const sync = dev => ev(dev, async () => { const { syncNow } = await import('/src/sync.js'); return syncNow({ reason: 'test' }); });
   const status = dev => ev(dev, async () => { const { getSyncStatus } = await import('/src/sync.js'); const s = await getSyncStatus(); return { ...s, errors: s.errors.length }; });
+  const until = async (fn, ms = 15000) => { const end = Date.now() + ms; while (Date.now() < end) { try { if (await fn()) return true; } catch (_) {} await new Promise(r => setTimeout(r, 250)); } return false; };
   const client = (id, name, extra = {}) => ({ id, type: 'person', firstName: name, lastName: 'Prueba', createdAt: '2026-12-01T10:00:00Z', updatedAt: new Date().toISOString(), ...extra });
 
   try {
@@ -321,6 +323,43 @@ srv.listen(0, async () => {
     await put(C, 'clients', client('c42', 'Desde C')); await sync(C); await sync(A);
     check('Cambio 142 · lo que se carga en C llega a A', !!(await get(A, 'clients', 'c42')));
     await C.ctx.close();
+
+    // Cambio 143: el caso real de Juan. Un equipo con una copia VIEJA restaurada (sin sincronización activa) inicia sesión:
+    // la sincronización se activa sola y, en cada registro distinto, queda el más nuevo. Sin conflictos y sin pisar la cuenta.
+    await put(A, 'clients', client('cdel', 'Borrado en la cuenta', { updatedAt: '2026-11-01T10:00:00Z' }));
+    await put(A, 'clients', client('cnew', 'Viejo en la cuenta', { updatedAt: '2026-06-01T10:00:00Z' }));
+    await sync(A);
+    await ev(A, async () => { const { remove } = await import('/src/db.js'); await remove('clients', 'cdel'); }); await sync(A);
+    await put(A, 'clients', { ...(await get(A, 'clients', 'c1')), phone: 'TEL-CUENTA', updatedAt: new Date().toISOString() }); await sync(A);
+    const D = await device('D', { guest: true });
+    const old = '2026-01-01T10:00:00Z';
+    await put(D, 'clients', client('c1', 'Ana', { phone: 'TEL-VIEJO', updatedAt: old }));
+    await put(D, 'clients', client('cdel', 'Borrado en la cuenta', { updatedAt: old }));
+    await put(D, 'clients', client('cnew', 'Nuevo en D', { updatedAt: new Date(Date.now() + 60000).toISOString() }));
+    await put(D, 'clients', client('cD', 'Solo en D'));
+    check('Cambio 143 · D: con la copia restaurada y sin sesión, no sincroniza', !(await status(D)).enabled);
+    await ev(D, async email => { const { signIn } = await import('/src/supabase-auth.js'); await signIn(email, 'clave-segura'); const { put } = await import('/src/db.js'); await put('settings', { key: 'access-mode', value: 'account' }); const { afterAccess } = await import('/src/account.js'); await afterAccess(); }, user.email);
+    await until(async () => { const x = await status(D); return x.enabled && x.lastSyncAt && !x.running && !x.pending; });
+    const sD = await status(D);
+    check('Cambio 143 · D: al iniciar sesión la sincronización se activa sola y sin conflictos', sD.enabled && sD.conflicts === 0, JSON.stringify(sD));
+    check('Cambio 143 · D: la copia vieja NO pisa la cuenta (queda el teléfono más nuevo)', (await get(D, 'clients', 'c1')).phone === 'TEL-CUENTA' && remote('clients', 'c1').payload.phone === 'TEL-CUENTA', JSON.stringify({ d: (await get(D, 'clients', 'c1')).phone, r: remote('clients', 'c1').payload.phone }));
+    check('Cambio 143 · D: lo borrado en la cuenta después de la copia se borra también en D', !(await get(D, 'clients', 'cdel')) && !!remote('clients', 'cdel').deleted_at);
+    check('Cambio 143 · D: lo que D tiene más nuevo sube a la cuenta', remote('clients', 'cnew').payload.firstName === 'Nuevo en D');
+    check('Cambio 143 · D: lo que solo estaba en D sube a la cuenta', !!remote('clients', 'cD'));
+    await sync(A);
+    check('Cambio 143 · A recibe lo de D sin conflictos', (await get(A, 'clients', 'cnew')).firstName === 'Nuevo en D' && !!(await get(A, 'clients', 'cD')) && (await status(A)).conflicts === 0);
+    await D.ctx.close();
+
+    // Cambio 143: equipo con datos y la sesión ya iniciada (abrir la app de nuevo): se activa sola al abrir.
+    const E = await device('E', { guest: true });
+    await ev(E, async email => { const { signIn } = await import('/src/supabase-auth.js'); await signIn(email, 'clave-segura'); }, user.email);
+    check('Cambio 143 · E: antes de volver a abrir, sin sincronizar', !(await status(E)).enabled);
+    await E.page.reload(); await until(async () => { const x = await status(E); return x.enabled && x.lastSyncAt && !x.running && !x.pending; });
+    check('Cambio 143 · E: al abrir la app con la sesión iniciada se activa sola y trae los clientes', !!(await get(E, 'clients', 'c1')) && !!(await get(E, 'clients', 'cD')));
+    await ev(E, async () => { const { disableSync } = await import('/src/sync.js'); await disableSync(); });
+    await E.page.reload(); await E.page.waitForTimeout(2500);
+    check('Cambio 143 · E: si la desactivás a mano, al abrir no se vuelve a activar sola', !(await status(E)).enabled);
+    await E.ctx.close();
 
     // Cambio 124: oficios activos distintos al vincular → se juntan, sin conflicto.
     const wsUnion = await ev(A, async () => { const { unionWorkspaces } = await import('/src/sync-entities.js'); return unionWorkspaces({ key: 'workspaces', value: { activeTrades: ['electricity', 'gas'], currentTrade: 'gas' } }, { key: 'workspaces', value: { activeTrades: ['electricity', 'refrigeration'] } }); });
