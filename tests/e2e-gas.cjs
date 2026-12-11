@@ -25,6 +25,10 @@ srv.listen(0, async () => {
       await put('jobs', { id: 'j-gas', code: 'T-3', name: 'Instalación de calefactores', clientId: 'c1', propertyId: 'p1', tradeId: 'gas', status: 'pending', createdAt: now });
       await put('jobs', { id: 'j-ref', code: 'T-2', name: 'Instalación split', clientId: 'c1', propertyId: 'p1', tradeId: 'refrigeration', status: 'pending', createdAt: now });
       await put('instruments', { id: 'i-co', name: 'Analizador de CO', categories: ['co-analyzer'], trades: ['gas'], active: true, updatedAt: now });
+      // Regiones como las tenía un equipo antes del Cambio 153 (Chubut sin tocar con un valor propio; Río Negro con factor cambiado por el usuario).
+      await put('labor_regions', { id: 'region-caba', name: 'CABA y GBA', type: 'base', factor: 1, prices: { aa: 1, ei: 1, epac: null } });
+      await put('labor_regions', { id: 'region-chubut', name: 'Chubut', type: 'regional', factor: 1.3, prices: { aa: 1.3, ei: 1.3, epac: null }, overrides: { 'mo-5:avg': 99999 } });
+      await put('labor_regions', { id: 'region-rionegro', name: 'Río Negro', type: 'regional', factor: 1.4, prices: { aa: 1.4, ei: 1.4, epac: null } });
       await put('instruments', { id: 'i-man', name: 'Manifold digital', categories: ['manifold'], trades: ['refrigeration'], active: true, updatedAt: now }); });
     await nav('field'); await page.waitForSelector('#open-gas-pipes');
     check('Gas: pantalla propia, sin el cartel de espacio inicial', !/espacio inicial/i.test(await text('main, #app, body')));
@@ -97,6 +101,22 @@ srv.listen(0, async () => {
     check('eliminar artefacto: se va a la papelera con su planilla', left === 0 && /planilla/.test(lastDialog), `${left} · ${lastDialog}`);
     const trashed = await page.evaluate(async () => (await (await import('/src/db.js')).all('trash')).map(t => t.kind).join(','));
     check('papelera: registro de gas', /gas/.test(trashed), trashed);
+    // 152–153 · mano de obra (CAGP) y regiones por zona UOCRA
+    await nav('labor'); await page.waitForSelector('#labor-region');
+    const boca = async () => page.$$eval('.labor-price-row', rows => (rows.find(r => /Conexión básica por boca/.test(r.textContent)) || {}).textContent || '');
+    let b = await boca(); check('catálogo de Gas: boca básica CAGP mayo 2026 (CABA 301.164)', /301\.164/.test(b) && /CAGP/.test(b), b.replace(/\s+/g, ' ').slice(0, 300));
+    check('catálogo de Gas: no muestra tareas eléctricas ni de refrigeración', !/Boca completa|frigorías/.test(await text('.labor-price-list')));
+    const regionsN = await page.$$eval('#labor-region option', o => o.length);
+    const mig = await page.evaluate(async () => { const { get } = await import('/src/db.js'); const c = await get('labor_regions', 'region-chubut'), r = await get('labor_regions', 'region-rionegro'); return [c.factor, c.prices.aa, c.overrides['mo-5:avg'], r.factor]; });
+    check('migración: Chubut pasa de 1,30 a 1,11 y conserva el valor propio; Río Negro tocado por el usuario no cambia', JSON.stringify(mig) === '[1.11,1.11,99999,1.4]', JSON.stringify(mig));
+    check('regiones: las 24 jurisdicciones', regionsN === 24, String(regionsN));
+    await page.selectOption('#labor-region', 'region-chubut'); await page.waitForTimeout(400);
+    b = await boca(); check('Chubut: zona B de la UOCRA (×1,11 = 334.292)', /334\.292/.test(b) && /zona B de la UOCRA/i.test(b + await text('#app')), b.replace(/\s+/g, ' ').slice(0, 300));
+    await page.selectOption('#labor-region', 'region-tierradelfuego'); await page.waitForTimeout(400);
+    b = await boca(); check('Tierra del Fuego: zona C Austral (×2 = 602.328)', /602\.328/.test(b), b.replace(/\s+/g, ' ').slice(0, 200));
+    await page.click('#tab-materials'); await page.waitForTimeout(800);
+    const mats = await text('#app');
+    check('materiales de Gas: biblioteca propia', /Llave de paso para gas 1\/2"/.test(mats) && !/Caño de cobre para refrigeración/.test(mats), mats.slice(0, 200));
     // Refrigeración sigue igual
     await nav('field', 'refrigeration'); await page.waitForSelector('#open-basic-cooling'); check('Refrigeración: sigue con su pantalla', true);
     check('sin errores en consola', errors.length === 0, errors.join(' | '));

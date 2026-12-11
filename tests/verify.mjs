@@ -734,3 +734,22 @@ console.log('OK: almacenamiento persistente y sincronización automática (Cambi
   assert.match(read('styles.css'), /12-gas\.css/);
   console.log('OK: oficio Gas con calefacción según la NAG-200 (1982) (Cambios 147–151).');
 }
+
+// Cambios 152–153 (v0.6.30): mano de obra de Gas (CAGP mayo 2026) y regiones por zona UOCRA para todos los oficios.
+{
+  const g = await import(new URL('../src/gas-catalog.js', import.meta.url));
+  const cat = await import(new URL('../src/refrigeration-catalog.js', import.meta.url));
+  assert.equal(cat.tradeLaborCatalog('gas').length, g.GAS_LABOR.length); assert.ok(g.GAS_LABOR.every(i => i.tradeId === 'gas' && i.tradeCatalog));
+  const boca = g.GAS_LABOR.find(i => i.id === 'gas-03');
+  assert.equal(cat.tradeItemPrice(boca, { factor: 1 }).value, 301164); assert.equal(cat.tradeItemPrice(boca, { factor: 1.11, uocraZone: 'B' }).value, 334292);
+  assert.match(cat.tradeItemPrice(boca, { factor: 1.11, uocraZone: 'B' }).method, /zona B de la UOCRA/);
+  assert.equal(cat.tradeItemPrice(g.GAS_LABOR.find(i => i.id === 'gas-16'), {}).value, Math.round((75186.90 + 94116.55) / 2));
+  assert.equal(cat.tradeItemPrice(g.GAS_LABOR.find(i => i.id === 'gas-11'), {}), null, 'Sin referencia: «Poner mi precio».');
+  assert.equal(new Set(g.GAS_MATERIAL_LIBRARY.map(m => m.name)).size, g.GAS_MATERIAL_LIBRARY.length, 'Nombres únicos en la biblioteca de Gas.');
+  const lp = read('src/labor-pricing.js');
+  assert.match(lp, /B:\{factor:1\.11,hourly:8689/); assert.match(lp, /C:\{factor:1\.54,hourly:12018/); assert.match(lp, /CA:\{factor:2,hourly:15657/);
+  assert.equal((lp.match(/\['region-[a-z]+','[^']+'\]/g) || []).length + 6, 24, '24 jurisdicciones');
+  assert.match(read('src/labor-material-library.js'), /material-library-gas-v1/);
+  assert.ok(read('sw.js').includes("'./src/gas-catalog.js'"));
+  console.log('OK: mano de obra de Gas y regiones por zona UOCRA (Cambios 152–153).');
+}

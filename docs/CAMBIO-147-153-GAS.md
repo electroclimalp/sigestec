@@ -1,4 +1,4 @@
-# Cambios 147 a 151 (v0.6.30) · Oficio Gas, con calefacción
+# Cambios 147 a 153 (v0.6.30) · Oficio Gas, con calefacción
 
 Base normativa: **NAG-200 (1982) del ENARGAS, vigente** (texto con las anotaciones hasta la Res. 395/2024). El proyecto NAG-200 (2025) está en consulta pública (Res. 753/2025, prorrogada por la Res. 802/2025) y no se usa para calcular: solo se menciona en «Datos de la norma». SIGESTEC calcula, revisa y documenta; **no hace planos ni trámites** para presentar ante la distribuidora, que firma el gasista matriculado. Esa aclaración figura en las herramientas y en cada constancia.
 
@@ -25,5 +25,13 @@ Constancia imprimible con firmas y la leyenda: «No reemplaza la documentación 
 - `loadContext(tradeId)` de refrigeration-shared.js ahora recibe el oficio (Gas lo usa con `'gas'`).
 - SW v151, css/12-gas.css. Pruebas: tests/verify.mjs (cálculos contra los ejemplos de la norma) y tests/e2e-gas.cjs (20/20).
 
-## Pendiente (Cambios 152–153, PR aparte)
-Catálogo de mano de obra de Gas con la lista del Círculo Argentino de Gasistas y Plomeros (CAGP) y biblioteca de materiales; regiones para todos los oficios con el factor de zona UOCRA.
+## 152 · Mano de obra y materiales de Gas (src/gas-catalog.js)
+- 24 tareas (cañerías, artefactos, calefacción, mantenimiento, reparaciones, pruebas y trámites). Precios: lista de precios mínimos sugeridos del **Círculo Argentino de Gasistas y Plomeros (CAGP), mayo 2026**, sin materiales, viáticos ni movilidad (publicada por La Gaceta el 29/05/2026). Es la lista más nueva con valores verificables por escrito; las mensuales posteriores están solo como imagen en las redes del CAGP. Las tareas sin referencia (conexión de cocina, radiador, revisión con constancia) muestran «Poner mi precio». Los trámites aclaran que los hace y firma el gasista matriculado.
+- Biblioteca de materiales de instalación de gas y calefacción (marker `material-library-gas-v1`, ids `library-gas-…`).
+- `tradeItemPrice` y `tradeRegionInfo` (refrigeration-catalog.js) atienden a los dos oficios.
+
+## 153 · Regiones para todos los oficios
+- Una región por cada una de las **24 jurisdicciones**. Las listas de las cámaras son de CABA y GBA o nacionales; para cada provincia sin lista propia se aplica el factor de su zona en la **escala salarial de la UOCRA (CCT 76/75, oficial especializado, noviembre 2026)**: zona A $7.828/h ×1; zona B $8.689/h ×1,11 (La Pampa, Neuquén, Río Negro, Chubut); zona C $12.018/h ×1,54 (Santa Cruz); zona C Austral $15.657/h ×2 (Tierra del Fuego). Catamarca, Córdoba y Salta siguen con sus listas propias de Electricidad.
+- **Chubut y Río Negro pasan de ×1,30 (estimado) a ×1,11.** Migración (`labor-regions-uocra-v1`): se suman las regiones que faltan; Chubut y Río Negro cambian solo si el usuario no tocó su factor; los valores regionales propios (overrides) se conservan siempre.
+- Cada precio y cada pie de catálogo dice qué ajuste se aplicó («Ajuste por zona B de la UOCRA (×1,11)»).
+- Pruebas: verify.mjs y e2e-gas.cjs (27/27, incluye la migración). e2e-refrigeracion-completa ajustada al nuevo factor de Chubut (233.100).

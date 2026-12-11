@@ -3,6 +3,7 @@ import { all, put, remove, get } from './db.js';
 import { normSearch } from './labor-shared.js';
 import { MATERIAL_LIBRARY } from './labor-material-library-data.js';
 import { REFRIGERATION_MATERIAL_LIBRARY } from './refrigeration-catalog.js';
+import { GAS_MATERIAL_LIBRARY } from './gas-catalog.js';
 
 export async function ensureMaterialLibrary(){
  const marker=await get('settings','material-library-v5');
@@ -28,7 +29,8 @@ export async function ensureMaterialLibrary(){
 // v2–v4 (2026-12-09): correcciones de Juan (v4: ménsulas en medidas tradicionales; v5: gases por envase) (cinta de PVC aislante, manguera cristal 5/8", cables TPR y subterráneo).
 // Al pasar de versión se quitan los artículos de la versión anterior que ya no están en la lista y que el usuario no tocó
 // (sin precio, marca ni proveedor). IDs por nombre para no pisar artículos de versiones anteriores.
-const TRADE_LIBRARIES = { refrigeration: { marker: 'material-library-refrigeration-v5', prefix: 'library-ref-', items: REFRIGERATION_MATERIAL_LIBRARY } };
+const TRADE_LIBRARIES = { refrigeration: { marker: 'material-library-refrigeration-v5', prefix: 'library-ref-', items: REFRIGERATION_MATERIAL_LIBRARY },
+ gas: { marker: 'material-library-gas-v1', prefix: 'library-gas-', items: GAS_MATERIAL_LIBRARY } };   // Cambio 152
 const untouched = m => (m.price === null || m.price === undefined || m.price === '') && !m.brand && !m.supplier;
 export async function ensureTradeMaterialLibrary(tradeId){
  if(tradeId==='electricity') return ensureMaterialLibrary();
