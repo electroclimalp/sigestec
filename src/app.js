@@ -8,6 +8,7 @@ import { renderLabor } from './labor.js';
 import { renderHelp, showWelcomeTour } from './help.js';
 import { renderUnifilar } from './unifilar.js';
 import { renderRefrigerationRoot } from './refrigeration.js';
+import { renderGasRoot } from './gas.js';   // Cambio 147
 import { renderTrash } from './trash-ui.js';
 import { DEFAULT_SUPABASE_CONFIG } from './supabase-connection.js';
 import { getCurrentUser, getPlatformAccess, completeOAuthRedirect, cleanOAuthParams } from './supabase-auth.js';
@@ -138,6 +139,7 @@ async function navigate(id) {
   if (id === 'home') return renderHome();
   if (id === 'electricity') return renderElectricityRoot();
   if (id === 'refrigeration') return renderRefrigerationRoot(root, renderHome);
+  if (id === 'gas') return renderGasRoot(root, renderHome);
   if (id === 'clients') return renderClients(root, renderHome);
   if (id === 'properties') return renderProperties(root, renderHome);
   if (id === 'jobs') return renderJobs(root, renderHome);
@@ -146,6 +148,7 @@ async function navigate(id) {
     const trade=app.workspaceConfig.currentTrade;
     if(trade==='electricity') return renderElectricityRoot();
     if(trade==='refrigeration') return renderRefrigerationRoot(root,renderHome);  // Cambio 130
+    if(trade==='gas') return renderGasRoot(root,renderHome);  // Cambio 147
     root.innerHTML=`<div class="page-heading"><div><p class="eyebrow">ESPACIO DE TRABAJO</p><h1>${tradeLabel(trade)}</h1><p class="muted">Este oficio ya está habilitado como espacio independiente.</p></div></div><section class="panel trade-context"><strong>${tradeLabel(trade)} · espacio inicial</strong><p class="muted">La estructura de trabajo está preparada. Sus herramientas, catálogos y formularios específicos se incorporarán en su etapa correspondiente. Los clientes e inmuebles continúan siendo compartidos.</p><p class="local-note">Mientras tanto podés registrar trabajos de este oficio desde Gestión documental → Expedientes de trabajo.</p><button class="primary" id="open-trade-jobs">Ver trabajos de ${tradeLabel(trade)}</button></section>`;
     root.querySelector('#open-trade-jobs').onclick=()=>renderJobs(root,renderHome,null,trade);
     return;

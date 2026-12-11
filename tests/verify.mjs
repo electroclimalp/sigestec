@@ -33,13 +33,13 @@ for (const [size, file] of [[192, 'icons/icon-192.png'], [512, 'icons/icon-512.p
 }
 
 const index = read('index.html');
-assert.match(index, /v0\.6\.29/);
+assert.match(index, /v0\.6\.30/);
 assert.doesNotMatch(index, /id="business-logo"/, 'El logo de empresa no debe duplicarse en la cabecera SIGESTEC.');
 assert.match(index, /rel="manifest" href="manifest\.webmanifest"/);
 assert.match(index, /icons\/icon-192\.png/);
 
 const sw = read('sw.js');
-assert.match(sw, /sigestec-shell-v150/);
+assert.match(sw, /sigestec-shell-v151/);
 for (const file of ['index.html', 'styles.css', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'src/app.js', 'src/sync.js', 'src/supabase-connection.js', 'src/unifilar.js', 'src/unifilar-engine.js', 'src/help.js', 'src/workspaces.js', 'src/db.js', 'src/clients.js', 'src/properties.js', 'src/jobs.js', 'src/dpms.js', 'src/srt.js', 'src/instruments.js', 'src/labor.js']) {
   assert.ok((sw.includes(`'./${file}'`) || sw.includes(`'./${file}?v=`)), `El Service Worker no precarga ${file}`);
 }
@@ -64,7 +64,7 @@ assert.match(db, /\.put\(value\)/, 'La persistencia debe guardar el valor sin no
 assert.doesNotMatch(db, /Math\.round\s*\(/, 'No debe existir redondeo global en la capa de persistencia.');
 assert.doesNotMatch(db, /openCursor\s*\(/, 'No debe reescribirse toda la base al abrirla.');
 assert.deepEqual(normalizeStoredValue({ powerFactor: 0.95, section: 0.75, voltage: 230.45 }), { powerFactor: 0.95, section: 0.75, voltage: 230.45 });
-assert.match(db, /const DB_VERSION = 15;/, 'La versión del esquema sube de forma aditiva (v14 agrega la papelera).');
+assert.match(db, /const DB_VERSION = 16;/, 'La versión del esquema sube de forma aditiva (v14 agrega la papelera).');
 for (const store of ['sync_state','sync_devices','sync_outbox','sync_conflicts']) assert.ok(db.includes(`contains('${store}')`), `Falta el almacén ${store}`);
 assert.match(read('src/sync.js'), /getOrCreateDevice/);
 assert.match(read('src/supabase-connection.js'), /auth\/v1\/health/);
@@ -222,7 +222,7 @@ assert.match(quoteBody, /Los valores de mano de obra son orientativos y pueden v
 assert.match(quoteBody, /documentBrandMarkup\(documentSnapshot\)/, 'El presupuesto debe mostrar una única marca sin subtítulo redundante.');
 assert.doesNotMatch(jobsDocs, /DOCUMENTACIÓN TÉCNICA · ELECTRICIDAD/, 'El paquete técnico no debe duplicar el título de documentación técnica en la cabecera.');
 assert.doesNotMatch(jobsDocs, /record-reference|Registro \$\{esc\((?:e|r)\.id\)\}/, 'Los PDF no deben exponer UUID internos como registros.');
-assert.match(read('sw.js'), /sigestec-shell-v150/);
+assert.match(read('sw.js'), /sigestec-shell-v151/);
 
 // Cambio 96: configuración común de papel, orientación y márgenes en todas las salidas PDF.
 const printEngine=read('src/document-engine.js');
@@ -249,7 +249,7 @@ assert.match(jobsDocs,/propertyMap\.get\(r\.propertyId\|\|job\.propertyId\)/,'La
 assert.match(jobsDocs,/showMeasurementDetail\(root,jobMap\.get\(record\.jobId\)\|\|null/,'Los ensayos sin trabajo deben poder abrirse desde el historial.');
 assert.match(read('src/clients.js'),/allMeasurements\.filter\(x => x\.clientId === id \|\| propertyIds\.has\(x\.propertyId\) \|\| jobIds\.has\(x\.jobId\)\)/,'La ficha del cliente debe contar mediciones vinculadas directamente.');
 assert.match(read('src/properties.js'),/allMeasurements\.filter\(x => x\.propertyId === id \|\| jobIds\.has\(x\.jobId\)\)/,'La ficha del inmueble debe contar mediciones vinculadas directamente.');
-assert.match(db,/const DB_VERSION = 15;/,'La versión actual incorpora almacenes locales de sincronización.');
+assert.match(db,/const DB_VERSION = 16;/,'La versión actual incorpora almacenes locales de sincronización.');
 
 // Cambio 98: exportación integral por expediente, cliente e inmueble, con identidad profesional arriba y firma libre abajo.
 assert.match(jobsDocs,/exportRelatedDocuments\(\{jobId:job\.id\}\)/,'La carpeta de trabajo debe permitir exportar toda su documentación.');
@@ -285,7 +285,7 @@ assert.match(unifilar,/export function validateUnifilar/);
 assert.match(unifilar,/unifilar_configs/);
 assert.match(unifilar,/disabled=!result.valid/);
 assert.match(change89App,/open-unifilar/);
-assert.match(db,/const DB_VERSION = 15;/);
+assert.match(db,/const DB_VERSION = 16;/);
 
 const invalidUnifilar = validateUnifilar({}, { result: { circuitDetails: [] } });
 assert.equal(invalidUnifilar.valid, false, 'No debe habilitarse un esquema sin datos complementarios.');
@@ -308,7 +308,7 @@ assert.match(change89App, /validateBackupStructure/);
 assert.match(change89App, /previo-restauracion/);
 assert.match(change89App, /checkDataIntegrity/);
 assert.match(change89App, /formatVersion===1/);
-assert.match(index, /application-version\" content=\"0\.6\.29/);
+assert.match(index, /application-version\" content=\"0\.6\.30/);
 console.log('OK: respaldo SHA-256, validación previa, compatibilidad v1 y revisión de integridad.');
 
 const hardening = read('supabase/migrations/20261201000200_sigestec_rls_hardening.sql');
@@ -323,8 +323,8 @@ assert.ok(db.includes("contains('trash')"), 'Falta el almacén trash.');
 assert.match(db, /onversionchange/, 'La conexión debe cerrarse ante un cambio de versión para no bloquear actualizaciones.');
 assert.match(db, /export async function transact/, 'Falta el helper de transacciones atómicas.');
 const appSource = read('src/app.js');
-assert.match(appSource, /BACKUP_STORES = \[[^\]]*'trash'(?:,'refrigeration_records')?\]/, 'La papelera debe incluirse en el respaldo.');
-assert.match(appSource, /name==='trash'(?: \|\| name==='refrigeration_records')?\)\) continue/, 'Los respaldos v2 anteriores (sin papelera) deben seguir pudiendo restaurarse.');
+assert.match(appSource, /BACKUP_STORES = \[[^\]]*'trash'(?:,'refrigeration_records')?(?:,'gas_records')?\]/, 'La papelera debe incluirse en el respaldo.');
+assert.match(appSource, /name==='trash'(?: \|\| name==='refrigeration_records')?(?: \|\| name==='gas_records')?\)\) continue/, 'Los respaldos v2 anteriores (sin papelera) deben seguir pudiendo restaurarse.');
 console.log('OK: papelera (almacén aditivo, conexión única, transacciones atómicas, compatibilidad de respaldos).');
 
 // Papelera (Cambio 108 parte 2): ninguna acción "Eliminar" de los módulos borra directamente; todas pasan por la papelera.
@@ -383,7 +383,7 @@ for (const name of ['readAutosave', 'writeAutosave', 'clearAutosave', 'createAut
 assert.ok(read('sw.js').includes("'./src/form-autosave.js'"), 'El Service Worker debe precargar form-autosave.js.');
 for (const [file, module] of [['src/jobs.js', 'measurement'], ['src/srt.js', 'srt'], ['src/labor.js', 'quote'], ['src/labor.js', 'material-list']]) assert.match(read(file), new RegExp(`autosaveKeyFor\\('${module}'`), `${file}: falta la copia de respaldo de ${module}.`);
 assert.doesNotMatch(read('src/db.js'), /form-autosave/, 'La copia de respaldo usa settings: sin almacenes nuevos.');
-assert.match(read('src/db.js'), /DB_VERSION = 15/, 'Sin migración en ese Cambio (Cambio 133 pasa a 15 con un almacén nuevo).');
+assert.match(read('src/db.js'), /DB_VERSION = 1[56]/, 'Sin migración en ese Cambio (Cambio 133 pasa a 15 con un almacén nuevo).');
 console.log('OK: copia de respaldo automática en mediciones, SRT, presupuestos y listados.');
 
 // Cambio 110 (v0.6.3): TSG, 2.º TS y subtableros + prueba de TS trifásico con transferencia tetrapolar
@@ -393,7 +393,7 @@ for (const fn of ['resolveBoards', 'validateBoards', 'boardOfRcd', 'boardOfCircu
 assert.ok(read('sw.js').includes("'./src/unifilar-boards.js'"), 'El Service Worker debe precargar unifilar-boards.js.');
 assert.match(read('src/unifilar.js'), /Agregar TSG/, 'El editor del unifilar debe ofrecer agregar un TSG.');
 assert.doesNotMatch(ub, /\bcumple\b/i, 'Nunca declarar cumplimiento.');
-assert.match(read('src/db.js'), /DB_VERSION = 15/, 'Sin migración en ese Cambio (Cambio 133 pasa a 15 con un almacén nuevo).');
+assert.match(read('src/db.js'), /DB_VERSION = 1[56]/, 'Sin migración en ese Cambio (Cambio 133 pasa a 15 con un almacén nuevo).');
 console.log('OK: TSG, 2.º TS y subtableros (v0.6.3).');
 
 // Cambio 114: el rol de plataforma debe depender de autorización SQL y MFA AAL2.
@@ -601,7 +601,7 @@ console.log('OK: acceso permanente, login/alta/recuperación, cierre de sesión 
   const eq = await import(new URL('../src/refrigeration-equipment.js', import.meta.url));
   assert.deepEqual(eq.serviceDerived({ suctionLineTemp: '11', evapSatTemp: '5', condSatTemp: '45', liquidLineTemp: '40', returnAirTemp: '26', supplyAirTemp: '14' }), { superheat: 6, subcooling: 5, airDelta: 12 });
   assert.match(read('src/sync-entities.js'), /'refrigeration_records'/); assert.match(read('src/trash.js'), /refrigeration: \{ store: 'refrigeration_records'/);
-  assert.match(read('src/backup.js'), /'refrigeration_records'\]/); assert.match(read('src/db.js'), /createObjectStore\('refrigeration_records'/);
+  assert.match(read('src/backup.js'), /'refrigeration_records'(?:,'gas_records')?\]/); assert.match(read('src/db.js'), /createObjectStore\('refrigeration_records'/);
   for (const f of ['refrigeration-shared', 'refrigeration-catalog', 'refrigeration-load', 'refrigeration-equipment']) assert.ok(read('sw.js').includes(`'./src/${f}.js'`), f);
   assert.doesNotMatch(read('src/refrigeration-load.js') + read('src/refrigeration-equipment.js') + read('src/refrigeration-catalog.js'), /BTU/);
   console.log('OK: Refrigeración completa (Cambios 132–135).');
@@ -693,4 +693,44 @@ console.log('OK: almacenamiento persistente y sincronización automática (Cambi
   for (const f of ['./src/about.js', './css/11-acerca-de.css', './icons/juan-pablo-roig.webp?v=146']) assert.ok(read('sw.js').includes(`'${f}'`), f);
   assert.match(read('styles.css'), /11-acerca-de\.css/);
   console.log('OK: sección Acerca de (Cambio 146).');
+}
+
+// Cambios 147–151 (v0.6.30): oficio Gas con calefacción, apoyado en la NAG-200 (1982).
+{
+  const n = await import(new URL('../src/gas-norms.js', import.meta.url));
+  const c = await import(new URL('../src/gas-calc.js', import.meta.url));
+  // Tablas 3 y 4: 7 diámetros × 49 longitudes, caudal que baja con la longitud.
+  for (const g of ['natural', 'glp']) { assert.equal(n.FLOW_TABLES[g].length, 7); n.FLOW_TABLES[g].forEach(col => { assert.equal(col.length, n.TABLE_LENGTHS.length); }); }
+  assert.equal(n.TABLE_LENGTHS.length, 49); assert.equal(n.FLOW_TABLES.natural[2][24], 2155);
+  // Ejemplo del apartado 5.10: calefón 2 m³/h a 41 m → 19 mm; cocina 0,8 m³/h a 11 m → 13 mm; tramo del medidor 2,8 m³/h a 41 m → 25 mm.
+  assert.equal(c.pickDiameter(41, 2).size.mm, 19); assert.equal(c.pickDiameter(11, 0.8).size.mm, 13); assert.equal(c.pickDiameter(41, 2.8).size.mm, 25);
+  assert.equal(c.pickDiameter(46.57, 2).size.mm, 19); assert.equal(c.pickDiameter(16.08, 0.8).size.mm, 13); assert.equal(c.pickDiameter(46.57, 2.8).size.mm, 25);
+  const sized = c.sizeInstallation([
+    { id: 'm', name: 'Medidor', parentId: null, length: 6, fittings: { elbow90: 2 }, kcal: 0 },
+    { id: 'c', name: 'Calefón', parentId: 'm', length: 35, fittings: { plugValve: 1, elbow90: 2, elbow45: 2 }, kcal: 18600 },
+    { id: 'k', name: 'Cocina', parentId: 'm', length: 5, fittings: { plugValve: 1, elbow90: 2 }, kcal: 7440 }]);
+  assert.deepEqual(sized.map(s => s.size?.mm), [25, 19, 13]);
+  assert.equal(c.flowM3h(9300), 1); assert.ok(Math.abs(c.flowM3h(22380, 'glp') - 1) < 1e-9);
+  // Capítulo II: cilindros (−5 °C → 8.000 kcal/h por cilindro) e igual cantidad de reserva.
+  const cyl = c.cylinders([{ use: 'instant', kcal: 20000 }, { use: 'cooker', kcal: 7000 }, { use: 'heater', kcal: 3000, qty: 2 }], -5);
+  assert.equal(cyl.calcKcal, 8300); assert.equal(cyl.perCylinder, 8000); assert.equal(cyl.inUse, 2); assert.equal(cyl.total, 4);
+  assert.equal(c.cylinderOutput(-10), 6000); assert.equal(c.cylinderOutput(5), 11000);
+  // 6.7: en dormitorios solo cámara estanca; tablas 7.5.1 y 7.5.2.
+  assert.ok(c.locationCheck({ typeId: 'heaterFlue', roomId: 'bedroom' }).some(x => x.level === 'bad'));
+  assert.ok(!c.locationCheck({ typeId: 'heaterSealed', roomId: 'bedroom' }).some(x => x.level === 'bad'));
+  assert.equal(c.ventInlet([{ typeId: 'cooker', kcal: 9400 }]).cm2, 100); assert.equal(c.ventInlet([{ typeId: 'instantOpen', kcal: 20000 }]).cm2, 80);
+  assert.equal(c.ventOutlet('kitchen', [{ typeId: 'cooker' }]).cm2, 100);
+  assert.equal(c.maxPowerByVolume(84, 0), 4200); assert.equal(c.maxPowerByVolume(10, -2), 550);
+  assert.equal(c.supplyPressureCheck(180).level, 'ok'); assert.equal(c.supplyPressureCheck(60).level, 'bad');
+  // Calefacción: radiador EN 442 con ΔT 50 °C de catálogo.
+  assert.equal(c.radiatorElements(1500, { q50: 120, tFlow: 70, tReturn: 60, tRoom: 20 }).elements, 15);
+  // Guardado, sincronización, papelera, respaldo y documentos.
+  const db = read('src/db.js'); assert.match(db, /createObjectStore\('gas_records'/);
+  assert.match(read('src/sync-entities.js'), /'gas_records'/); assert.match(read('src/trash.js'), /gas: \{ store: 'gas_records'/);
+  assert.match(read('src/backup.js'), /'gas_records'\]/); assert.match(read('src/documents-hub.js'), /gas_records'\)return 'gas'/);
+  assert.match(read('src/app.js'), /renderGasRoot/); assert.match(read('src/workspaces.js'), /id:'gas',label:'Gas',state:'En desarrollo'/);
+  assert.match(read('src/gas-appliances.js'), /que firma el gasista matriculado/);
+  for (const f of ['./src/gas.js', './src/gas-norms.js', './src/gas-calc.js', './src/gas-appliances.js', './css/12-gas.css']) assert.ok(read('sw.js').includes(`'${f}'`), f);
+  assert.match(read('styles.css'), /12-gas\.css/);
+  console.log('OK: oficio Gas con calefacción según la NAG-200 (1982) (Cambios 147–151).');
 }

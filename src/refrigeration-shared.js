@@ -11,12 +11,12 @@ export const clientName = c => (!c ? 'Sin cliente' : c.type === 'company' ? (c.l
 export const KCAL_TO_W = 1.163;
 export const STORE = 'refrigeration_records';
 
-export async function loadContext() {
+export async function loadContext(tradeId = 'refrigeration') {   // Cambio 150: también lo usa Gas
   const [clients, properties, jobs, identity] = await Promise.all([all('clients'), all('properties'), all('jobs'), get('settings', 'identity')]);
-  return { clients, properties, jobs: jobs.filter(j => getJobTradeId(j) === 'refrigeration'), identity: identity?.value || {} };
+  return { clients, properties, jobs: jobs.filter(j => getJobTradeId(j) === tradeId), identity: identity?.value || {} };
 }
 
-/** Selectores de cliente, inmueble y trabajo (solo trabajos de Refrigeración). `v` trae clientId, propertyId y jobId. */
+/** Selectores de cliente, inmueble y trabajo (solo trabajos del oficio del contexto). `v` trae clientId, propertyId y jobId. */
 export function linkFieldsHtml(ctx, v = {}, { requireClient = true } = {}) {
   const clients = ctx.clients.slice().sort((a, b) => clientName(a).localeCompare(clientName(b), 'es'));
   return `<div class="form-grid rf-link">

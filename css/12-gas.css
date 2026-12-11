@@ -1,0 +1,7 @@
+/* Cambios 147–151 (v0.6.30): oficio Gas. Reusa las clases de Refrigeración (rf-*, cooling-room) y suma lo propio. */
+.rf-verdict.gas-bad { border-left-color: #c0392b; background: rgba(192, 57, 43, .1); }
+.gas-bad-text { color: #c0392b; font-weight: 600; }
+.gas-fittings { margin: .4rem 0; }
+.gas-fittings summary { cursor: pointer; font-weight: 600; color: var(--muted, #52677e); padding: .3rem 0; }
+.gas-fittings .form-grid { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); margin-top: .4rem; }
+#heat-rooms .rf-table input { width: 100%; min-width: 70px; }

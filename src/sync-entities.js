@@ -9,7 +9,7 @@ import { comparableBlobs, isWholeRef } from './sync-blobs.js';
 export const SYNC_STORES = Object.freeze([
   'clients','properties','jobs','dpms_calculations','measurements','instruments',
   'labor_regions','labor_custom_items','materials','material_lists','labor_quotes','srt_protocols',
-  'unifilar_configs','document_archives','trash','refrigeration_records'
+  'unifilar_configs','document_archives','trash','refrigeration_records','gas_records'
 ]);
 const SYNC_STORE_SET = new Set(SYNC_STORES);
 export const SETTINGS_SYNC_PREFIXES = Object.freeze(['voltage-drop:']);
@@ -115,7 +115,7 @@ export const metaKey = (workspaceId, entityType, entityId) => `m|${workspaceId}|
 export const metaRange = workspaceId => [`m|${workspaceId}|`, `m|${workspaceId}|￿`];
 
 // Nombre legible para la pantalla de conflictos.
-const STORE_LABELS = { refrigeration_records:'Registro de refrigeración', clients:'Cliente', properties:'Inmueble', jobs:'Trabajo', dpms_calculations:'Cálculo DPMS', measurements:'Medición', instruments:'Instrumento', labor_regions:'Región de precios', labor_custom_items:'Ítem de mano de obra', materials:'Material', material_lists:'Listado de materiales', labor_quotes:'Presupuesto', srt_protocols:'Protocolo SRT', unifilar_configs:'Esquema unifilar', document_archives:'Documento emitido', trash:'Elemento de la papelera', settings:'Dimensionamiento TP–TS' };
+const STORE_LABELS = { refrigeration_records:'Registro de refrigeración', gas_records:'Registro de gas', clients:'Cliente', properties:'Inmueble', jobs:'Trabajo', dpms_calculations:'Cálculo DPMS', measurements:'Medición', instruments:'Instrumento', labor_regions:'Región de precios', labor_custom_items:'Ítem de mano de obra', materials:'Material', material_lists:'Listado de materiales', labor_quotes:'Presupuesto', srt_protocols:'Protocolo SRT', unifilar_configs:'Esquema unifilar', document_archives:'Documento emitido', trash:'Elemento de la papelera', settings:'Dimensionamiento TP–TS' };
 export function entityLabel(entityType, value) {
   if (entityType === 'settings' && value?.key === 'identity') return { kind: 'Mi perfil', name: value.value?.tradeName || value.value?.name || 'Datos del profesional' };
   if (entityType === 'settings' && value?.key === 'workspaces') return { kind: 'Oficios activos', name: (value.value?.activeTrades || []).join(', ') };
