@@ -3,7 +3,7 @@ export const TRADE_CATALOG = Object.freeze([
   {id:'refrigeration',label:'Refrigeración',state:'En desarrollo'},
   {id:'plumbing',label:'Plomería',state:'Espacio inicial'},
   {id:'gas',label:'Gas',state:'En desarrollo'},
-  {id:'construction',label:'Construcción',state:'Espacio inicial'}
+  {id:'construction',label:'Construcción',state:'En desarrollo'}
 ]);
 const LEGACY_TRADE_ALIASES = Object.freeze({air_conditioning:'refrigeration',masonry:'construction'});
 const canonicalTradeId = id => LEGACY_TRADE_ALIASES[id] || id;

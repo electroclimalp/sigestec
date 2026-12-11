@@ -7,6 +7,7 @@ const esc = v => String(v ?? '').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;',
 const categories = [
  ['pat','Telurímetro / PAT','electricity'],['insulation','Megóhmetro','electricity'],['rcd','Comprobador de diferenciales','electricity'],['continuity','Continuidad','electricity'],['phase','Secuencia de fases','electricity'],
  ['manifold','Manómetros / manifold','refrigeration'],['vacuum-pump','Bomba de vacío','refrigeration'],['vacuometer','Vacuómetro','refrigeration'],['scale','Balanza de carga de gas','refrigeration'],['thermometer','Termómetro','refrigeration'],['leak','Detector de fugas','refrigeration'],['anemometer','Anemómetro','refrigeration'],['hvac','Instrumentos de climatización (otros)','refrigeration'],
+ ['laser-level','Nivel láser u óptico','construction'],['slump-cone','Cono de Abrams (asentamiento del hormigón)','construction'],['moisture','Medidor de humedad de materiales','construction'],  // Cambio 159
  ['gas-manometer','Manómetro de prueba (0 a 1 kg/cm²)','gas'],['water-column','Manómetro de columna de agua / digital de baja presión','gas'],['co-analyzer','Analizador de gases de combustión / detector de CO','gas'],['gas-leak','Detector de pérdidas de gas','gas'],['draft-gauge','Medidor de tiraje','gas'],  // Cambio 150
  ['voltage','Multímetro',''],['clamp','Pinza amperométrica',''],['other','Otros','']
 ];

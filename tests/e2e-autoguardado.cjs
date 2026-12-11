@@ -105,7 +105,7 @@ srv.listen(0, async () => {
 
   /* ── Compatibilidad ── */
   const ver = await page.evaluate(() => new Promise(r => { const q = indexedDB.open('gestion-tecnica'); q.onsuccess = () => { const v = q.result.version; q.result.close(); r(v); }; q.onerror = () => r(-1); }));
-  check('IndexedDB en la versión 16 (Cambio 150 agrega el almacén de Gas; el autoguardado no migra nada)', ver === 16, String(ver));
+  check('IndexedDB en la versión 17 (Cambio 154 agrega el almacén de Construcción; el autoguardado no migra nada)', ver === 17, String(ver));
   check('sin errores de consola', errors.length === 0, errors.join(' | '));
   await ctx.close(); srv.close();
   console.log(`E2E ${results.filter(Boolean).length}/${results.length}`); process.exit(results.every(Boolean) ? 0 : 1);

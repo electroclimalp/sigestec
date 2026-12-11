@@ -1,7 +1,7 @@
 // Cambio 118 (v0.6.11): extraído de app.js sin cambios de comportamiento.
 import { all } from './db.js';
 
-const BACKUP_STORES = ['clients','properties','jobs','settings','dpms_calculations','measurements','srt_protocols','instruments','labor_regions','labor_quotes','labor_custom_items','materials','material_lists','document_archives','unifilar_configs','trash','refrigeration_records','gas_records'];
+const BACKUP_STORES = ['clients','properties','jobs','settings','dpms_calculations','measurements','srt_protocols','instruments','labor_regions','labor_quotes','labor_custom_items','materials','material_lists','document_archives','unifilar_configs','trash','refrigeration_records','gas_records','construction_records'];
 const AUTO_BACKUP_KEY = 'sigestec-auto-backup-config';
 const AUTO_BACKUP_LAST_KEY = 'sigestec-auto-backup-last';
 
@@ -114,11 +114,11 @@ export async function exportBackup() {
   }
 }
 function validateBackupStructure(backup) {
-  const optional = new Set(['instruments','labor_regions','labor_quotes','labor_custom_items','materials','material_lists','document_archives','unifilar_configs','trash','refrigeration_records','gas_records']);
+  const optional = new Set(['instruments','labor_regions','labor_quotes','labor_custom_items','materials','material_lists','document_archives','unifilar_configs','trash','refrigeration_records','gas_records','construction_records']);
   if (!backup || backup.format!=='SIGESTEC_BACKUP' || ![1,2].includes(backup.formatVersion) || !backup.stores || typeof backup.stores!=='object') throw new Error('Formato de respaldo no reconocido.');
   for (const name of BACKUP_STORES) {
     const records=backup.stores[name];
-    if (records===undefined && optional.has(name) && (backup.formatVersion===1 || name==='trash' || name==='refrigeration_records' || name==='gas_records')) continue;
+    if (records===undefined && optional.has(name) && (backup.formatVersion===1 || name==='trash' || name==='refrigeration_records' || name==='gas_records' || name==='construction_records')) continue;
     if (!Array.isArray(records)) throw new Error(`El almacén ${name} falta o no contiene una lista válida.`);
     const key=name==='settings'?'key':'id'; const seen=new Set();
     for (const record of records) {
@@ -179,7 +179,7 @@ export async function checkDataIntegrity() {
   const report=document.querySelector('#integrity-report'); if(!report)return;
   report.textContent='Revisando tus datos…';
   // Cambio 124: el resultado se muestra con nombres que el usuario reconoce, sin nombres internos.
-  const L={refrigeration_records:'Registros de refrigeración',gas_records:'Registros de gas',clients:'Clientes',properties:'Inmuebles',jobs:'Trabajos',settings:'Configuración',dpms_calculations:'Cálculos DPMS',measurements:'Mediciones',srt_protocols:'Protocolos SRT',instruments:'Instrumentos',labor_regions:'Regiones de precios',labor_quotes:'Presupuestos',labor_custom_items:'Ítems de mano de obra',materials:'Materiales',material_lists:'Listados de materiales',document_archives:'Documentos emitidos',unifilar_configs:'Unifilares',trash:'Papelera'};
+  const L={refrigeration_records:'Registros de refrigeración',gas_records:'Registros de gas',construction_records:'Registros de construcción',clients:'Clientes',properties:'Inmuebles',jobs:'Trabajos',settings:'Configuración',dpms_calculations:'Cálculos DPMS',measurements:'Mediciones',srt_protocols:'Protocolos SRT',instruments:'Instrumentos',labor_regions:'Regiones de precios',labor_quotes:'Presupuestos',labor_custom_items:'Ítems de mano de obra',materials:'Materiales',material_lists:'Listados de materiales',document_archives:'Documentos emitidos',unifilar_configs:'Unifilares',trash:'Papelera'};
   const S={clients:'un cliente',properties:'un inmueble',jobs:'un trabajo',dpms_calculations:'un cálculo DPMS',measurements:'una medición',srt_protocols:'un protocolo SRT',material_lists:'un listado de materiales',labor_quotes:'un presupuesto',unifilar_configs:'un unifilar'};
   const T={clients:'su cliente',jobs:'su trabajo'};
   try {
