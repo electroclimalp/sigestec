@@ -27,7 +27,7 @@ export async function openMeasurementsPDF(records,jobMap,clientMap,propertyMap){
       <section><h2>Datos del ensayo</h2><div class="data-grid">${row('Fecha de medición',measurementDate(r.date))}${row('Instrumento',r.instrument||snapshot.name)}${row('Marca',r.instrumentBrand||snapshot.brand)}${row('Modelo',r.instrumentModel||snapshot.model)}${row('Número de serie',r.serial||snapshot.serial)}${row('Rango',snapshot.range)}${row('Última calibración',snapshot.calibrationDate)}${row('Vencimiento de calibración',snapshot.calibrationDue)}${row('Condiciones',r.conditions)}</div></section>
       <section><h2>Parámetros y resultados registrados</h2>${technical?`<div class="data-grid">${technical}</div>`:'<p class="muted">No se registraron parámetros técnicos adicionales.</p>'}</section>${rcdHtml}
       ${row('Observaciones',r.observations)?`<section><h2>Observaciones</h2><p>${esc(r.observations)}</p></section>`:''}
-      <section class="professional"><div class="signature"><span>Firma y aclaración</span><span>Fecha</span></div></section>
+      <section class="professional"><div class="signature"><span data-sg-sign="tech">Firma y aclaración</span><span data-sg-place-date="line">Lugar y fecha</span></div></section>
       <footer>Generado por SIGESTEC · ${new Intl.DateTimeFormat('es-AR',{dateStyle:'long'}).format(new Date())}</footer></article>`;
   }).join('');
   const html=`<!doctype html><html lang="es"><head><meta charset="utf-8"><title>Informes técnicos SIGESTEC</title><style>
