@@ -1,4 +1,4 @@
-# Cambio 170 (v0.6.32) · Mano de obra actualizada por IPC del INDEC
+# Cambio 170 (v0.6.33) · Mano de obra actualizada por IPC del INDEC
 
 Pedido de Juan (11/12/2026): que cada rubro conserve su origen de valores, pero que **todos se actualicen mes a mes por
 IPC**, sin esperar a que salga una lista nueva. IPC para todos los oficios, también Construcción (en lugar del ICC).

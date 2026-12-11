@@ -1,4 +1,4 @@
-// Cambio 170 (v0.6.32): actualización mensual de la mano de obra por IPC del INDEC, para todos los oficios.
+// Cambio 170 (v0.6.33): actualización mensual de la mano de obra por IPC del INDEC, para todos los oficios.
 // Pedido de Juan (2026-12-11): cada rubro conserva su lista de origen (AAIERIC, Electro Instalador, EPAC, CAR, CAIM,
 // CAGP, UTN Venado Tuerto, UOCRA...) con su mes, y el valor mostrado se lleva a hoy con el IPC:
 //   precio = valor de la lista × IPC del último mes publicado ÷ IPC del mes de la lista.

@@ -22,7 +22,7 @@ srv.listen(0, async () => {
     const paras = await page.$$eval('.about-text p', ps => ps.map(p => p.textContent));
     check(`${tag} cinco párrafos del texto aprobado`, paras.length === 5 && paras[0].startsWith('SIGESTEC empezó como una planilla de Excel.') && paras[4] === 'Si algo no anda o se te ocurre una mejora, escribime.', JSON.stringify(paras));
     const meta = await page.textContent('.about-meta');
-    check(`${tag} versión, contacto, Instagram y privacidad`, /SIGESTEC v0\.6\.32/.test(meta) && /electroclimalaplata@gmail\.com/.test(meta) && /@electroclimalp/.test(meta) && /Política de privacidad/.test(meta), meta);
+    check(`${tag} versión, contacto, Instagram y privacidad`, /SIGESTEC v0\.6\.33/.test(meta) && /electroclimalaplata@gmail\.com/.test(meta) && /@electroclimalp/.test(meta) && /Política de privacidad/.test(meta), meta);
     check(`${tag} enlace a Instagram`, (await page.getAttribute('.about-meta a[href*="instagram"]', 'href')) === 'https://www.instagram.com/electroclimalp/');
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
     check(`${tag} sin desborde horizontal`, overflow <= 0, String(overflow));

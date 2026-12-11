@@ -1,4 +1,4 @@
-// Cambio 170 (v0.6.32): recuadro «Actualizar por inflación (IPC del INDEC)» de la pantalla de presupuestos.
+// Cambio 170 (v0.6.33): recuadro «Actualizar por inflación (IPC del INDEC)» de la pantalla de presupuestos.
 import { ipcState, setIpcEnabled, refreshIpc, IPC_SOURCE } from './ipc.js';
 import { esc, flash } from './labor-shared.js';
 

@@ -1,4 +1,4 @@
-// E2E Cambio 170 (v0.6.32): mano de obra de todos los oficios actualizada por IPC del INDEC (API de datos.gob.ar simulada).
+// E2E Cambio 170 (v0.6.33): mano de obra de todos los oficios actualizada por IPC del INDEC (API de datos.gob.ar simulada).
 const { chromium } = require('playwright'); const http = require('http'); const fs = require('fs'); const path = require('path'); const os = require('os');
 const root = process.argv[2];
 const types = { '.html':'text/html', '.js':'text/javascript', '.css':'text/css', '.json':'application/json', '.webmanifest':'application/manifest+json', '.png':'image/png', '.webp':'image/webp' };
