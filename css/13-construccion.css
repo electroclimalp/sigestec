@@ -1,0 +1,22 @@
+/* Cambios 154–161 (v0.6.31): oficio Construcción. Reusa las clases de Refrigeración y Gas (rf-*, cooling-room) y suma lo propio. */
+.cn-practice { display: inline-block; font-size: .78em; font-weight: 600; color: #8a5a00; background: rgba(214, 158, 46, .16); border-radius: 999px; padding: 0 .5em; }
+.cn-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: .6rem; margin: .4rem 0 .8rem; }
+.cn-kpis > div, .cn-totals > div { display: flex; flex-direction: column; gap: .15rem; padding: .55rem .7rem; border: 1px solid var(--line, #dce3eb); border-radius: 10px; background: var(--surface-2, rgba(0, 0, 0, .02)); }
+.cn-kpis span, .cn-totals span, .cn-sub span { font-size: .82rem; color: var(--muted, #52677e); }
+.cn-totals { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: .6rem; margin: .8rem 0; }
+.cn-totals .cn-total { border-color: var(--accent, #1c5e8a); }
+.cn-totals .cn-total b { font-size: 1.15rem; }
+.cn-item { display: block; }
+.cn-item > summary { display: flex; justify-content: space-between; align-items: center; gap: .8rem; cursor: pointer; list-style: none; }
+.cn-item > summary::-webkit-details-marker { display: none; }
+.cn-item > summary div { display: flex; flex-direction: column; }
+.cn-item-body { margin-top: .6rem; }
+.cn-sub { display: flex; flex-direction: column; justify-content: flex-end; }
+.cn-price { width: 110px; text-align: right; }
+.cn-pair { display: flex; gap: .4rem; }
+.cn-pair input { min-width: 0; }
+.cn-check { display: flex; align-items: center; gap: .45rem; font-weight: 500; margin: .2rem 0; }
+.cn-check input { width: auto; }
+.cn-fieldset { border: 1px solid var(--line, #dce3eb); border-radius: 10px; padding: .5rem .8rem; margin: .8rem 0; }
+.cn-modal { max-width: 860px; }
+.cn-modal .rf-table input { width: 100%; min-width: 70px; }

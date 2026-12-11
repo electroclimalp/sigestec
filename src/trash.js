@@ -24,7 +24,7 @@ import { archiveFingerprint } from './document-engine.js';
 export const TRASH_SCHEMA_VERSION = 1;
 
 /** Almacenes que toca la papelera. Se bloquean juntos en cada operación: es una app local de un solo usuario. */
-export const DATA_STORES = Object.freeze(['clients', 'properties', 'jobs', 'dpms_calculations', 'measurements', 'srt_protocols', 'instruments', 'materials', 'material_lists', 'labor_custom_items', 'labor_quotes', 'unifilar_configs', 'settings', 'document_archives', 'refrigeration_records', 'gas_records']);
+export const DATA_STORES = Object.freeze(['clients', 'properties', 'jobs', 'dpms_calculations', 'measurements', 'srt_protocols', 'instruments', 'materials', 'material_lists', 'labor_custom_items', 'labor_quotes', 'unifilar_configs', 'settings', 'document_archives', 'refrigeration_records', 'gas_records', 'construction_records']);
 const TX_STORES = [...DATA_STORES, 'trash'];
 
 /*
@@ -50,6 +50,8 @@ export const KINDS = Object.freeze({
   refrigeration: { store: 'refrigeration_records', title: 'Registro de refrigeración', module: 'Refrigeración', parents: [['clientId', 'clients'], ['propertyId', 'properties'], ['jobId', 'jobs']] },
   // Cambio 150: artefactos de gas y sus planillas de revisión.
   gas: { store: 'gas_records', title: 'Registro de gas', module: 'Gas', parents: [['clientId', 'clients'], ['propertyId', 'properties'], ['jobId', 'jobs']] },
+  // Cambio 154: obras de Construcción y sus partes diarios, controles, certificados y actas.
+  construction: { store: 'construction_records', title: 'Registro de construcción', module: 'Construcción', parents: [['clientId', 'clients'], ['propertyId', 'properties'], ['jobId', 'jobs'], ['workId', 'construction_records']] },
   archive: { store: 'document_archives', title: 'Documento emitido', module: 'Documentación · Historial emitido' },
   // Los dimensionamientos TP–TS no son registros propios: son elementos de la lista guardada en settings `voltage-drop:<jobId>`.
   voltageDrop: { store: 'settings', title: 'Dimensionamiento TP–TS', module: 'Cálculos eléctricos · Alimentador TP–TS', container: true }
@@ -68,6 +70,7 @@ function labelOf(kind, record) {
   if (kind === 'archive') return `${record.title || 'Documento emitido'}${record.emittedAt ? ` · emitido el ${stamp(record.emittedAt)}` : ''}`;
   if (kind === 'refrigeration') return record.kind === 'equipment' ? `Equipo · ${[record.location, record.brand, record.model].filter(has).join(' · ') || 'sin datos'}` : record.kind === 'service' ? `${record.serviceType || 'Planilla de service'}${record.date ? ` del ${record.date}` : ''}` : record.kind === 'error-code' ? `Código de error ${record.code || ''} · ${record.brand || ''}` : `Cálculo de carga térmica${has(record.title) ? ` · ${record.title}` : ''}`;
   if (kind === 'gas') return record.kind === 'appliance' ? `Artefacto de gas · ${[record.location, record.brand, record.model].filter(has).join(' · ') || 'sin datos'}` : `${record.serviceType || 'Planilla de revisión'} de gas${record.date ? ` del ${record.date}` : ''}`;
+  if (kind === 'construction') return record.kind === 'work' ? `Obra · ${record.title || 'sin nombre'}` : `${({ daily: 'Parte diario', check: 'Control de obra', certificate: `Certificado de avance N.º ${record.number || ''}`, act: record.actType || 'Acta de obra' })[record.kind] || 'Registro de obra'}${record.date ? ` del ${record.date}` : ''}`;
   if (kind === 'srt') return `Protocolo SRT${has(record.company) ? ` · ${record.company}` : ''}`;
   return [record.name, record.title, record.code && record.name ? `${record.code} · ${record.name}` : record.code, record.company, record.number].find(has) || KINDS[kind].title;
 }
@@ -86,13 +89,13 @@ async function plan(stores, kind, record) {
   const blockers = []; const cascade = [];
   const count = (label, rows) => { if (rows.length) blockers.push({ label, count: rows.length }); };
   if (kind === 'client') {
-    const [props, jobs, lists, quotes, meas, refr, gas] = await Promise.all(['properties', 'jobs', 'material_lists', 'labor_quotes', 'measurements', 'refrigeration_records', 'gas_records'].map(n => getAllIn(stores, n)));
-    count('registro(s) de refrigeración', refr.filter(x => x.clientId === id)); count('registro(s) de gas', gas.filter(x => x.clientId === id));
+    const [props, jobs, lists, quotes, meas, refr, gas, cons] = await Promise.all(['properties', 'jobs', 'material_lists', 'labor_quotes', 'measurements', 'refrigeration_records', 'gas_records', 'construction_records'].map(n => getAllIn(stores, n)));
+    count('registro(s) de refrigeración', refr.filter(x => x.clientId === id)); count('registro(s) de gas', gas.filter(x => x.clientId === id)); count('obra(s) de construcción', cons.filter(x => x.kind === 'work' && x.clientId === id));
     count('inmueble(s)', props.filter(x => x.clientId === id)); count('trabajo(s)', jobs.filter(x => x.clientId === id));
     count('listado(s) de materiales', lists.filter(x => x.clientId === id)); count('presupuesto(s)', quotes.filter(x => x.clientId === id)); count('medición(es)', meas.filter(x => x.clientId === id));
   } else if (kind === 'property') {
-    const [jobs, lists, quotes, meas, refr, gas] = await Promise.all(['jobs', 'material_lists', 'labor_quotes', 'measurements', 'refrigeration_records', 'gas_records'].map(n => getAllIn(stores, n)));
-    count('registro(s) de refrigeración', refr.filter(x => x.propertyId === id)); count('registro(s) de gas', gas.filter(x => x.propertyId === id));
+    const [jobs, lists, quotes, meas, refr, gas, cons] = await Promise.all(['jobs', 'material_lists', 'labor_quotes', 'measurements', 'refrigeration_records', 'gas_records', 'construction_records'].map(n => getAllIn(stores, n)));
+    count('registro(s) de refrigeración', refr.filter(x => x.propertyId === id)); count('registro(s) de gas', gas.filter(x => x.propertyId === id)); count('obra(s) de construcción', cons.filter(x => x.kind === 'work' && x.propertyId === id));
     count('trabajo(s)', jobs.filter(x => x.propertyId === id)); count('listado(s) de materiales', lists.filter(x => x.propertyId === id));
     count('presupuesto(s)', quotes.filter(x => x.propertyId === id)); count('medición(es)', meas.filter(x => x.propertyId === id));
   } else if (kind === 'job') {
@@ -109,6 +112,9 @@ async function plan(stores, kind, record) {
   } else if (kind === 'refrigeration' && record.kind === 'equipment') {
     // Las planillas de service del equipo se van (y vuelven) con él.
     (await getAllIn(stores, 'refrigeration_records')).filter(x => x.equipmentId === id).forEach(r => cascade.push({ store: 'refrigeration_records', key: r.id, record: r }));
+  } else if (kind === 'construction' && record.kind === 'work') {
+    // Cambio 154: los partes diarios, controles, certificados y actas de la obra se van (y vuelven) con ella.
+    (await getAllIn(stores, 'construction_records')).filter(x => x.workId === id).forEach(r => cascade.push({ store: 'construction_records', key: r.id, record: r }));
   } else if (kind === 'gas' && record.kind === 'appliance') {
     // Las planillas de revisión del artefacto se van (y vuelven) con él.
     (await getAllIn(stores, 'gas_records')).filter(x => x.applianceId === id).forEach(r => cascade.push({ store: 'gas_records', key: r.id, record: r }));
