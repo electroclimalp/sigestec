@@ -1,7 +1,7 @@
 export const TRADE_CATALOG = Object.freeze([
   {id:'electricity',label:'Electricidad',state:'Disponible'},
   {id:'refrigeration',label:'Refrigeración',state:'En desarrollo'},
-  {id:'plumbing',label:'Plomería',state:'Espacio inicial'},
+  {id:'plumbing',label:'Plomería',state:'En desarrollo'},
   {id:'gas',label:'Gas',state:'En desarrollo'},
   {id:'construction',label:'Construcción',state:'En desarrollo'}
 ]);

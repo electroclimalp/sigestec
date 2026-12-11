@@ -17,12 +17,13 @@ srv.listen(0, async () => {
     await page.goto(url); await page.waitForSelector('#access-about');
     await page.click('#access-about'); await page.waitForSelector('.about-panel');
     check(`${tag} acceso → Acerca de`, (await page.textContent('h1')).trim() === 'Acerca de SIGESTEC');
+    await page.waitForFunction(() => { const i = document.querySelector('.about-photo'); return i && i.complete; }, null, { timeout: 10000 }).catch(() => {});   // la foto puede tardar en cargar
     const img = await page.$eval('.about-photo', i => ({ ok: i.complete && i.naturalWidth > 0, w: i.getBoundingClientRect().width, h: i.getBoundingClientRect().height, nw: i.naturalWidth, nh: i.naturalHeight, r: getComputedStyle(i).borderRadius }));
     check(`${tag} foto cargada, cuadrada y redonda`, img.ok && Math.abs(img.w - img.h) < 0.5 && img.nw === img.nh && img.r === '50%', JSON.stringify(img));
     const paras = await page.$$eval('.about-text p', ps => ps.map(p => p.textContent));
     check(`${tag} cinco párrafos del texto aprobado`, paras.length === 5 && paras[0].startsWith('SIGESTEC empezó como una planilla de Excel.') && paras[4] === 'Si algo no anda o se te ocurre una mejora, escribime.', JSON.stringify(paras));
     const meta = await page.textContent('.about-meta');
-    check(`${tag} versión, contacto, Instagram y privacidad`, /SIGESTEC v0\.6\.31/.test(meta) && /electroclimalaplata@gmail\.com/.test(meta) && /@electroclimalp/.test(meta) && /Política de privacidad/.test(meta), meta);
+    check(`${tag} versión, contacto, Instagram y privacidad`, /SIGESTEC v0\.6\.32/.test(meta) && /electroclimalaplata@gmail\.com/.test(meta) && /@electroclimalp/.test(meta) && /Política de privacidad/.test(meta), meta);
     check(`${tag} enlace a Instagram`, (await page.getAttribute('.about-meta a[href*="instagram"]', 'href')) === 'https://www.instagram.com/electroclimalp/');
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
     check(`${tag} sin desborde horizontal`, overflow <= 0, String(overflow));
