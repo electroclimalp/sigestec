@@ -7,8 +7,8 @@ import { UNITS, BAR_DIAMETERS, CONCRETE_CLASSES } from './construction-norms.js'
 import { MAT, barName, readyMixName } from './construction-calc.js';
 
 export const CONSTRUCTION_SOURCES = Object.freeze({
-  utn: { name: 'CECCDU UTN Venado Tuerto', date: 'Mayo 2026', note: 'Mano de obra por ítem, sin IVA, sin gastos generales ni beneficio.' },
-  uocra: { name: 'Escala salarial UOCRA (CCT 76/75), zona A', date: 'Diciembre 2026', note: 'Jornal básico de convenio de 8 horas, sin cargas sociales ni ganancia del contratista.' }
+  utn: { name: 'CECCDU UTN Venado Tuerto', date: 'Mayo 2026', ipcBase: '2026-05', note: 'Mano de obra por ítem, sin IVA, sin gastos generales ni beneficio.' },
+  uocra: { name: 'Escala salarial UOCRA (CCT 76/75), zona A', date: 'Diciembre 2026', ipcBase: '2026-12', note: 'Jornal básico de convenio de 8 horas, sin cargas sociales ni ganancia del contratista.' }
 });
 
 // [id, rubro (categoría), tarea, unidad, {fuente: valor}, nota]

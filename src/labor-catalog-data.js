@@ -1,8 +1,8 @@
 // Cambio 117 (v0.6.10): extraído de labor.js sin cambios de comportamiento.
 export const sources = {
-  aa:{name:'AAIERIC · CABA y GBA',date:'Septiembre 2026',kind:'Referencia publicada',note:'Costos sugeridos relevados para CABA y GBA.'},
-  ei:{name:'Electro Instalador · País',date:'Noviembre–diciembre 2026',kind:'Referencia publicada',note:'Listado reducido de alcance nacional; no se presenta como tarifa específica de CABA.'},
-  epac:{name:'EPAC · Córdoba',date:'Julio 2026',kind:'Referencia publicada',note:'Listado de costos de mano de obra de Córdoba.'}
+  aa:{name:'AAIERIC · CABA y GBA',date:'Septiembre 2026',ipcBase:'2026-09',kind:'Referencia publicada',note:'Costos sugeridos relevados para CABA y GBA.'},
+  ei:{name:'Electro Instalador · País',date:'Noviembre–diciembre 2026',ipcBase:'2026-11',kind:'Referencia publicada',note:'Listado reducido de alcance nacional; no se presenta como tarifa específica de CABA.'},
+  epac:{name:'EPAC · Córdoba',date:'Julio 2026',ipcBase:'2026-07',kind:'Referencia publicada',note:'Listado de costos de mano de obra de Córdoba.'}
 };
 // Catálogo editorial uniforme. Se conservan por separado los importes de cada fuente.
 export const catalog = [

@@ -2,6 +2,7 @@
 import { all, put, get } from './db.js';
 import { sources } from './labor-catalog-data.js';
 import { tradeItemPrice } from './refrigeration-catalog.js';
+import { applyIpc, ipcMethodNote, ipcRegionNote, loadIpc } from './ipc.js';
 
 // Cambio 153 (v0.6.30): una región por cada una de las 24 jurisdicciones. Las listas de cámaras son de CABA y GBA o
 // nacionales; para llevarlas a cada provincia se usa la escala salarial de la UOCRA (CCT 76/75, oficial especializado,
@@ -24,6 +25,7 @@ const REGION_DEFS = () => [
 ];
 const REGIONS_MARKER='labor-regions-uocra-v1';
 export async function ensureSeed(){
+ await loadIpc();  // Cambio 170: preferencia y caché del IPC antes de calcular precios
  let regions=await all('labor_regions');
  const defs=REGION_DEFS();
  if(!regions.length){ for(const x of defs) await put('labor_regions',x); await put('settings',{key:REGIONS_MARKER,value:{completed:true,at:new Date().toISOString()}}); return defs; }
@@ -41,26 +43,47 @@ export async function ensureSeed(){
  await put('settings',{key:REGIONS_MARKER,value:{completed:true,at:new Date().toISOString()}});
  return all('labor_regions');
 }
-export function sourcePrice(item,region,source){const key=`${item.id}:${source}`;if(region.overrides&&Object.prototype.hasOwnProperty.call(region.overrides,key))return Number(region.overrides[key]);const base=item.prices[source];if(base==null||region.prices?.[source]==null)return null;return Math.round(base*region.prices[source]);}
+// Cambio 170: mes de las listas regionales precargadas (sus valores viven en region.overrides con la clave ítem:fuente).
+const REGION_LIST_IPC_BASE = { 'region-catamarca':{ei:'2026-02'}, 'region-cordoba':{ei:'2026-10',epac:'2026-07'}, 'region-salta':{ei:'2025-02'} };
+const listBaseFor = (region,source) => REGION_LIST_IPC_BASE[region.id]?.[source] || REGION_LIST_IPC_BASE[region.basedOn]?.[source] || null;
+// Valor de una fuente (lista publicada) para una región, con el factor de zona y el IPC. El IPC se aplica solo a
+// valores de listas publicadas: nunca a los que cargó el usuario (claves ítem:avg ni ítems propios).
+export function sourceRef(item,region,source){
+ const key=`${item.id}:${source}`;
+ if(region.overrides&&Object.prototype.hasOwnProperty.call(region.overrides,key)){
+  const base=listBaseFor(region,source), adj=applyIpc(Number(region.overrides[key]),base);
+  return {value:adj.value,ipc:adj.ipc};
+ }
+ const v=item.prices[source];if(v==null||region.prices?.[source]==null)return null;
+ const adj=applyIpc(v*region.prices[source],sources[source]?.ipcBase);
+ return {value:Math.round(adj.value),ipc:adj.ipc};
+}
+export function sourcePrice(item,region,source){return sourceRef(item,region,source)?.value??null;}
 export function itemPrice(item,region){
  const manual=region.overrides?.[`${item.id}:avg`];
  if(manual!==undefined)return {value:Number(manual),refs:[{key:'custom',label:'Valor regional personalizado',value:Number(manual),date:'Modificado por el usuario'}],method:'Valor personalizado'};
  if(item.tradeCatalog)return tradeItemPrice(item,region);  // Cambio 132: catálogos de otros oficios
  if(item.custom)return {value:Number(item.basePrice)||0,refs:[{key:'custom',label:'Ítem creado por el usuario',value:Number(item.basePrice)||0,date:'Precio definido manualmente'}],method:'Precio personalizado'};
- const aa=sourcePrice(item,region,'aa'),ei=sourcePrice(item,region,'ei'),epac=sourcePrice(item,region,'epac');
+ const aa=sourceRef(item,region,'aa'),ei=sourceRef(item,region,'ei'),epac=sourceRef(item,region,'epac');
+ const ref=(key,r)=>({key,label:sources[key].name,value:r.value,date:sources[key].date,ipc:r.ipc});
+ const out=(refs,method)=>({value:method==='avg'?Math.round(refs.reduce((n,x)=>n+x.value,0)/refs.length):refs[0].value,refs,ipc:refs.find(r=>r.ipc)?.ipc||null,method:(method==='avg'?(refs.length>1?'Promedio simple de referencias publicadas':'Referencia publicada'):method)+ipcMethodNote(refs.map(r=>r.ipc))});
  // Promedio entre AAIERIC y Electro Instalador cuando existen ambos. EPAC
  // se utiliza como referencia alternativa cuando no hay ninguna de las dos.
  // La boca completa de AAIERIC es un precio publicado directamente. EI no
  // publica una boca completa equivalente: su desglose no se mezcla ni se
  // promedia automáticamente con el importe directo de AAIERIC.
- if(item.id==='mo-5' && aa!=null)return {value:aa,refs:[{key:'aa',label:sources.aa.name,value:aa,date:sources.aa.date}],method:'Referencia directa AAIERIC'};
- const refs=[...(aa!=null?[{key:'aa',label:sources.aa.name,value:aa,date:sources.aa.date}]:[]),...(ei!=null?[{key:'ei',label:sources.ei.name,value:ei,date:sources.ei.date}]:[])];
- if(refs.length)return {value:Math.round(refs.reduce((n,x)=>n+x.value,0)/refs.length),refs,method:refs.length>1?'Promedio simple de referencias publicadas':'Referencia publicada'};
- if(epac!=null)return {value:epac,refs:[{key:'epac',label:sources.epac.name,value:epac,date:sources.epac.date}],method:'Referencia publicada'};
+ if(item.id==='mo-5' && aa)return out([ref('aa',aa)],'Referencia directa AAIERIC');
+ const refs=[...(aa?[ref('aa',aa)]:[]),...(ei?[ref('ei',ei)]:[])];
+ if(refs.length)return out(refs,'avg');
+ if(epac)return out([ref('epac',epac)],'Referencia publicada');
  return null;
 }
 export function cleanRegionalLabel(value){return String(value||'').replace(/\s*[·;]?\s*\+30%/g,'').replace(/\s{2,}/g,' ').trim();}
 export function regionInfo(region){
+ const info=regionInfoBase(region), note=ipcRegionNote(), refs=info.refs.filter(r=>!/^Actualizado por IPC/.test(r));
+ return {...info,refs:note?[...refs,note]:refs};
+}
+function regionInfoBase(region){
  const byId={
   'region-caba':{date:'Noviembre–diciembre 2026',refs:['AAIERIC · CABA y GBA (septiembre 2026)','Electro Instalador · listado nacional (noviembre–diciembre 2026)']},
   'region-catamarca':{date:'Febrero–marzo 2026',refs:['Electro Instalador · Catamarca (febrero–marzo 2026)']},

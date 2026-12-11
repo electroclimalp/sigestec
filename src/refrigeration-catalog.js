@@ -1,4 +1,5 @@
 // Cambio 132 (v0.6.26): catálogo de mano de obra y biblioteca de materiales de Refrigeración (aire acondicionado).
+import { applyIpc, ipcMethodNote, ipcRegionNote } from './ipc.js';
 import { GAS_LABOR, GAS_SOURCES, GAS_SOURCES_NOTE } from './gas-catalog.js';
 import { CONSTRUCTION_LABOR, CONSTRUCTION_SOURCES, CONSTRUCTION_SOURCES_NOTE } from './construction-catalog.js';
 import { PLUMBING_LABOR, PLUMBING_SOURCES, PLUMBING_SOURCES_NOTE } from './plumbing-catalog.js';
@@ -6,9 +7,9 @@ import { PLUMBING_LABOR, PLUMBING_SOURCES, PLUMBING_SOURCES_NOTE } from './plumb
 // Una tarea sin referencia queda sin precio hasta que el técnico carga el suyo («Poner mi precio»).
 
 export const REFRIGERATION_SOURCES = Object.freeze({
-  car: { name: 'CAR · Cámara Argentina de Refrigeración (con la Cámara Patagónica)', date: 'Noviembre 2026', note: 'Lista sugerida de mano de obra; no discrimina provincia.' },
-  carPrev: { name: 'CAR · Cámara Argentina de Refrigeración (con la Cámara Patagónica)', date: 'Principios de 2026', note: 'Ítems de la lista de principios de 2026 que no tienen valor más nuevo publicado.' },
-  caim: { name: 'CAIM · Cámara Argentina de Instaladores Matriculados', date: 'Septiembre–diciembre 2026', note: 'Valores recomendados sin materiales; se toma el punto medio entre mínimo y máximo.' }
+  car: { name: 'CAR · Cámara Argentina de Refrigeración (con la Cámara Patagónica)', date: 'Noviembre 2026', ipcBase: '2026-11', note: 'Lista sugerida de mano de obra; no discrimina provincia.' },
+  carPrev: { name: 'CAR · Cámara Argentina de Refrigeración (con la Cámara Patagónica)', date: 'Principios de 2026', ipcBase: '2026-01', note: 'Ítems de la lista de principios de 2026 que no tienen valor más nuevo publicado.' },
+  caim: { name: 'CAIM · Cámara Argentina de Instaladores Matriculados', date: 'Septiembre–diciembre 2026', ipcBase: '2026-09', note: 'Valores recomendados sin materiales; se toma el punto medio entre mínimo y máximo.' }
 });
 
 const INCLUDES_3M = 'Incluye hasta 3 m de cañería según la lista de referencia. Los metros adicionales se cotizan aparte.';
@@ -42,6 +43,7 @@ export const REFRIGERATION_LABOR = Object.freeze(LABOR.map(([id, category, name,
 // Cambio 152: también el catálogo de Gas (src/gas-catalog.js). Cada oficio con sus fuentes.
 const TRADE_CATALOGS = { refrigeration: REFRIGERATION_LABOR, gas: GAS_LABOR, construction: CONSTRUCTION_LABOR, plumbing: PLUMBING_LABOR };   // Cambio 161: Construcción · Cambio 168: Plomería
 const ALL_SOURCES = { ...REFRIGERATION_SOURCES, ...GAS_SOURCES, ...CONSTRUCTION_SOURCES, ...PLUMBING_SOURCES };
+export const ALL_TRADE_SOURCES = ALL_SOURCES;  // Cambio 170: cada fuente con su mes (ipcBase)
 export const tradeLaborCatalog = tradeId => TRADE_CATALOGS[tradeId] || [];
 export const TRADE_SOURCES_NOTE = Object.freeze({
   refrigeration: 'Fuentes: lista sugerida de la Cámara Argentina de Refrigeración junto con la Cámara Patagónica (noviembre 2026 y principios de 2026) y valores recomendados de la Cámara Argentina de Instaladores Matriculados (septiembre–diciembre 2026, punto medio). Cuando hay dos referencias se promedian. Son listas nacionales: en cada provincia se aplica el factor de su zona según la escala salarial de la UOCRA. No constituyen tarifas oficiales. Las tareas sin referencia quedan para que cargues tu precio.',
@@ -56,14 +58,19 @@ const sourceValue = v => (Array.isArray(v) ? (Number(v[0]) + Number(v[1])) / 2 :
 /** Precio de una tarea del catálogo de un oficio (no Electricidad) para una región. null si no hay referencia. */
 export function tradeItemPrice(item, region = {}) {
   const factor = Number(region.factor) || 1;
+  // Cambio 170: cada referencia se lleva desde el mes de su lista al último IPC publicado (si el ajuste está activo).
   const refs = Object.entries(item.tradePrices || {}).filter(([k, v]) => ALL_SOURCES[k] && v != null)
-    .map(([k, v]) => ({ key: k, label: ALL_SOURCES[k].name, date: ALL_SOURCES[k].date, value: Math.round(sourceValue(v) * factor) }));
+    .map(([k, v]) => { const adj = applyIpc(sourceValue(v) * factor, ALL_SOURCES[k].ipcBase); return { key: k, label: ALL_SOURCES[k].name, date: ALL_SOURCES[k].date, value: Math.round(adj.value), ipc: adj.ipc }; });
   if (!refs.length) return null;
   const value = Math.round(refs.reduce((n, r) => n + r.value, 0) / refs.length);
   const adj = regionalAdjustLabel(region);
-  return { value, refs: refs.map(r => ({ ...r, label: `${r.label} (${r.date})` })), method: (refs.length > 1 ? 'Promedio simple de referencias publicadas' : 'Referencia publicada') + (adj ? ` · ${adj.charAt(0).toLowerCase()}${adj.slice(1)}` : '') };
+  return { value, ipc: refs.find(r => r.ipc)?.ipc || null, refs: refs.map(r => ({ ...r, label: `${r.label} (${r.date})` })), method: (refs.length > 1 ? 'Promedio simple de referencias publicadas' : 'Referencia publicada') + (adj ? ` · ${adj.charAt(0).toLowerCase()}${adj.slice(1)}` : '') + ipcMethodNote(refs.map(r => r.ipc)) };
 }
 export function tradeRegionInfo(tradeId, region = {}) {
+  const info = tradeRegionInfoBase(tradeId, region), note = ipcRegionNote();
+  return note ? { ...info, refs: [...info.refs, note] } : info;
+}
+function tradeRegionInfoBase(tradeId, region = {}) {
   const adj = regionalAdjustLabel(region);
   if (tradeId === 'construction') return { date: CONSTRUCTION_SOURCES.utn.date, refs: [`CECCDU UTN Venado Tuerto (${CONSTRUCTION_SOURCES.utn.date.toLocaleLowerCase('es')})`, `UOCRA (${CONSTRUCTION_SOURCES.uocra.date.toLocaleLowerCase('es')})`, ...(adj ? [adj] : [])] };
   if (tradeId === 'plumbing') return { date: PLUMBING_SOURCES.utnSan.date, refs: [`CECCDU UTN Venado Tuerto, rubro 26 (${PLUMBING_SOURCES.utnSan.date.toLocaleLowerCase('es')})`, `UOCRA (${PLUMBING_SOURCES.uocraSan.date.toLocaleLowerCase('es')})`, ...(adj ? [adj] : [])] };   // Cambio 168

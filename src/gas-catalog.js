@@ -4,7 +4,7 @@
 // Una tarea sin referencia queda sin precio hasta que el técnico carga el suyo («Poner mi precio»).
 
 export const GAS_SOURCES = Object.freeze({
-  cagp: { name: 'CAGP · Círculo Argentino de Gasistas y Plomeros', date: 'Mayo 2026', note: 'Precios mínimos sugeridos, sin materiales, viáticos ni movilidad.' }
+  cagp: { name: 'CAGP · Círculo Argentino de Gasistas y Plomeros', date: 'Mayo 2026', ipcBase: '2026-05', note: 'Precios mínimos sugeridos, sin materiales, viáticos ni movilidad.' }
 });
 
 // [id, categoría, tarea, unidad, {fuente: valor o [mínimo, máximo]}, nota]
