@@ -2,7 +2,7 @@ export const TRADE_CATALOG = Object.freeze([
   {id:'electricity',label:'Electricidad',state:'Disponible'},
   {id:'refrigeration',label:'Refrigeración',state:'En desarrollo'},
   {id:'plumbing',label:'Plomería',state:'Espacio inicial'},
-  {id:'gas',label:'Gas',state:'Espacio inicial'},
+  {id:'gas',label:'Gas',state:'En desarrollo'},
   {id:'construction',label:'Construcción',state:'Espacio inicial'}
 ]);
 const LEGACY_TRADE_ALIASES = Object.freeze({air_conditioning:'refrigeration',masonry:'construction'});

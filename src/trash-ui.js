@@ -3,7 +3,7 @@ import { canTrash, trashRecord, listTrash, restoreFromTrash, purgeFromTrash, emp
 
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const when = iso => new Intl.DateTimeFormat('es-AR', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(iso));
-const STORE_NAMES = { dpms_calculations: 'cálculo(s) DPMS', measurements: 'medición(es)', srt_protocols: 'protocolo(s) SRT', unifilar_configs: 'esquema(s) unifilar(es)', settings: 'dimensionamiento(s) TP–TS', document_archives: 'copia(s) del documento', refrigeration_records: 'planilla(s) o cálculo(s) de refrigeración' };
+const STORE_NAMES = { dpms_calculations: 'cálculo(s) DPMS', measurements: 'medición(es)', srt_protocols: 'protocolo(s) SRT', unifilar_configs: 'esquema(s) unifilar(es)', settings: 'dimensionamiento(s) TP–TS', document_archives: 'copia(s) del documento', refrigeration_records: 'planilla(s) o cálculo(s) de refrigeración', gas_records: 'planilla(s) de gas' };
 export const cascadeText = cascade => Object.entries(cascade || {}).map(([s, n]) => `${n} ${STORE_NAMES[s] || s}`).join(', ');
 const extra = cascadeText;
 const STATUS = { active: '', trash: ' (también en la papelera)', purged: ' (ya no existe)' };

@@ -3,7 +3,7 @@
 import { tradeLabel } from './workspaces.js';
 import { comparableBlobs, isBlobRef } from './sync-blobs.js';
 
-const KIND = { refrigeration_records: 'Registro de refrigeración', clients: 'Cliente', properties: 'Inmueble', jobs: 'Trabajo', dpms_calculations: 'Cálculo DPMS', measurements: 'Medición', instruments: 'Instrumento de medición', labor_regions: 'Región de precios', labor_custom_items: 'Ítem de mano de obra', materials: 'Material', material_lists: 'Listado de materiales', labor_quotes: 'Presupuesto', srt_protocols: 'Protocolo SRT', unifilar_configs: 'Esquema unifilar', document_archives: 'Documento emitido', trash: 'Elemento de la papelera' };
+const KIND = { refrigeration_records: 'Registro de refrigeración', gas_records: 'Registro de gas', clients: 'Cliente', properties: 'Inmueble', jobs: 'Trabajo', dpms_calculations: 'Cálculo DPMS', measurements: 'Medición', instruments: 'Instrumento de medición', labor_regions: 'Región de precios', labor_custom_items: 'Ítem de mano de obra', materials: 'Material', material_lists: 'Listado de materiales', labor_quotes: 'Presupuesto', srt_protocols: 'Protocolo SRT', unifilar_configs: 'Esquema unifilar', document_archives: 'Documento emitido', trash: 'Elemento de la papelera' };
 
 // Nombres de campos en castellano. Lo que no está acá y parece interno no se muestra.
 const FIELD = {

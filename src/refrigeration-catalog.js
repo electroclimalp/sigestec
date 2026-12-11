@@ -1,4 +1,5 @@
 // Cambio 132 (v0.6.26): catálogo de mano de obra y biblioteca de materiales de Refrigeración (aire acondicionado).
+import { GAS_LABOR, GAS_SOURCES, GAS_SOURCES_NOTE } from './gas-catalog.js';
 // Solo datos y funciones puras. Los precios son referencias publicadas por cámaras del sector: no son tarifas oficiales.
 // Una tarea sin referencia queda sin precio hasta que el técnico carga el suyo («Poner mi precio»).
 
@@ -36,24 +37,32 @@ const LABOR = [
 export const REFRIGERATION_LABOR = Object.freeze(LABOR.map(([id, category, name, unit, tradePrices, note]) =>
   Object.freeze({ id, tradeId: 'refrigeration', tradeCatalog: true, category, name, unit, tradePrices, note: note || '' })));
 
-export const tradeLaborCatalog = tradeId => (tradeId === 'refrigeration' ? REFRIGERATION_LABOR : []);
+// Cambio 152: también el catálogo de Gas (src/gas-catalog.js). Cada oficio con sus fuentes.
+const TRADE_CATALOGS = { refrigeration: REFRIGERATION_LABOR, gas: GAS_LABOR };
+const ALL_SOURCES = { ...REFRIGERATION_SOURCES, ...GAS_SOURCES };
+export const tradeLaborCatalog = tradeId => TRADE_CATALOGS[tradeId] || [];
 export const TRADE_SOURCES_NOTE = Object.freeze({
-  refrigeration: 'Fuentes: lista sugerida de la Cámara Argentina de Refrigeración junto con la Cámara Patagónica (noviembre 2026 y principios de 2026) y valores recomendados de la Cámara Argentina de Instaladores Matriculados (septiembre–diciembre 2026, punto medio). Cuando hay dos referencias se promedian. Son listas nacionales: para Chubut y Río Negro se aplica el mismo ajuste regional estimativo que en Electricidad. No constituyen tarifas oficiales. Las tareas sin referencia quedan para que cargues tu precio.'
+  refrigeration: 'Fuentes: lista sugerida de la Cámara Argentina de Refrigeración junto con la Cámara Patagónica (noviembre 2026 y principios de 2026) y valores recomendados de la Cámara Argentina de Instaladores Matriculados (septiembre–diciembre 2026, punto medio). Cuando hay dos referencias se promedian. Son listas nacionales: en cada provincia se aplica el factor de su zona según la escala salarial de la UOCRA. No constituyen tarifas oficiales. Las tareas sin referencia quedan para que cargues tu precio.',
+  gas: GAS_SOURCES_NOTE
 });
+/** Texto del ajuste regional (Cambio 153: zona de la escala salarial UOCRA). */
+export const regionalAdjustLabel = (region = {}) => { const f = Number(region.factor) || 1; if (f === 1) return ''; const n = new Intl.NumberFormat('es-AR', { maximumFractionDigits: 2 }).format(f); return region.uocraZone ? `Ajuste por zona ${region.uocraZone} de la UOCRA (×${n})` : `Ajuste regional (×${n})`; };
 
 const sourceValue = v => (Array.isArray(v) ? (Number(v[0]) + Number(v[1])) / 2 : Number(v));
 /** Precio de una tarea del catálogo de un oficio (no Electricidad) para una región. null si no hay referencia. */
 export function tradeItemPrice(item, region = {}) {
   const factor = Number(region.factor) || 1;
-  const refs = Object.entries(item.tradePrices || {}).filter(([k, v]) => REFRIGERATION_SOURCES[k] && v != null)
-    .map(([k, v]) => ({ key: k, label: REFRIGERATION_SOURCES[k].name, date: REFRIGERATION_SOURCES[k].date, value: Math.round(sourceValue(v) * factor) }));
+  const refs = Object.entries(item.tradePrices || {}).filter(([k, v]) => ALL_SOURCES[k] && v != null)
+    .map(([k, v]) => ({ key: k, label: ALL_SOURCES[k].name, date: ALL_SOURCES[k].date, value: Math.round(sourceValue(v) * factor) }));
   if (!refs.length) return null;
   const value = Math.round(refs.reduce((n, r) => n + r.value, 0) / refs.length);
-  return { value, refs: refs.map(r => ({ ...r, label: `${r.label} (${r.date})` })), method: (refs.length > 1 ? 'Promedio simple de referencias publicadas' : 'Referencia publicada') + (factor !== 1 ? ' · con ajuste regional estimativo' : '') };
+  const adj = regionalAdjustLabel(region);
+  return { value, refs: refs.map(r => ({ ...r, label: `${r.label} (${r.date})` })), method: (refs.length > 1 ? 'Promedio simple de referencias publicadas' : 'Referencia publicada') + (adj ? ` · ${adj.charAt(0).toLowerCase()}${adj.slice(1)}` : '') };
 }
 export function tradeRegionInfo(tradeId, region = {}) {
-  const regional = (Number(region.factor) || 1) !== 1;
-  return { date: 'Noviembre–diciembre 2026', refs: ['CAR con Cámara Patagónica (noviembre 2026)', 'CAIM (septiembre–diciembre 2026)', ...(regional ? ['Ajuste regional estimativo'] : [])] };
+  const adj = regionalAdjustLabel(region);
+  if (tradeId === 'gas') return { date: GAS_SOURCES.cagp.date, refs: [`CAGP (${GAS_SOURCES.cagp.date.toLocaleLowerCase('es')})`, ...(adj ? [adj] : [])] };
+  return { date: 'Noviembre–diciembre 2026', refs: ['CAR con Cámara Patagónica (noviembre 2026)', 'CAIM (septiembre–diciembre 2026)', ...(adj ? [adj] : [])] };
 }
 
 // Envases de gas refrigerante como se venden (pedido de Juan). AN22 plus es el reemplazo del R22.

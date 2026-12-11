@@ -29,7 +29,7 @@ export async function renderDocumentsHub(root, goHome = () => {}, openJobCallbac
   // Cambio 131: cada documento pertenece a un solo oficio y solo se ve en ese oficio.
   // DPMS, mediciones y SRT son de Electricidad; presupuestos y listados llevan su oficio; las copias emitidas toman el de su trabajo o su origen.
   const quoteMap=new Map(quotes.map(q=>[q.id,q])), listMap=new Map(materialLists.map(l=>[l.id,l]));
-  const archiveTrade=r=>{if(r.tradeId)return recordTrade(r);if(r.jobId&&jobMap.has(r.jobId))return getJobTradeId(jobMap.get(r.jobId));const src=r.sourceStore==='labor_quotes'?quoteMap.get(r.sourceRecordId):r.sourceStore==='material_lists'?listMap.get(r.sourceRecordId):null;if(src)return recordTrade(src);if(r.sourceStore==='refrigeration_records')return 'refrigeration';return 'electricity';};
+  const archiveTrade=r=>{if(r.tradeId)return recordTrade(r);if(r.jobId&&jobMap.has(r.jobId))return getJobTradeId(jobMap.get(r.jobId));const src=r.sourceStore==='labor_quotes'?quoteMap.get(r.sourceRecordId):r.sourceStore==='material_lists'?listMap.get(r.sourceRecordId):null;if(src)return recordTrade(src);if(r.sourceStore==='refrigeration_records')return 'refrigeration';if(r.sourceStore==='gas_records')return 'gas';return 'electricity';};
   const entryTrade=x=>x.kind==='quote'||x.kind==='material-list'?recordTrade(x.record):x.kind==='archive'?archiveTrade(x.record):'electricity';
   const entries = [
     ...calculations.map(r => ({kind:'dpms', id:r.id, jobId:r.jobId, record:r, title:`Cálculo DPMS · ${r.title || r.code || 'Informe de demanda'}`, date:r.updatedAt||r.createdAt, status:'Cálculo guardado', subtype:'Cálculo DPMS'})),

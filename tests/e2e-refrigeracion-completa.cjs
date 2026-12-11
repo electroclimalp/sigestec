@@ -34,7 +34,7 @@ srv.listen(0, async () => {
     let r = await row3000();
     check('catálogo de Refrigeración con región y precio de referencia (CABA: promedio CAR 160.000 y CAIM 260.000)', /210\.000/.test(r) && /CAR/.test(r) && /CAIM/.test(r), r.replace(/\s+/g, ' ').slice(0, 300));
     await page.selectOption('#labor-region', 'region-chubut'); await page.waitForTimeout(400);
-    r = await row3000(); check('Chubut: mismo ajuste regional que Electricidad (×1,3 = 273.000)', /273\.000/.test(r), r.replace(/\s+/g, ' ').slice(0, 200));
+    r = await row3000(); check('Chubut: zona B de la UOCRA (×1,11 = 233.100)', /233\.100/.test(r), r.replace(/\s+/g, ' ').slice(0, 200));
     check('catálogo: muestra la fuente en las referencias del pie', /Cámara Argentina de Refrigeración/.test(await text('#app')));
     const metro = await page.$$eval('.labor-price-row', rows => (rows.find(x => /Metro adicional/.test(x.textContent)) || {}).innerHTML || '');
     check('tarea sin referencia: botón «Poner mi precio»', /Poner mi precio/.test(metro));
