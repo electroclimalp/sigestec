@@ -36,7 +36,7 @@ for (const [size, file] of [[192, 'icons/icon-192.png'], [512, 'icons/icon-512.p
 }
 
 const index = read('index.html');
-assert.match(index, /v0\.6\.32/);
+assert.match(index, /v0\.6\.33/);
 assert.doesNotMatch(index, /id="business-logo"/, 'El logo de empresa no debe duplicarse en la cabecera SIGESTEC.');
 assert.match(index, /rel="manifest" href="manifest\.webmanifest"/);
 assert.match(index, /icons\/icon-192\.png/);
@@ -311,7 +311,7 @@ assert.match(change89App, /validateBackupStructure/);
 assert.match(change89App, /previo-restauracion/);
 assert.match(change89App, /checkDataIntegrity/);
 assert.match(change89App, /formatVersion===1/);
-assert.match(index, /application-version\" content=\"0\.6\.32/);
+assert.match(index, /application-version\" content=\"0\.6\.33/);
 console.log('OK: respaldo SHA-256, validación previa, compatibilidad v1 y revisión de integridad.');
 
 const hardening = read('supabase/migrations/20261201000200_sigestec_rls_hardening.sql');
