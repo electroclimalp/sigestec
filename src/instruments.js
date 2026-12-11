@@ -9,6 +9,7 @@ const categories = [
  ['manifold','Manómetros / manifold','refrigeration'],['vacuum-pump','Bomba de vacío','refrigeration'],['vacuometer','Vacuómetro','refrigeration'],['scale','Balanza de carga de gas','refrigeration'],['thermometer','Termómetro','refrigeration'],['leak','Detector de fugas','refrigeration'],['anemometer','Anemómetro','refrigeration'],['hvac','Instrumentos de climatización (otros)','refrigeration'],
  ['laser-level','Nivel láser u óptico','construction'],['slump-cone','Cono de Abrams (asentamiento del hormigón)','construction'],['moisture','Medidor de humedad de materiales','construction'],  // Cambio 159
  ['gas-manometer','Manómetro de prueba (0 a 1 kg/cm²)','gas'],['water-column','Manómetro de columna de agua / digital de baja presión','gas'],['co-analyzer','Analizador de gases de combustión / detector de CO','gas'],['gas-leak','Detector de pérdidas de gas','gas'],['draft-gauge','Medidor de tiraje','gas'],  // Cambio 150
+ ['water-manometer','Manómetro para prueba hidráulica (0 a 16 kg/cm²)','plumbing'],['test-pump','Bomba de prueba hidráulica','plumbing'],['pipe-camera','Cámara de inspección de cañerías','plumbing'],['water-leak','Detector de fugas de agua (geófono o acústico)','plumbing'],['flow-meter','Caudalímetro o recipiente aforado','plumbing'],  // Cambio 162
  ['voltage','Multímetro',''],['clamp','Pinza amperométrica',''],['other','Otros','']
 ];
 const names = Object.fromEntries(categories.map(([id,label])=>[id,label]));

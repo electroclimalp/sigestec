@@ -1,0 +1,4 @@
+/* Cambios 162–167 (v0.6.32): oficio Plomería. Reusa las clases de Refrigeración y Gas (rf-*, cooling-room, gas-fittings). */
+.plb-counts { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
+.plb-counts input { max-width: 110px; }
+.plb-sub { margin: .6rem 0 .2rem; font-weight: 600; }
