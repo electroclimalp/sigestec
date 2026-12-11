@@ -7,7 +7,10 @@ const results = []; const check = (name, ok, extra = '') => { results.push(ok); 
 srv.listen(0, async () => {
   const url = `http://localhost:${srv.address().port}/`;
   const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'sg-e2e-'));
+  // Cambio 170: la consulta del IPC al INDEC se responde acá (en la máquina de pruebas no hay salida a internet).
+  const ipcRoute = c => c.route(/apis\.datos\.gob\.ar/, r => r.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: '{"data":[["2026-10-01",12785.9321]]}' }));
   let ctx = await chromium.launchPersistentContext(profile, { serviceWorkers: 'block' });
+  await ipcRoute(ctx);
   let page = ctx.pages()[0] || await ctx.newPage();
   const errors = []; const hook = pg => { pg.on('pageerror', e => errors.push(String(e))); pg.on('console', m => { if (m.type() === 'error') errors.push(m.text()); }); pg.on('dialog', d => d.type() === 'prompt' ? d.accept('VACIAR') : d.accept()); };
   hook(page);
@@ -82,7 +85,7 @@ srv.listen(0, async () => {
   check('en la papelera hay 7 elementos', (await count('trash')) === 7, String(await count('trash')));
 
   // 7) Cerrar y volver a abrir
-  await ctx.close(); ctx = await chromium.launchPersistentContext(profile, { serviceWorkers: 'block' }); page = ctx.pages()[0] || await ctx.newPage(); hook(page);
+  await ctx.close(); ctx = await chromium.launchPersistentContext(profile, { serviceWorkers: 'block' }); await ipcRoute(ctx); page = ctx.pages()[0] || await ctx.newPage(); hook(page);
   await page.goto(url); await page.waitForTimeout(800);
   await page.evaluate(() => document.querySelectorAll('.modal-overlay,.overlay,[class*="tour"]').forEach(n => n.remove()));
   await page.click('[data-module="trash"]'); await page.waitForTimeout(500);

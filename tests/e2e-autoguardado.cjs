@@ -10,6 +10,9 @@ srv.listen(0, async () => {
   const url = `http://localhost:${srv.address().port}/`;
   const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'sg-e2e-auto-'));
   let ctx = await chromium.launchPersistentContext(profile, { serviceWorkers: 'block', viewport: { width: 1280, height: 900 } });
+  // Cambio 170: la consulta del IPC al INDEC se responde acá (en la máquina de pruebas no hay salida a internet).
+  const ipcRoute = c => c.route(/apis\.datos\.gob\.ar/, r => r.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: '{"data":[["2026-10-01",12785.9321]]}' }));
+  await ipcRoute(ctx);
   let page = ctx.pages()[0] || await ctx.newPage();
   const errors = []; let dialogs = [];
   const hook = pg => { pg.on('pageerror', e => errors.push(String(e))); pg.on('console', m => { if (m.type() === 'error') errors.push(m.text()); }); pg.on('dialog', d => { dialogs.push(d.message()); d.accept(); }); };

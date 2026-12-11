@@ -21,6 +21,7 @@ srv.listen(0, async () => {
     await page.goto(url); await page.waitForSelector('#access-guest'); await page.click('#access-guest');
     await page.waitForSelector('#setup-form'); await page.fill('#setup-form [name=name]', 'Juan Prueba'); await page.click('#setup-form button[type=submit]'); await page.waitForTimeout(700); await tourOff();
     await page.evaluate(async () => { const { put } = await import('/src/db.js'); const now = new Date().toISOString();
+      await put('settings', { key: 'labor-ipc', value: { enabled: false } });  // Cambio 170: acá se prueban los valores de las listas sin IPC (ver e2e-ipc.cjs)
       await put('clients', { id: 'c1', type: 'person', firstName: 'Ana', lastName: 'Cliente', createdAt: now });
       await put('properties', { id: 'p1', clientId: 'c1', name: 'Casa', address: 'Calle 1', createdAt: now });
       await put('labor_quotes', { id: 'q-gas', number: '0001/2026', tradeId: 'gas', clientId: 'c1', propertyId: 'p1', title: 'Calefactores', date: '2026-12-01', items: [{ type: 'labor', name: 'Instalación de calefactor', unit: 'unidad', quantity: 2, unitPrice: 100000 }], taxRate: 0, createdAt: now, updatedAt: now });

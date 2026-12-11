@@ -5,6 +5,9 @@ import { fileURLToPath } from 'node:url';
 import { normalizeStoredValue } from '../src/db.js';
 import { validateUnifilar, resolveFeederData } from '../src/unifilar.js';
 import { TRADE_CATALOG, normalizeWorkspaceConfig, tradeLabel, getJobTradeId, filterJobsByTrade } from '../src/workspaces.js';
+import * as ipc from '../src/ipc.js';
+// Cambio 170: las comprobaciones de precios de las listas usan los valores originales; el ajuste por IPC se prueba al final.
+ipc._setIpcStateForTests({ enabled: false });
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 // Cambio 117 (v0.6.10): labor.js y jobs.js se dividieron en varios módulos. Las comprobaciones de texto que
@@ -33,13 +36,13 @@ for (const [size, file] of [[192, 'icons/icon-192.png'], [512, 'icons/icon-512.p
 }
 
 const index = read('index.html');
-assert.match(index, /v0\.6\.31/);
+assert.match(index, /v0\.6\.32/);
 assert.doesNotMatch(index, /id="business-logo"/, 'El logo de empresa no debe duplicarse en la cabecera SIGESTEC.');
 assert.match(index, /rel="manifest" href="manifest\.webmanifest"/);
 assert.match(index, /icons\/icon-192\.png/);
 
 const sw = read('sw.js');
-assert.match(sw, /sigestec-shell-v152/);
+assert.match(sw, /sigestec-shell-v153/);
 for (const file of ['index.html', 'styles.css', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'src/app.js', 'src/sync.js', 'src/supabase-connection.js', 'src/unifilar.js', 'src/unifilar-engine.js', 'src/help.js', 'src/workspaces.js', 'src/db.js', 'src/clients.js', 'src/properties.js', 'src/jobs.js', 'src/dpms.js', 'src/srt.js', 'src/instruments.js', 'src/labor.js']) {
   assert.ok((sw.includes(`'./${file}'`) || sw.includes(`'./${file}?v=`)), `El Service Worker no precarga ${file}`);
 }
@@ -222,7 +225,7 @@ assert.match(quoteBody, /Los valores de mano de obra son orientativos y pueden v
 assert.match(quoteBody, /documentBrandMarkup\(documentSnapshot\)/, 'El presupuesto debe mostrar una única marca sin subtítulo redundante.');
 assert.doesNotMatch(jobsDocs, /DOCUMENTACIÓN TÉCNICA · ELECTRICIDAD/, 'El paquete técnico no debe duplicar el título de documentación técnica en la cabecera.');
 assert.doesNotMatch(jobsDocs, /record-reference|Registro \$\{esc\((?:e|r)\.id\)\}/, 'Los PDF no deben exponer UUID internos como registros.');
-assert.match(read('sw.js'), /sigestec-shell-v152/);
+assert.match(read('sw.js'), /sigestec-shell-v153/);
 
 // Cambio 96: configuración común de papel, orientación y márgenes en todas las salidas PDF.
 const printEngine=read('src/document-engine.js');
@@ -308,7 +311,7 @@ assert.match(change89App, /validateBackupStructure/);
 assert.match(change89App, /previo-restauracion/);
 assert.match(change89App, /checkDataIntegrity/);
 assert.match(change89App, /formatVersion===1/);
-assert.match(index, /application-version\" content=\"0\.6\.31/);
+assert.match(index, /application-version\" content=\"0\.6\.32/);
 console.log('OK: respaldo SHA-256, validación previa, compatibilidad v1 y revisión de integridad.');
 
 const hardening = read('supabase/migrations/20261201000200_sigestec_rls_hardening.sql');
@@ -823,4 +826,51 @@ console.log('OK: almacenamiento persistente y sincronización automática (Cambi
   assert.match(read('src/construction-norms.js'), /firma el profesional matriculado/);
   assert.match(read('styles.css'), /13-construccion\.css/);
   console.log('OK: oficio Construcción: cómputo, presupuesto por rubros, seguimiento e impresión conjunta (Cambios 154–161).');
+}
+
+// Cambio 170 (v0.6.32): actualización de la mano de obra por IPC del INDEC en todos los oficios.
+{
+  const cat = await import(new URL('../src/refrigeration-catalog.js', import.meta.url));
+  const lp = await import(new URL('../src/labor-pricing.js', import.meta.url));
+  const { catalog } = await import(new URL('../src/labor-catalog-data.js', import.meta.url));
+  ipc._setIpcStateForTests({ enabled: true, data: { ...ipc.EMBEDDED_IPC } });
+  const near = (a, b, tol, msg) => assert.ok(Math.abs(a - b) <= tol, `${msg}: ${a} vs ${b}`);
+  // Serie y factor
+  assert.equal(ipc.latestMonth(ipc.EMBEDDED_IPC), '2026-10');
+  near(ipc.ipcFactor('2026-09').pct, (12785.9321 / 12514.1508 - 1) * 100, 1e-9, 'IPC octubre 2026 ≈ 2,2 %');
+  assert.equal(ipc.ipcFactor('2026-11').factor, 1, 'Lista más nueva que el último IPC: sin ajuste');
+  assert.equal(ipc.ipcFactor('2026-05', ipc.EMBEDDED_IPC, false), null, 'Desactivado');
+  assert.equal(ipc.ipcFactor('1990-01'), null, 'Mes desconocido: sin ajuste');
+  assert.deepEqual(ipc.parseSeries({ data: [['2026-11-01', 13000.5], ['x', 1], ['2026-12-01', null]] }), { '2026-11': 13000.5 });
+  assert.equal(ipc.monthLabel('2026-05'), 'mayo 2026');
+  const f = (a, b) => ipc.EMBEDDED_IPC[b] / ipc.EMBEDDED_IPC[a];
+  // Todos los oficios tienen el mes de cada lista
+  for (const t of ['refrigeration', 'gas', 'construction']) for (const it of cat.tradeLaborCatalog(t)) for (const k of Object.keys(it.tradePrices)) assert.ok(/^\d{4}-\d{2}$/.test(cat.ALL_TRADE_SOURCES[k]?.ipcBase || ''), `${t}: la fuente ${k} tiene ipcBase`);
+  // Gas: CAGP mayo 2026, zona B
+  const gas = cat.tradeLaborCatalog('gas').find(i => i.id === 'gas-01');
+  const pg = cat.tradeItemPrice(gas, { factor: 1.11, uocraZone: 'B' });
+  assert.equal(pg.value, Math.round(56461 * 1.11 * f('2026-05', '2026-10')), 'Gas con zona e IPC');
+  assert.match(pg.method, /actualizado por IPC a octubre 2026 \(\+10,2 %\)/);
+  // Construcción: UTN mayo 2026; jornal UOCRA diciembre 2026 queda igual
+  const rev = cat.tradeLaborCatalog('construction').find(i => i.id === 'con-1201');
+  assert.equal(cat.tradeItemPrice(rev, {}).value, Math.round(10635.11 * f('2026-05', '2026-10')));
+  assert.equal(cat.tradeItemPrice(cat.tradeLaborCatalog('construction').find(i => i.id === 'con-j01'), {}).value, 7828 * 8);
+  // Electricidad: AAIERIC septiembre y EI noviembre; lista regional de Salta (febrero 2025)
+  const regions = { caba: { id: 'region-caba', factor: 1, prices: { aa: 1, ei: 1, epac: null } }, salta: { id: 'region-salta', factor: 1, prices: { aa: null, ei: null, epac: null }, overrides: { 'mo-6:ei': 18200 } } };
+  const mo6 = catalog.find(i => i.id === 'mo-6');
+  const p6 = lp.itemPrice(mo6, regions.caba);
+  assert.equal(p6.value, Math.round((Math.round(57000 * f('2026-09', '2026-10')) + 61000) / 2), 'AAIERIC ajustado + EI sin ajuste');
+  assert.equal(lp.itemPrice(mo6, regions.salta).value, Math.round(18200 * f('2025-02', '2026-10')), 'Salta desde febrero 2025');
+  // Lo que carga el usuario no se toca
+  assert.equal(lp.itemPrice(mo6, { ...regions.caba, overrides: { 'mo-6:avg': 99999 } }).value, 99999);
+  assert.equal(lp.itemPrice({ id: 'c1', custom: true, basePrice: 1234, prices: {} }, regions.caba).value, 1234);
+  assert.equal(cat.tradeItemPrice(gas, { factor: 1, overrides: {} }).value > 56461, true);
+  // Descarga: usa la API y guarda solo filas válidas
+  assert.match(ipc.IPC_API_URL, /apis\.datos\.gob\.ar\/series\/api\/series\/\?ids=148\.3_INIVELNAL_DICI_M_26/);
+  // Desactivado: valores originales
+  ipc._setIpcStateForTests({ enabled: false });
+  assert.equal(cat.tradeItemPrice(rev, {}).value, Math.round(10635.11));
+  assert.match(read('sw.js'), /'\.\/src\/ipc\.js'/); assert.match(read('sw.js'), /'\.\/src\/ipc-ui\.js'/);
+  assert.match(read('src/labor.js'), /ipcPanelHtml\(\)/); assert.match(read('src/labor-pricing.js'), /await loadIpc\(\)/);
+  console.log('OK: mano de obra actualizada por IPC del INDEC en todos los oficios (Cambio 170).');
 }
