@@ -4,7 +4,7 @@
 // Los controles salen de la NAG-200 (1982); la constancia NO reemplaza la documentación del gasista matriculado.
 import { all, put, get } from './db.js';
 import { moveToTrash } from './trash-ui.js';
-import { openDocumentPrintWindow, renderDocumentPrint, captureDocumentSnapshot, documentBrandMarkup, documentFooterMarkup, documentSharedStyles } from './document-engine.js';
+import { openDocumentPrintWindow, renderDocumentPrint, captureDocumentSnapshot, documentBrandMarkup, documentFooterMarkup, documentSharedStyles, signatureBlockMarkup } from './document-engine.js';
 import { instrumentInTrade } from './instruments.js';
 import { esc, num, fmtN, today, fmtDate, loadContext, linkFieldsHtml, bindLinkFields, linkLabel, printStyles, row } from './refrigeration-shared.js';
 import { APPLIANCE_TYPES, applianceType, ROOMS, GAS_TYPES, gasType, KCAL_TO_W, NORM, TIGHTNESS_TEST } from './gas-norms.js';
@@ -204,7 +204,7 @@ export async function printGasService(s, appliance, ctx) {
   ${(s.instrumentSnapshot || []).length ? `<h2>Instrumentos usados</h2><p>${s.instrumentSnapshot.map(i => esc([i.name, i.brand, i.model, i.serial ? `serie ${i.serial}` : ''].filter(Boolean).join(' · '))).join('<br>')}</p>` : ''}
   ${s.result ? `<p class="total">${esc(s.result)}</p>` : ''}${s.observations ? `<h2>Observaciones</h2><p>${esc(s.observations)}</p>` : ''}${s.recommendations ? `<h2>Recomendaciones</h2><p>${esc(s.recommendations)}</p>` : ''}
   <p class="note">Controles según la ${esc(NORM)} (ENARGAS).</p>${legendHtml()}
-  <div class="signs"><div>Firma del técnico<br><small>${esc(ctx.identity.name || '')}</small></div><div>Firma y aclaración del cliente</div></div>${documentFooterMarkup(snap)}</body></html>`;
+  ${signatureBlockMarkup({ otherLabel: 'Firma y aclaración del cliente' })}${documentFooterMarkup(snap)}</body></html>`;
   renderDocumentPrint(w, html, { documentType: 'gas-service', title: `${title} · ${applianceLabel(appliance)}`, identitySnapshot: snap, sourceRecordId: s.id, sourceStore: STORE, jobId: s.jobId || null, clientId: s.clientId || appliance.clientId || null, propertyId: s.propertyId || appliance.propertyId || null });
 }
 export async function printGasHistory(a, services, ctx) {
@@ -214,6 +214,6 @@ export async function printGasHistory(a, services, ctx) {
   const sorted = services.slice().sort((x, y) => (x.date || '').localeCompare(y.date || ''));
   const html = `<!doctype html><html lang="es"><head><meta charset="utf-8"><title>Historial del artefacto</title><style>${documentSharedStyles()}${printStyles()}</style></head><body>${documentBrandMarkup(snap, 'Gas · Historial de revisiones')}
   <h1>Historial del artefacto</h1><h2>Artefacto</h2>${applianceRows(a, ctx)}
-  <h2>Revisiones realizadas</h2><table><thead><tr><th>Fecha</th><th>Tipo</th><th>Resultado</th><th>CO ambiente</th><th>Observaciones</th></tr></thead><tbody>${sorted.map(s => `<tr><td>${esc(fmtDate(s.date))}</td><td>${esc(s.serviceType)}</td><td>${esc(s.result || '')}</td><td>${filled(s.readings?.coAmbient) ? `${esc(s.readings.coAmbient)} ppm` : ''}</td><td>${esc([s.workDone, s.observations].filter(Boolean).join(' · '))}</td></tr>`).join('')}</tbody></table>${legendHtml()}${documentFooterMarkup(snap)}</body></html>`;
+  <h2>Revisiones realizadas</h2><table><thead><tr><th>Fecha</th><th>Tipo</th><th>Resultado</th><th>CO ambiente</th><th>Observaciones</th></tr></thead><tbody>${sorted.map(s => `<tr><td>${esc(fmtDate(s.date))}</td><td>${esc(s.serviceType)}</td><td>${esc(s.result || '')}</td><td>${filled(s.readings?.coAmbient) ? `${esc(s.readings.coAmbient)} ppm` : ''}</td><td>${esc([s.workDone, s.observations].filter(Boolean).join(' · '))}</td></tr>`).join('')}</tbody></table>${legendHtml()}${signatureBlockMarkup()}${documentFooterMarkup(snap)}</body></html>`;
   renderDocumentPrint(w, html, { documentType: 'gas-history', title: `Historial del artefacto · ${applianceLabel(a)}`, identitySnapshot: snap, sourceRecordId: a.id, sourceStore: STORE, clientId: a.clientId || null, propertyId: a.propertyId || null });
 }

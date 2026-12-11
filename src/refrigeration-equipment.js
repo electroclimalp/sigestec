@@ -3,7 +3,7 @@
 // kind 'equipment' (el equipo, unido al cliente e inmueble) y kind 'service' (cada planilla, unida al equipo).
 import { all, put, get } from './db.js';
 import { moveToTrash } from './trash-ui.js';
-import { openDocumentPrintWindow, renderDocumentPrint, captureDocumentSnapshot, documentBrandMarkup, documentFooterMarkup, documentSharedStyles } from './document-engine.js';
+import { openDocumentPrintWindow, renderDocumentPrint, captureDocumentSnapshot, documentBrandMarkup, documentFooterMarkup, documentSharedStyles, signatureBlockMarkup } from './document-engine.js';
 import { instrumentInTrade } from './instruments.js';
 import { renderErrorCodes, findBrand } from './refrigeration-error-codes.js';   // Cambio 145
 import { esc, num, fmtN, today, fmtDate, KCAL_TO_W, STORE, loadContext, linkFieldsHtml, bindLinkFields, linkLabel, printStyles, row } from './refrigeration-shared.js';
@@ -229,7 +229,7 @@ export async function printService(s, equipment, ctx) {
   ${checksHtml}${readingsHtml ? `<h2>Mediciones</h2><div class="grid">${readingsHtml}</div>` : ''}
   ${(s.instrumentSnapshot || []).length ? `<h2>Instrumentos usados</h2><p>${s.instrumentSnapshot.map(i => esc([i.name, i.brand, i.model, i.serial ? `serie ${i.serial}` : ''].filter(Boolean).join(' · '))).join('<br>')}</p>` : ''}
   ${s.result ? `<p class="total">${esc(s.result)}</p>` : ''}${s.observations ? `<h2>Observaciones</h2><p>${esc(s.observations)}</p>` : ''}${s.recommendations ? `<h2>Recomendaciones</h2><p>${esc(s.recommendations)}</p>` : ''}
-  <div class="signs"><div>Firma del técnico<br><small>${esc(ctx.identity.name || '')}</small></div><div>Firma y aclaración del cliente</div></div>${documentFooterMarkup(snap)}</body></html>`;
+  ${signatureBlockMarkup({ otherLabel: 'Firma y aclaración del cliente' })}${documentFooterMarkup(snap)}</body></html>`;
   renderDocumentPrint(w, html, { documentType: 'refrigeration-service', title: `${title} · ${equipmentLabel(equipment)}`, identitySnapshot: snap, sourceRecordId: s.id, sourceStore: STORE, jobId: s.jobId || null, clientId: s.clientId || equipment.clientId || null, propertyId: s.propertyId || equipment.propertyId || null });
 }
 export async function printHistory(e, services, ctx) {
@@ -239,6 +239,6 @@ export async function printHistory(e, services, ctx) {
   const sorted = services.slice().sort((a, b) => (a.date || '').localeCompare(b.date || ''));
   const html = `<!doctype html><html lang="es"><head><meta charset="utf-8"><title>Historial del equipo</title><style>${documentSharedStyles()}${printStyles()}</style></head><body>${documentBrandMarkup(snap, 'Refrigeración · Historial de service')}
   <h1>Historial del equipo</h1><h2>Equipo</h2>${equipmentRows(e, ctx, services)}${gasPrintNote(e, services)}
-  <h2>Service realizados</h2><table><thead><tr><th>Fecha</th><th>Tipo</th><th>Resultado</th><th>Gas agregado</th><th>Salto térmico</th><th>Observaciones</th></tr></thead><tbody>${sorted.map(s => { const d = serviceDerived(s.readings); return `<tr><td>${esc(fmtDate(s.date))}</td><td>${esc(s.serviceType)}</td><td>${esc(s.result || '')}</td><td>${s.readings?.refrigerantAdded ? `${esc(s.readings.refrigerantAdded)} kg` : ''}</td><td>${filled(d.airDelta) ? `${fmtN(d.airDelta, 1)} °C` : ''}</td><td>${esc([s.workDone, s.observations].filter(Boolean).join(' · '))}</td></tr>`; }).join('')}</tbody></table>${documentFooterMarkup(snap)}</body></html>`;
+  <h2>Service realizados</h2><table><thead><tr><th>Fecha</th><th>Tipo</th><th>Resultado</th><th>Gas agregado</th><th>Salto térmico</th><th>Observaciones</th></tr></thead><tbody>${sorted.map(s => { const d = serviceDerived(s.readings); return `<tr><td>${esc(fmtDate(s.date))}</td><td>${esc(s.serviceType)}</td><td>${esc(s.result || '')}</td><td>${s.readings?.refrigerantAdded ? `${esc(s.readings.refrigerantAdded)} kg` : ''}</td><td>${filled(d.airDelta) ? `${fmtN(d.airDelta, 1)} °C` : ''}</td><td>${esc([s.workDone, s.observations].filter(Boolean).join(' · '))}</td></tr>`; }).join('')}</tbody></table>${signatureBlockMarkup()}${documentFooterMarkup(snap)}</body></html>`;
   renderDocumentPrint(w, html, { documentType: 'refrigeration-history', title: `Historial del equipo · ${equipmentLabel(e)}`, identitySnapshot: snap, sourceRecordId: e.id, sourceStore: STORE, clientId: e.clientId || null, propertyId: e.propertyId || null });
 }

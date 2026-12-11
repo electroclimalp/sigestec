@@ -65,6 +65,20 @@ export function documentFooterMarkup(snapshot) {
   return `<footer class="sigestec-document-footer">Emitido por SIGESTEC · ${escapeHTML(emitted)}</footer>`;
 }
 
+
+// Cambio 171: firma, aclaración, lugar y fecha. Bloque común para los documentos que firma el técnico.
+// El bloque sale vacío (para firmar a mano). En la ventana del documento, la barra «Firma y fecha» lo completa
+// solo si el usuario lo elige (src/document-signature.js). Cualquier elemento con data-sg-sign="tech" es un lugar
+// de firma del técnico y cualquiera con data-sg-place-date es un «Lugar y fecha».
+export const PLACE_DATE_BLANK = '______________________________';
+export function placeDateMarkup() {
+  return `<p class="sg-place-date" data-sg-place-date>Lugar y fecha: <span data-sg-pd>${PLACE_DATE_BLANK}</span></p>`;
+}
+export function signatureBlockMarkup({ techLabel = 'Firma del técnico', otherLabel = '' } = {}) {
+  const box = (label, tech) => `<div class="sg-sign-box"${tech ? ' data-sg-sign="tech"' : ''}><div class="sg-sign-space"></div><div class="sg-sign-line">${escapeHTML(label)}</div>${tech ? '<div class="sg-sign-name" data-sg-name></div>' : ''}</div>`;
+  return `<section class="sg-signature-block">${placeDateMarkup()}<div class="sg-signs${otherLabel ? '' : ' sg-signs-single'}">${box(techLabel, true)}${otherLabel ? box(otherLabel, false) : ''}</div></section>`;
+}
+
 export function documentSharedStyles() {
   return `.sigestec-document-brand{display:flex;align-items:center;gap:12px;margin-bottom:14px}.sigestec-document-brand img{max-width:115px;max-height:58px;object-fit:contain}.sigestec-document-brand strong{display:block;font-size:16px}.sigestec-document-brand small{display:block;color:#64748b;margin-top:3px}.sigestec-document-footer{margin-top:32px;padding-top:9px;border-top:1px solid #dce3eb;color:#64748b;font-size:10px}`;
 }
@@ -94,6 +108,7 @@ export function renderDocumentPrint(win, html, defaults = {}) {
     <button type="button" id="sp-share" class="sp-share">Compartir</button>
     <span id="sp-share-status" role="status" aria-live="polite"></span>
     <div id="sp-share-panel" hidden></div>
+    <div id="sp-sign" hidden aria-label="Firma y fecha"></div>
     <small>«Compartir» arma un PDF para mandarlo por WhatsApp, correo u otra app. Para imprimir, en el diálogo del navegador desactivá «Encabezados y pies de página» para evitar que se agreguen URL y fecha.</small>
   </nav>`;
   const style = `<style id="sigestec-print-config">
@@ -104,6 +119,16 @@ export function renderDocumentPrint(win, html, defaults = {}) {
     #sigestec-print-toolbar button.sp-share{background:#168b5a}#sigestec-print-toolbar button:disabled{opacity:.6;cursor:wait}
     #sp-share-panel{flex-basis:100%;display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding:8px 10px;background:#fff;border:1px solid #cbd8e3;border-radius:6px}#sp-share-panel[hidden]{display:none}
     #sp-share-panel a{padding:6px 11px;border-radius:5px;background:#1769aa;color:#fff;text-decoration:none;font-weight:700}#sp-share-panel a#sp-share-wa{background:#168b5a}
+    #sp-sign{flex-basis:100%;display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;padding:8px 10px;background:#fff;border:1px solid #cbd8e3;border-radius:6px}#sp-sign[hidden]{display:none}
+    #sp-sign input[type=text],#sp-sign input[type=date]{padding:5px 7px;border:1px solid #9aabba;border-radius:5px;font:13px Arial,sans-serif;color:#17324d;max-width:190px}
+    #sp-sign .sp-sign-group{display:flex;align-items:center;gap:6px;flex-wrap:wrap}#sp-sign small{flex-basis:auto}
+    .sg-signature-block{margin-top:26px;break-inside:avoid;page-break-inside:avoid}.sg-place-date{margin:0 0 6px}
+    .sg-signs{display:grid;grid-template-columns:1fr 1fr;gap:40px}.sg-signs-single{grid-template-columns:minmax(0,320px)}
+    .sg-sign-space{height:60px;display:flex;align-items:flex-end;justify-content:center}.sg-sign-line{border-top:1px solid #172b45;padding-top:5px;text-align:center}
+    .sg-sign-name{text-align:center;font-size:.92em;margin-top:2px}.sg-sign-name:empty{display:none}
+    .sg-sign-img{max-height:58px;max-width:90%;object-fit:contain;display:block}
+    [data-sg-sign].sg-abs{position:relative}[data-sg-sign].sg-abs>.sg-sign-img{position:absolute;bottom:100%;left:50%;transform:translateX(-50%);max-height:48px;margin-bottom:2px}
+    [data-sg-place-date].sg-line{position:relative}.sg-line-fill{position:absolute;bottom:100%;left:0;right:0;text-align:center;margin-bottom:2px;color:#172b45;font-weight:600}
     @page{size:${paper} ${orientation};margin:${margin}}
     @media print{#sigestec-print-toolbar{display:none!important}html,body{margin:0!important;padding:0!important}body{print-color-adjust:exact;-webkit-print-color-adjust:exact}.report{max-width:none!important;margin:0!important;padding:0!important}}
   </style>`;
@@ -134,6 +159,7 @@ export function renderDocumentPrint(win, html, defaults = {}) {
     paper.addEventListener('change',update);orientation.addEventListener('change',update);margin.addEventListener('change',update);document.getElementById('sp-print').addEventListener('click',()=>{update();window.focus();window.print()});
     const share=document.getElementById('sp-share'),status=document.getElementById('sp-share-status'),panel=document.getElementById('sp-share-panel');
     share.addEventListener('click',async()=>{share.disabled=true;panel.hidden=true;try{const m=await import(new URL('src/document-share.js',document.baseURI).href);await m.shareCurrentDocument({paper:paper.value,orientation:orientation.value,margin:margin.value,meta:${shareMeta},status,panel});}catch(e){console.error(e);status.textContent='No se pudo compartir: '+(e&&e.message||e);}finally{share.disabled=false;}});
+    import(new URL('src/document-signature.js',document.baseURI).href).then(m=>m.setupSignatureBar(document.getElementById('sp-sign'))).catch(e=>console.error('Firma:',e));
     })();
   <\/script>`;
   output = output.replace('</body>', `${script}</body>`);

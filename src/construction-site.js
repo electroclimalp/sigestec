@@ -4,7 +4,7 @@
 // de seguridad, que firman los profesionales.
 import { all, put } from './db.js';
 import { moveToTrash } from './trash-ui.js';
-import { openDocumentPrintWindow, renderDocumentPrint, captureDocumentSnapshot } from './document-engine.js';
+import { openDocumentPrintWindow, renderDocumentPrint, captureDocumentSnapshot, signatureBlockMarkup } from './document-engine.js';
 import { esc, fmtDate, today, row } from './refrigeration-shared.js';
 import { num } from './construction-calc.js';
 import { computeBudget, money } from './construction-budget.js';
@@ -125,7 +125,7 @@ const emit = (work, ctx, type, title, subtitle, body, sourceId) => {
   const snap = captureDocumentSnapshot(ctx.identity, type);
   renderDocumentPrint(w, printShell(snap, subtitle, title, body), { documentType: type, title: `${title} · ${workLabel(work)}`, identitySnapshot: snap, sourceRecordId: sourceId, sourceStore: STORE, jobId: work.jobId || null, clientId: work.clientId || null, propertyId: work.propertyId || null });
 };
-const signs = ctx => `<div class="signs"><div>Firma del técnico o contratista<br><small>${esc(ctx.identity.name || '')}</small></div><div>Firma y aclaración del comitente</div></div>`;
+const signs = () => signatureBlockMarkup({ techLabel: 'Firma del técnico o contratista', otherLabel: 'Firma y aclaración del comitente' });
 export function printLog(work, rows, ctx) {
   const sorted = rows.slice().sort((a, b) => (a.date || '').localeCompare(b.date || ''));
   emit(work, ctx, 'construction-log', rows.length === 1 ? 'Parte diario de obra' : 'Libro de obra', 'Construcción · Seguimiento de obra', `${workHeaderHtml(work, ctx)}${sorted.map(r => `<h2>${esc(fmtDate(r.date))}${r.weather ? ` · ${esc(r.weather)}` : ''}</h2><div class="grid">${row('Oficiales', r.officers)}${row('Ayudantes', r.helpers)}</div>${r.tasks ? `<p><b>Tareas:</b> ${esc(r.tasks)}</p>` : ''}${r.received ? `<p><b>Materiales recibidos:</b> ${esc(r.received)}</p>` : ''}${r.observations ? `<p><b>Observaciones:</b> ${esc(r.observations)}</p>` : ''}`).join('')}${legendHtml()}${signs(ctx)}`, rows.length === 1 ? rows[0].id : work.id);

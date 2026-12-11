@@ -35,3 +35,12 @@
 .account-danger[open] summary{margin-bottom:8px}.account-danger label{display:block;margin:10px 0}
 .account-delete-local{display:flex!important;gap:8px;align-items:flex-start;font-weight:600}.account-delete-local input{width:auto;margin-top:4px}
 .privacy-link{margin-top:14px}
+/* Cambio 171: Mi firma */
+.signature-pad-wrap{position:relative;margin:14px 0 4px;border:1px dashed #9fb3c6;border-radius:12px;background:#fff;touch-action:none}
+.signature-pad-wrap canvas{display:block;width:100%;aspect-ratio:3/1;height:auto;touch-action:none;cursor:crosshair;border-radius:12px}
+.signature-pad-hint{position:absolute;left:16px;bottom:18%;right:16px;border-bottom:1px solid #c9d6e2;color:#9aabba;font-size:12px;padding-bottom:4px;pointer-events:none}
+.signature-pad-hint[hidden]{display:none}
+.signature-current{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-top:12px;padding:10px 14px;border:1px solid #e1e8ef;border-radius:12px;background:repeating-conic-gradient(#f4f7fa 0 25%,#fff 0 50%) 0 0/16px 16px}
+.signature-current[hidden]{display:none}.signature-current img{max-height:80px;max-width:min(100%,360px)}
+.signature-import{display:inline-flex!important;align-items:center;margin:0!important;font-size:13px!important;color:#38516a!important}
+.signature-import input[type=file]{display:none!important}
