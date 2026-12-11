@@ -19,7 +19,7 @@ srv.listen(0, async () => {
   let apiMode = 'down', apiCalls = 0;
   const SERIES = [['2026-05-01', 11607.3937], ['2026-09-01', 12514.1508], ['2026-10-01', 12785.9321], ['2026-11-01', 13100]];
   await page.route(/apis\.datos\.gob\.ar/, r => { apiCalls++; if (apiMode === 'down') return r.abort(); r.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify({ data: SERIES, meta: [{}, { field: { id: '148.3_INIVELNAL_DICI_M_26' } }] }) }); });
-  const nav = (fn, trade = 'gas') => page.evaluate(async ([f, t]) => { const { app } = await import('/src/app-context.js'); await app.saveWorkspaceConfig({ activeTrades: ['electricity', 'refrigeration', 'gas', 'construction'], currentTrade: t }); await app.navigate(f); }, [fn, trade]);
+  const nav = (fn, trade = 'gas') => page.evaluate(async ([f, t]) => { const { app } = await import('/src/app-context.js'); await app.saveWorkspaceConfig({ activeTrades: ['electricity', 'refrigeration', 'gas', 'construction', 'plumbing'], currentTrade: t }); await app.navigate(f); }, [fn, trade]);
   const row = name => page.$$eval('.labor-price-row', (rows, n) => (rows.find(r => r.textContent.includes(n)) || {}).textContent || '', name);
   const ar = n => new Intl.NumberFormat('es-AR', { maximumFractionDigits: 0 }).format(n);
   const has = (txt, n) => txt.replace(/\s+/g, ' ').includes('$ ' + ar(n)) || txt.includes(ar(n));
@@ -72,6 +72,9 @@ srv.listen(0, async () => {
     await nav('labor', 'construction'); await page.waitForSelector('[data-ipc-panel]'); await page.waitForTimeout(400);
     const cn = await row('Revoque fino');
     check('Construcción: UTN mayo 2026 actualizado por IPC', has(cn, Math.round(10635.11 * 13100 / 11607.3937)), cn.replace(/\s+/g, ' ').slice(0, 300));
+    await nav('labor', 'plumbing'); await page.waitForSelector('[data-ipc-panel]'); await page.waitForTimeout(400);
+    const pl = await page.$$eval('.labor-price-row', rows => rows.map(r => r.textContent).join(' | '));
+    check('Plomería: UTN rubro 26 actualizado por IPC', /actualizado por IPC a noviembre 2026/.test(pl), pl.replace(/\s+/g, ' ').slice(0, 300));
     if (process.env.SHOT) { await page.setViewportSize({ width: 1180, height: 900 }); await nav('labor', 'gas'); await page.waitForSelector('[data-ipc-panel]'); await page.waitForTimeout(500); const el = await page.$('.labor-toolbar'); const box = await el.boundingBox(); await page.screenshot({ path: process.env.SHOT, clip: { x: box.x - 10, y: box.y - 10, width: box.width + 20, height: Math.min(780, box.height + 380) } }); }
     check('sin errores en consola', errors.length === 0, errors.join(' | '));
   } catch (err) { check('ejecución sin excepciones', false, String(err)); }

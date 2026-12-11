@@ -2,6 +2,7 @@
 import { applyIpc, ipcMethodNote, ipcRegionNote } from './ipc.js';
 import { GAS_LABOR, GAS_SOURCES, GAS_SOURCES_NOTE } from './gas-catalog.js';
 import { CONSTRUCTION_LABOR, CONSTRUCTION_SOURCES, CONSTRUCTION_SOURCES_NOTE } from './construction-catalog.js';
+import { PLUMBING_LABOR, PLUMBING_SOURCES, PLUMBING_SOURCES_NOTE } from './plumbing-catalog.js';
 // Solo datos y funciones puras. Los precios son referencias publicadas por cámaras del sector: no son tarifas oficiales.
 // Una tarea sin referencia queda sin precio hasta que el técnico carga el suyo («Poner mi precio»).
 
@@ -40,14 +41,15 @@ export const REFRIGERATION_LABOR = Object.freeze(LABOR.map(([id, category, name,
   Object.freeze({ id, tradeId: 'refrigeration', tradeCatalog: true, category, name, unit, tradePrices, note: note || '' })));
 
 // Cambio 152: también el catálogo de Gas (src/gas-catalog.js). Cada oficio con sus fuentes.
-const TRADE_CATALOGS = { refrigeration: REFRIGERATION_LABOR, gas: GAS_LABOR, construction: CONSTRUCTION_LABOR };   // Cambio 161: Construcción
-const ALL_SOURCES = { ...REFRIGERATION_SOURCES, ...GAS_SOURCES, ...CONSTRUCTION_SOURCES };
+const TRADE_CATALOGS = { refrigeration: REFRIGERATION_LABOR, gas: GAS_LABOR, construction: CONSTRUCTION_LABOR, plumbing: PLUMBING_LABOR };   // Cambio 161: Construcción · Cambio 168: Plomería
+const ALL_SOURCES = { ...REFRIGERATION_SOURCES, ...GAS_SOURCES, ...CONSTRUCTION_SOURCES, ...PLUMBING_SOURCES };
 export const ALL_TRADE_SOURCES = ALL_SOURCES;  // Cambio 170: cada fuente con su mes (ipcBase)
 export const tradeLaborCatalog = tradeId => TRADE_CATALOGS[tradeId] || [];
 export const TRADE_SOURCES_NOTE = Object.freeze({
   refrigeration: 'Fuentes: lista sugerida de la Cámara Argentina de Refrigeración junto con la Cámara Patagónica (noviembre 2026 y principios de 2026) y valores recomendados de la Cámara Argentina de Instaladores Matriculados (septiembre–diciembre 2026, punto medio). Cuando hay dos referencias se promedian. Son listas nacionales: en cada provincia se aplica el factor de su zona según la escala salarial de la UOCRA. No constituyen tarifas oficiales. Las tareas sin referencia quedan para que cargues tu precio.',
   gas: GAS_SOURCES_NOTE,
-  construction: CONSTRUCTION_SOURCES_NOTE
+  construction: CONSTRUCTION_SOURCES_NOTE,
+  plumbing: PLUMBING_SOURCES_NOTE
 });
 /** Texto del ajuste regional (Cambio 153: zona de la escala salarial UOCRA). */
 export const regionalAdjustLabel = (region = {}) => { const f = Number(region.factor) || 1; if (f === 1) return ''; const n = new Intl.NumberFormat('es-AR', { maximumFractionDigits: 2 }).format(f); return region.uocraZone ? `Ajuste por zona ${region.uocraZone} de la UOCRA (×${n})` : `Ajuste regional (×${n})`; };
@@ -71,6 +73,7 @@ export function tradeRegionInfo(tradeId, region = {}) {
 function tradeRegionInfoBase(tradeId, region = {}) {
   const adj = regionalAdjustLabel(region);
   if (tradeId === 'construction') return { date: CONSTRUCTION_SOURCES.utn.date, refs: [`CECCDU UTN Venado Tuerto (${CONSTRUCTION_SOURCES.utn.date.toLocaleLowerCase('es')})`, `UOCRA (${CONSTRUCTION_SOURCES.uocra.date.toLocaleLowerCase('es')})`, ...(adj ? [adj] : [])] };
+  if (tradeId === 'plumbing') return { date: PLUMBING_SOURCES.utnSan.date, refs: [`CECCDU UTN Venado Tuerto, rubro 26 (${PLUMBING_SOURCES.utnSan.date.toLocaleLowerCase('es')})`, `UOCRA (${PLUMBING_SOURCES.uocraSan.date.toLocaleLowerCase('es')})`, ...(adj ? [adj] : [])] };   // Cambio 168
   if (tradeId === 'gas') return { date: GAS_SOURCES.cagp.date, refs: [`CAGP (${GAS_SOURCES.cagp.date.toLocaleLowerCase('es')})`, ...(adj ? [adj] : [])] };
   return { date: 'Noviembre–diciembre 2026', refs: ['CAR con Cámara Patagónica (noviembre 2026)', 'CAIM (septiembre–diciembre 2026)', ...(adj ? [adj] : [])] };
 }

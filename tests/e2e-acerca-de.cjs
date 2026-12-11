@@ -17,6 +17,7 @@ srv.listen(0, async () => {
     await page.goto(url); await page.waitForSelector('#access-about');
     await page.click('#access-about'); await page.waitForSelector('.about-panel');
     check(`${tag} acceso → Acerca de`, (await page.textContent('h1')).trim() === 'Acerca de SIGESTEC');
+    await page.waitForFunction(() => { const i = document.querySelector('.about-photo'); return i && i.complete; }, null, { timeout: 10000 }).catch(() => {});   // la foto puede tardar en cargar
     const img = await page.$eval('.about-photo', i => ({ ok: i.complete && i.naturalWidth > 0, w: i.getBoundingClientRect().width, h: i.getBoundingClientRect().height, nw: i.naturalWidth, nh: i.naturalHeight, r: getComputedStyle(i).borderRadius }));
     check(`${tag} foto cargada, cuadrada y redonda`, img.ok && Math.abs(img.w - img.h) < 0.5 && img.nw === img.nh && img.r === '50%', JSON.stringify(img));
     const paras = await page.$$eval('.about-text p', ps => ps.map(p => p.textContent));

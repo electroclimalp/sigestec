@@ -66,7 +66,7 @@ await test('v13 con datos → versión actual: conserva los registros, agrega la
   raw.close();                                                      // el usuario cierra la otra ventana
   const rows = await Promise.race([opening, sleep(3000).then(() => { throw new Error('no se completó la actualización'); })]);
   eq(rows.map(r => r.id), ['viejo'], 'registro de la v13');
-  const db = await DB.openDB(); assert(db.objectStoreNames.contains('trash'), 'falta el almacén trash'); assert(db.version === 17, 'versión ' + db.version); assert(db.objectStoreNames.contains('refrigeration_records'), 'falta el almacén de Refrigeración (Cambio 133)'); assert(db.objectStoreNames.contains('gas_records'), 'falta el almacén de Gas (Cambio 150)');
+  const db = await DB.openDB(); assert(db.objectStoreNames.contains('trash'), 'falta el almacén trash'); assert(db.version === 18, 'versión ' + db.version); assert(db.objectStoreNames.contains('plumbing_records'), 'falta el almacén de Plomería (Cambio 162)'); assert(db.objectStoreNames.contains('refrigeration_records'), 'falta el almacén de Refrigeración (Cambio 133)'); assert(db.objectStoreNames.contains('gas_records'), 'falta el almacén de Gas (Cambio 150)');
   removeEventListener('sigestec-db-blocked', onBlocked);
   DB.useDatabase(NAME);
 });

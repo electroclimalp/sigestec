@@ -28,6 +28,7 @@ precio mostrado = valor de la lista × factor de zona UOCRA × IPC del último m
 | Gas | CAGP | 2026-05 |
 | Construcción | CECCDU UTN Venado Tuerto | 2026-05 |
 | Construcción | Jornales UOCRA | 2026-12 |
+| Plomería | CECCDU UTN Venado Tuerto, rubro 26 / jornales UOCRA | 2026-05 / 2026-12 |
 
 Cuando se cargue una lista nueva de un oficio, se actualizan sus valores **y** su `ipcBase`.
 Un oficio nuevo solo necesita `ipcBase` en cada fuente (lo usa `tradeItemPrice`).
@@ -51,7 +52,7 @@ Un oficio nuevo solo necesita `ipcBase` en cada fuente (lo usa `tradeItemPrice`)
 ## Pruebas
 
 - `tests/verify.mjs`: bloque «Cambio 170» (factor, serie, cada oficio, Salta 2025, precios propios intactos).
-- `tests/e2e-ipc.cjs` 15/15: API simulada caída (tabla incluida) y con noviembre 2026, caché, desactivar y recargar,
-  presupuesto ya armado sin cambios, los cuatro oficios.
+- `tests/e2e-ipc.cjs` 16/16: API simulada caída (tabla incluida) y con noviembre 2026, caché, desactivar y recargar,
+  presupuesto ya armado sin cambios, los cinco oficios (con Plomería).
 - Las pruebas de precios de Gas, Construcción y Refrigeración desactivan el IPC para seguir comprobando los valores
   de las listas. Autoguardado y Papelera responden la consulta al INDEC (la máquina de pruebas no tiene internet).
