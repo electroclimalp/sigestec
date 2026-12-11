@@ -3,7 +3,7 @@
 // controles, certificados y actas (unidos a la obra por workId). Cliente e inmueble son los compartidos por todos los oficios.
 import { all, put, get } from './db.js';
 import { moveToTrash } from './trash-ui.js';
-import { openDocumentPrintWindow, renderDocumentPrint, captureDocumentSnapshot, documentBrandMarkup, documentFooterMarkup, documentSharedStyles } from './document-engine.js';
+import { openDocumentPrintWindow, renderDocumentPrint, captureDocumentSnapshot, documentBrandMarkup, documentFooterMarkup, documentSharedStyles, signatureBlockMarkup } from './document-engine.js';
 import { esc, fmtDate, today, loadContext, linkFieldsHtml, bindLinkFields, linkLabel, printStyles, row, clientName } from './refrigeration-shared.js';
 import { RUBROS, rubroLabel, WORK_TYPES, SYSTEMS, SEISMIC_ZONES, seismicNote, NOT_STRUCTURAL } from './construction-norms.js';
 import { num } from './construction-calc.js';
@@ -195,7 +195,7 @@ export { printShell };
 export async function printBudget(work, calc, ctx) {
   const w = openDocumentPrintWindow(); if (!w) return alert('Permití las ventanas emergentes para imprimir.');
   const snap = captureDocumentSnapshot(ctx.identity, 'construction-budget');
-  const html = printShell(snap, 'Construcción · Presupuesto de obra', `Presupuesto de obra${calc.laborOnly ? ' (mano de obra)' : ''}`, `<p class="muted">Fecha: ${esc(fmtDate(today()))}</p>${workHeaderHtml(work, ctx)}${budgetHtml(work, calc)}${legendHtml()}<div class="signs"><div>Firma del técnico<br><small>${esc(ctx.identity.name || '')}</small></div><div>Conformidad del cliente</div></div>`);
+  const html = printShell(snap, 'Construcción · Presupuesto de obra', `Presupuesto de obra${calc.laborOnly ? ' (mano de obra)' : ''}`, `<p class="muted">Fecha: ${esc(fmtDate(today()))}</p>${workHeaderHtml(work, ctx)}${budgetHtml(work, calc)}${legendHtml()}${signatureBlockMarkup({ otherLabel: 'Conformidad del cliente' })}`);
   renderDocumentPrint(w, html, { documentType: 'construction-budget', title: `Presupuesto de obra · ${workLabel(work)}`, identitySnapshot: snap, sourceRecordId: work.id, sourceStore: STORE, jobId: work.jobId || null, clientId: work.clientId || null, propertyId: work.propertyId || null });
 }
 export async function printMaterials(work, mats, ctx, prices) {

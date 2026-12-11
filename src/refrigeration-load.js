@@ -3,7 +3,7 @@
 // renovación de aire y margen de seguridad. Coeficientes orientativos en kcal/h; 1 frigoría/h = 1 kcal/h = 1,163 W.
 import { all, put, get } from './db.js';
 import { moveToTrash } from './trash-ui.js';
-import { openDocumentPrintWindow, renderDocumentPrint, captureDocumentSnapshot, documentBrandMarkup, documentFooterMarkup, documentSharedStyles } from './document-engine.js';
+import { openDocumentPrintWindow, renderDocumentPrint, captureDocumentSnapshot, documentBrandMarkup, documentFooterMarkup, documentSharedStyles, signatureBlockMarkup } from './document-engine.js';
 import { suggestSize } from './refrigeration.js';
 import { esc, num, fmtN, today, fmtDate, KCAL_TO_W, STORE, loadContext, linkFieldsHtml, bindLinkFields, linkLabel, printStyles, row } from './refrigeration-shared.js';
 
@@ -143,6 +143,6 @@ export async function printCoolingLoad(r, ctx) {
   <h2>Resultado</h2><table><tbody>${x.parts.map(p => `<tr><td>${esc(p.label)}</td><td class="num">${fmtN(p.value)} frig/h</td></tr>`).join('')}<tr><td>Margen de seguridad (${esc(i.margin ?? 10)} %)</td><td class="num">${fmtN(x.margin)} frig/h</td></tr></tbody></table>
   <p class="total">Total: ${fmtN(x.total)} frigorías/h (≈ ${fmtN(x.watts)} W)</p><p><b>Equipo sugerido:</b> ${esc(x.suggestion?.text || equipmentSuggestion(x.total).text)}.</p>
   ${i.notes ? `<h2>Observaciones</h2><p>${esc(i.notes)}</p>` : ''}
-  <p class="note">Cálculo simplificado por componentes con coeficientes orientativos. 1 frigoría/h = 1 kcal/h = 1,163 W. La selección final del equipo debe verificarse con los datos del fabricante.</p>${documentFooterMarkup(snap)}</body></html>`;
+  <p class="note">Cálculo simplificado por componentes con coeficientes orientativos. 1 frigoría/h = 1 kcal/h = 1,163 W. La selección final del equipo debe verificarse con los datos del fabricante.</p>${signatureBlockMarkup()}${documentFooterMarkup(snap)}</body></html>`;
   renderDocumentPrint(w, html, { documentType: 'cooling-load', title: `Cálculo de carga térmica${r.title ? ' · ' + r.title : ''}`, identitySnapshot: snap, sourceRecordId: r.id, sourceStore: STORE, jobId: r.jobId || null, clientId: r.clientId || null, propertyId: r.propertyId || null });
 }
