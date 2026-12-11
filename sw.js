@@ -9,6 +9,8 @@ const ASSETS = [
   './src/dpms.js', './src/srt.js', './src/instruments.js', './src/labor.js', './src/labor-shared.js', './src/labor-catalog-data.js', './src/labor-pricing.js',
   './src/labor-print.js', './src/labor-material-library.js', './src/labor-material-library-data.js', './src/labor-materials-ui.js', './src/refrigeration.js', './src/gas.js', './src/gas-norms.js', './src/gas-calc.js', './src/gas-appliances.js', './src/gas-catalog.js', './src/construction.js', './src/construction-norms.js', './src/construction-calc.js', './src/construction-catalog.js', './src/construction-shared.js', './src/construction-tools.js', './src/construction-works.js', './src/construction-budget.js', './src/construction-site.js', './src/combined-print.js', './src/refrigeration-shared.js', './src/refrigeration-catalog.js', './src/refrigeration-load.js', './src/refrigeration-equipment.js', './src/refrigeration-pt.js', './src/refrigeration-tools.js', './src/refrigeration-error-codes.js', './src/refrigeration-error-codes-data.js',
   './src/plumbing.js', './src/plumbing-norms.js', './src/plumbing-calc.js', './src/plumbing-installations.js', './src/plumbing-catalog.js',
+  // Cambio 171: firma en los documentos
+  './src/document-signature.js', './src/profile-signature.js'
 ];
 
 // Cambio 138: al instalar una versión nueva se piden los archivos al servidor salteando la caché del navegador,

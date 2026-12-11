@@ -3,7 +3,7 @@
 // de varios oficios del mismo cliente o inmueble en un solo documento, cada uno en su sección con el nombre de su oficio.
 // Este módulo SOLO LEE: no copia, no mezcla ni modifica registros de ningún oficio.
 import { all } from './db.js';
-import { openDocumentPrintWindow, renderDocumentPrint, captureDocumentSnapshot, documentBrandMarkup, documentFooterMarkup, documentSharedStyles } from './document-engine.js';
+import { openDocumentPrintWindow, renderDocumentPrint, captureDocumentSnapshot, documentBrandMarkup, documentFooterMarkup, documentSharedStyles, signatureBlockMarkup } from './document-engine.js';
 import { esc, fmtDate, printStyles, clientName, loadContext, row } from './refrigeration-shared.js';
 import { quotePricing } from './labor-pricing.js';
 import { tradeLabel } from './workspaces.js';
@@ -100,6 +100,6 @@ export async function combinedHtml(sel, { ctx, clientId, propertyId, merged }) {
   const summary = sel.quotes.length > 1 || (sel.quotes.length && sel.works.length) ? `<h2>Resumen por oficio</h2><table><tbody>${quoteTrades.map(t => `<tr><td>${esc(t)}</td><td class="num">${money(sel.quotes.filter(q => trade(q) === t).reduce((s, q) => s + quotePricing(q).final, 0))}</td></tr>`).join('')}${sel.works.length ? '<tr><td colspan="2" class="muted">Las obras de construcción muestran su total en su sección.</td></tr>' : ''}<tr><td><b>Total de presupuestos</b></td><td class="num"><b>${money(totalQuotes)}</b></td></tr></tbody></table>` : '';
   const html = `<!doctype html><html lang="es"><head><meta charset="utf-8"><title>${esc(title)}</title><style>${extraStyles}\n${documentSharedStyles()}${printStyles()}.num{text-align:right;white-space:nowrap}.cp-section{break-before:page;page-break-before:always}.cp-section:first-of-type{break-before:auto;page-break-before:auto}</style></head><body>${documentBrandMarkup(snap, 'Documentación de varios oficios')}
     <h1>Documentación conjunta</h1><div class="grid">${row('Cliente', clientName(client))}${row('Inmueble', prop ? [prop.name, prop.address].filter(Boolean).join(' · ') : 'Todos')}${row('Fecha', fmtDate(new Date().toISOString()))}</div>${summary}
-    ${sections.join('')}${documentFooterMarkup(snap)}</body></html>`;
+    ${sections.join('')}${signatureBlockMarkup()}${documentFooterMarkup(snap)}</body></html>`;
   return { html, title, snap };
 }

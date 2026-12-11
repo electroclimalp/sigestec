@@ -4,7 +4,7 @@
 // La constancia NO reemplaza los planos ni la habilitación ante la prestadora o el municipio.
 import { all, put, get } from './db.js';
 import { moveToTrash } from './trash-ui.js';
-import { openDocumentPrintWindow, renderDocumentPrint, captureDocumentSnapshot, documentBrandMarkup, documentFooterMarkup, documentSharedStyles } from './document-engine.js';
+import { openDocumentPrintWindow, renderDocumentPrint, captureDocumentSnapshot, documentBrandMarkup, documentFooterMarkup, documentSharedStyles, signatureBlockMarkup } from './document-engine.js';
 import { instrumentInTrade } from './instruments.js';
 import { esc, num, fmtN, today, fmtDate, loadContext, linkFieldsHtml, bindLinkFields, linkLabel, printStyles, row } from './refrigeration-shared.js';
 import { WATER_TEST, DRAIN_TEST, OSN, GUIDE, SALTA, IPV, FREPLATA } from './plumbing-norms.js';
@@ -222,7 +222,7 @@ export async function printPlumbingService(s, inst, ctx) {
   ${(s.instrumentSnapshot || []).length ? `<h2>Instrumentos usados</h2><p>${s.instrumentSnapshot.map(i => esc([i.name, i.brand, i.model, i.serial ? `serie ${i.serial}` : ''].filter(Boolean).join(' · '))).join('<br>')}</p>` : ''}
   ${s.result ? `<p class="total">${esc(s.result)}</p>` : ''}${s.observations ? `<h2>Observaciones</h2><p>${esc(s.observations)}</p>` : ''}${s.recommendations ? `<h2>Recomendaciones</h2><p>${esc(s.recommendations)}</p>` : ''}
   <p class="note">Controles según las normas de Obras Sanitarias de la Nación y su actualización (guía del ERAS), con los valores de los reglamentos provinciales que las adoptan.</p>${legendHtml()}
-  <div class="signs"><div>Firma del técnico<br><small>${esc(ctx.identity.name || '')}</small></div><div>Firma y aclaración del cliente</div></div>${documentFooterMarkup(snap)}</body></html>`;
+  ${signatureBlockMarkup({ otherLabel: 'Firma y aclaración del cliente' })}${documentFooterMarkup(snap)}</body></html>`;
   renderDocumentPrint(w, html, { documentType: 'plumbing-service', title: `${title} · ${installLabel(inst)}`, identitySnapshot: snap, sourceRecordId: s.id, sourceStore: STORE, jobId: s.jobId || null, clientId: s.clientId || inst.clientId || null, propertyId: s.propertyId || inst.propertyId || null });
 }
 export async function printPlumbingHistory(a, services, ctx) {
