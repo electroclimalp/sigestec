@@ -18,7 +18,7 @@ import { app, safe, initials } from './app-context.js';
 import { applyAppearance } from './appearance.js';
 import { runScheduledBackup } from './backup.js';
 import { startCloudBackupSchedule } from './cloud-backup.js';
-import { renderAccessGate, renderPlatformAdmin, restoreFromAccount, linkInBackground } from './account.js';
+import { renderAccessGate, restoreFromAccount, linkInBackground } from './account.js';
 import { renderProfile } from './profile.js';
 import { renderSetup, renderSettings } from './settings.js';
 import { installSyncIndicator, renderSync } from './sync-ui.js';
@@ -164,7 +164,9 @@ async function navigate(id) {
   if (id === 'settings') return renderSettings();
   if (id === 'sync') return renderSync();
   if (id === 'account' || id === 'profile') return renderProfile();
-  if (id === 'platform-admin') return renderPlatformAdmin();
+  // Cambio 173: la vieja «Administración de plataforma» pedía un código TOTP y en el celular de Juan fallaba (HTTP 405).
+  // Su tarjeta ya no se muestra; si algo llega a ese destino, abre las estadísticas, que no piden ese paso.
+  if (id === 'platform-admin') return renderUsageStats(root, renderHome);
   if (id === 'trash') return renderTrash(root, renderHome);
   if (id === 'about') return renderAbout(root, renderHome);  // Cambio 146
   if (id === 'usage-stats') return renderUsageStats(root, renderHome);  // Cambio 172: solo la cuenta del dueño
@@ -227,7 +229,7 @@ async function renderHome() {
   root.innerHTML = `<section class="welcome"><div class="welcome-copy"><p class="eyebrow">PANEL PRINCIPAL</p><h1>${safe(personalName)}</h1>${businessName ? `<p class="welcome-business-name">${safe(businessName)}</p>` : ''}</div>${welcomeLogo}</section>
     ${app.platformAccess?.role ? '<div id="usage-home" class="usage-home"></div>' : ''}
     <div class="section-title home-section-title"><div><h2>Áreas de trabajo</h2><p class="muted">Elegí dónde querés trabajar.</p></div></div>
-    <section class="module-grid">${(app.platformAccess?.role ? [...modules,{id:'platform-admin',title:'Administración de plataforma',desc:'Acceso reservado al propietario y desarrollador de SIGESTEC',icon:'🔐'}] : modules).map(m => `<button class="module-card" data-module="${m.id}"><span class="module-icon">${m.icon}</span><strong>${m.title}</strong><small>${m.desc}</small><span class="card-arrow">→</span></button>`).join('')}</section>
+    <section class="module-grid">${modules.map(m => `<button class="module-card" data-module="${m.id}"><span class="module-icon">${m.icon}</span><strong>${m.title}</strong><small>${m.desc}</small><span class="card-arrow">→</span></button>`).join('')}</section>
     <p class="local-note">Espacios activos: ${app.workspaceConfig.activeTrades.map(tradeLabel).join(' · ')}. Clientes e inmuebles son compartidos; los trabajos se identifican por oficio.</p>`;
   root.querySelectorAll('[data-module]').forEach(b => b.addEventListener('click', () => navigate(b.dataset.module)));
   mountHomeUsageCard(root.querySelector('#usage-home'), () => navigate('usage-stats'));  // Cambio 172
