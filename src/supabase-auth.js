@@ -111,6 +111,18 @@ export async function getPlatformAccess() {
   if (!current?.access_token) return null;
   return authFetch('/rest/v1/rpc/get_my_platform_access', { method:'POST', body:'{}' });
 }
+// Cambio 172: contador de visitas y estadísticas de uso (SQL 007).
+// record_visit lo puede llamar cualquier equipo, con o sin cuenta; solo manda un código al azar del equipo.
+export async function recordVisitRemote(visitorId) {
+  await getAuthSession().catch(() => null);  // si hay sesión vencida, se renueva para anotar la actividad de la cuenta
+  return authFetch('/rest/v1/rpc/record_visit', { method:'POST', body:JSON.stringify({ p_visitor: visitorId }) });
+}
+// get_usage_stats solo responde a la cuenta registrada en platform_admins (la de Juan).
+export async function getUsageStats() {
+  const current = await getAuthSession();
+  if (!current?.access_token) { const e = new Error('Iniciá sesión para ver las estadísticas.'); e.code = 'AUTH_REQUIRED'; throw e; }
+  return authFetch('/rest/v1/rpc/get_usage_stats', { method:'POST', body:'{}' });
+}
 export async function listMfaFactors() {
   const body = await authFetch('/auth/v1/factors', { method:'GET' });
   return body || {all:[],totp:[],phone:[]};
