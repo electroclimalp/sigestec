@@ -72,6 +72,7 @@ srv.listen(0, async () => {
   check('con sesión, la visita viaja con la sesión (para contar personas activas)', visits.length === 3 && /^Bearer acc-/.test(last.auth), JSON.stringify(last));
   const cardText = await page.$eval('#usage-home', n => n.textContent).catch(() => '');
   check('dueño: el inicio muestra el recuadro con usuarios, activos y visitas', /1\.234/.test(cardText) && /420/.test(cardText) && /37/.test(cardText) && /5\.000/.test(cardText) && /solo vos lo ves/.test(cardText), cardText);
+  check('no aparece la vieja tarjeta «Administración de plataforma» (pedía código TOTP)', !(await page.$('[data-module="platform-admin"]')) && !/Administración de plataforma/.test(await page.textContent('main, #app, body')));
   check('el recuadro va arriba de las áreas de trabajo', await page.evaluate(() => { const c = document.querySelector('#usage-home'); const g = document.querySelector('.module-grid'); return !!(c && g && (c.compareDocumentPosition(g) & Node.DOCUMENT_POSITION_FOLLOWING)); }));
   await page.click('.usage-home-card'); await page.waitForSelector('.usage-tiles', { timeout: 8000 }).catch(() => {});
   const detail = await page.$eval('#app, main, body', n => n.innerText).catch(() => '');
