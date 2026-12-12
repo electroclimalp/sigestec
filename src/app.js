@@ -24,6 +24,7 @@ import { renderSetup, renderSettings } from './settings.js';
 import { installSyncIndicator, renderSync } from './sync-ui.js';
 import { startAutoSync } from './sync.js';
 import { renderAbout } from './about.js';
+import { countVisit, mountHomeUsageCard, renderUsageStats } from './usage-stats.js';   // Cambio 172
 
 // Cambio 118 (v0.6.11): app.js quedó con el arranque, la navegación y el inicio. Cuenta y acceso: account.js;
 // configuración: settings.js; respaldo: backup.js; apariencia: appearance.js; estado compartido: app-context.js.
@@ -99,6 +100,7 @@ async function init() {
   if (user && !identity?.value?.completed && !oauth?.error && (await restoreFromAccount({ fromLogin: true }))?.linked) identity = await get('settings', 'identity');
   app.platformAccess = user ? await getPlatformAccess().catch(()=>null) : null;
   app.currentUser = user; await updateAccountButton(identity?.value || {}, user);
+  countVisit();  // Cambio 172: anota la visita en segundo plano (sin datos personales)
   if (oauth?.error) {
     if (identity?.value?.completed) { updateBrand(identity.value); await renderProfile(oauth.error); }
     else await renderAccessGate(oauth.error);
@@ -165,6 +167,7 @@ async function navigate(id) {
   if (id === 'platform-admin') return renderPlatformAdmin();
   if (id === 'trash') return renderTrash(root, renderHome);
   if (id === 'about') return renderAbout(root, renderHome);  // Cambio 146
+  if (id === 'usage-stats') return renderUsageStats(root, renderHome);  // Cambio 172: solo la cuenta del dueño
   if (id === 'help') return renderHelp(root,renderHome,{startTour:()=>showWelcomeTour(root,null,{force:true})});
   if (id === 'instruments') return renderInstruments(root, renderHome);
   if (id === 'labor') return renderLabor(root, renderHome,{tradeId:app.workspaceConfig.currentTrade});
@@ -222,10 +225,12 @@ async function renderHome() {
   const businessName = identity.tradeName && identity.tradeName !== identity.name ? identity.tradeName : '';
   const welcomeLogo = identity.logo ? `<div class="welcome-branding"><img class="welcome-logo" src="${safe(identity.logo)}" alt="Logotipo de ${safe(businessName || personalName)}"></div>` : '';
   root.innerHTML = `<section class="welcome"><div class="welcome-copy"><p class="eyebrow">PANEL PRINCIPAL</p><h1>${safe(personalName)}</h1>${businessName ? `<p class="welcome-business-name">${safe(businessName)}</p>` : ''}</div>${welcomeLogo}</section>
+    ${app.platformAccess?.role ? '<div id="usage-home" class="usage-home"></div>' : ''}
     <div class="section-title home-section-title"><div><h2>Áreas de trabajo</h2><p class="muted">Elegí dónde querés trabajar.</p></div></div>
     <section class="module-grid">${(app.platformAccess?.role ? [...modules,{id:'platform-admin',title:'Administración de plataforma',desc:'Acceso reservado al propietario y desarrollador de SIGESTEC',icon:'🔐'}] : modules).map(m => `<button class="module-card" data-module="${m.id}"><span class="module-icon">${m.icon}</span><strong>${m.title}</strong><small>${m.desc}</small><span class="card-arrow">→</span></button>`).join('')}</section>
     <p class="local-note">Espacios activos: ${app.workspaceConfig.activeTrades.map(tradeLabel).join(' · ')}. Clientes e inmuebles son compartidos; los trabajos se identifican por oficio.</p>`;
   root.querySelectorAll('[data-module]').forEach(b => b.addEventListener('click', () => navigate(b.dataset.module)));
+  mountHomeUsageCard(root.querySelector('#usage-home'), () => navigate('usage-stats'));  // Cambio 172
   // Ayuda siempre disponible desde el panel principal y la cabecera global.
 }
 
