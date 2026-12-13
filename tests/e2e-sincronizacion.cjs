@@ -138,6 +138,13 @@ srv.listen(0, async () => {
     await sync(B);
     check('B: recibe la edición de A', (await get(B, 'clients', 'c1'))?.phone === '2944-111111');
 
+    // Cambio 176: el historial y los favoritos de la calculadora viajan entre equipos.
+    await ev(A, async () => { const m = await import('/src/calculator-core.js'); await m.saveHistory({ id: 'h-calc-1', tradeId: 'electricity', calcId: 'protection', title: 'Interruptor', summary: 'Va un interruptor de 20 A', lines: [], input: { power: '3500' }, createdAt: '2026-12-13T20:00:00.000Z', updatedAt: '2026-12-13T20:00:00.000Z' }); await m.toggleFavorite('electricity', 'pat'); });
+    await sync(A); await sync(B);
+    const hB = await ev(B, async () => (await import('/src/calculator-core.js')).listHistory('electricity'));
+    const favB = await ev(B, async () => (await import('/src/calculator-core.js')).getFavorites('electricity'));
+    check('Cambio 176 · B: recibe el historial y los favoritos de la calculadora de A', hB.length === 1 && hB[0].input?.power === '3500' && favB.join() === 'pat', JSON.stringify({ hB, favB }));
+
     // Conflicto: los dos editan el mismo cliente.
     await put(A, 'clients', { ...(await get(A, 'clients', 'c2')), firstName: 'Beto A' });
     await put(B, 'clients', { ...(await get(B, 'clients', 'c2')), firstName: 'Beto B' });
