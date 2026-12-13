@@ -1,5 +1,5 @@
-// Cambio 174 (v0.6.36): Calculadora eléctrica en Operaciones técnicas › Electricidad.
-// Cálculos sueltos, sin cliente ni trabajo y sin guardar nada: para consultas rápidas y para dar clase.
+// Cambio 174 (v0.6.36): Calculadora eléctrica. Cambio 176 (v0.6.38): pasa a ser parte de la Calculadora por oficio
+// (src/calculator.js): sin cliente ni trabajo, con historial, Compartir, PDF y modo proyector (src/calculator-core.js).
 // «Modo clase» muestra la fórmula y el paso a paso con los números (queda recordado en este equipo).
 // El motor y las fuentes normativas están en electric-calc.js.
 import {
@@ -7,45 +7,19 @@ import {
   installationById, installationDefaults, circuitTypeById, temperatureFactor, groupingFactor, chooseCable, verifyCable, calculatePat
 } from './electric-calc.js';
 
-const esc = (v = '') => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const nf = (v, d = 2) => new Intl.NumberFormat('es-AR', { minimumFractionDigits: 0, maximumFractionDigits: d }).format(Number(v) || 0);
-const CLASS_KEY = 'sigestec-calculadora-modo-clase';
-const classMode = () => { try { return localStorage.getItem(CLASS_KEY) === '1'; } catch { return false; } };
-const setClassMode = on => { try { localStorage.setItem(CLASS_KEY, on ? '1' : '0'); } catch { /* sin almacenamiento */ } };
-const opt = (value, label, sel) => `<option value="${esc(value)}"${String(value) === String(sel) ? ' selected' : ''}>${esc(label)}</option>`;
-const live = (form, fn) => { form.addEventListener('input', fn); form.addEventListener('change', fn); fn(); };
+import { esc, nf, opt, classMode, live, kpis, calcScreen } from './calculator-core.js';   // Cambio 176
+
 const values = form => Object.fromEntries(new FormData(form).entries());
-const classToggle = () => `<label class="ec-class-toggle"><input type="checkbox" id="ec-class" ${classMode() ? 'checked' : ''}> Modo clase: mostrar fórmulas y paso a paso</label>`;
-const stepsHtml = steps => `<section class="ec-steps"><h3>Paso a paso</h3><ol>${steps.map(s => `<li><b>${esc(s.title)}</b><div class="ec-formula">${esc(s.formula)}</div><div>${esc(s.values)}</div>${s.ref ? `<small class="muted">${esc(s.ref)}</small>` : ''}</li>`).join('')}</ol></section>`;
-
-function shell(root, back, { eyebrow, title, intro, body, help = '' }) {
-  root.innerHTML = `<div class="page-heading"><div><p class="eyebrow">${esc(eyebrow)}</p><h1>${esc(title)}</h1><p class="muted">${esc(intro)}</p></div><button class="secondary" id="back-ec">← Calculadora eléctrica</button></div>
-  <section class="panel">${classToggle()}<form id="ec-form" class="rf-tool ec-form" autocomplete="off" onsubmit="return false">${body}</form><div id="ec-result" class="rf-tool-result" aria-live="polite"></div></section>
-  ${help ? `<section class="panel"><h2>Cómo usarla</h2>${help}</section>` : ''}`;
-  root.querySelector('#back-ec').onclick = back;
-  return { form: root.querySelector('#ec-form'), out: root.querySelector('#ec-result'), toggle: root.querySelector('#ec-class') };
-}
-
-export function renderElectricCalculator(root, back = () => {}) {
-  root.innerHTML = `<div class="page-heading"><div><p class="eyebrow">OPERACIONES TÉCNICAS · ELECTRICIDAD</p><h1>Calculadora eléctrica</h1><p class="muted">Cálculos rápidos sin cliente ni trabajo: para una consulta en la obra o para dar clase. No se guarda nada.</p></div><button class="secondary" id="back-electric-calc">← Electricidad</button></div>
-  <section class="module-grid">
-    <button class="module-card" id="open-ec-cable"><span class="module-icon">⌀</span><strong>Caída de tensión y sección de cable</strong><small>Elegí la forma de instalación y te dice qué cable va, o probá una sección y te da la caída. AEA 90364-7-770.</small></button>
-    <button class="module-card" id="open-ec-pat"><span class="module-icon">⏚</span><strong>Puesta a tierra con jabalinas</strong><small>Resistencia según el suelo, el largo, el diámetro, la cantidad y la separación. O al revés: cuántas jabalinas hacen falta.</small></button>
-  </section>
-  <section class="panel">${classToggle()}<p class="muted">Con el modo clase prendido, cada cálculo muestra la fórmula, los valores y la cláusula de la norma de donde sale cada dato.</p></section>`;
-  const self = () => renderElectricCalculator(root, back);
-  root.querySelector('#back-electric-calc').onclick = back;
-  root.querySelector('#ec-class').onchange = e => setClassMode(e.target.checked);
-  root.querySelector('#open-ec-cable').onclick = () => renderCableCalculator(root, self);
-  root.querySelector('#open-ec-pat').onclick = () => renderPatCalculator(root, self);
-}
+// Cambio 176: cada cálculo es una pantalla de la Calculadora de Electricidad (historial, Compartir, PDF, proyector).
+// ctx: { prefill, historyId, historyCreatedAt } cuando se abre desde el historial.
+const screen = (root, back, ctx, calcId, o) => calcScreen(root, back, { tradeId: 'electricity', tradeLabel: 'ELECTRICIDAD', calcId, ...o, ...(ctx || {}) });
 
 /* ─────────────── Caída de tensión y sección ─────────────── */
 
-export function renderCableCalculator(root, back = () => {}) {
+export function renderCableCalculator(root, back = () => {}, ctx = null) {
   const firstInst = INSTALLATIONS[0], def = installationDefaults(firstInst.id);
-  const { form, out, toggle } = shell(root, back, {
-    eyebrow: 'CALCULADORA ELÉCTRICA', title: 'Caída de tensión y sección de cable',
+  const { form, out, toggle, report } = screen(root, back, ctx, 'cable', {
+    title: 'Caída de tensión y sección de cable',
     intro: 'Elegí cómo va el cable y la calculadora carga sola la temperatura de referencia, el agrupamiento y el tipo de conductor. Solo los tocás si tu caso es distinto.',
     body: `<div class="ec-mode" role="radiogroup" aria-label="Qué querés calcular">
         <label><input type="radio" name="mode" value="choose" checked> Elegir cable</label>
@@ -79,8 +53,8 @@ export function renderCableCalculator(root, back = () => {}) {
       <p><b>Verificar un cable:</b> elegís la sección y te dice cuánto cae, con qué tensión llega y hasta qué largo te da con ese cable.</p>
       <p>El largo es el del recorrido, solo ida: la fórmula ya cuenta la vuelta. Las corrientes admisibles son las de las Tablas 770.16.I, III y IV (cobre, aislación PVC o termoplástica). Para secciones o formas de instalación que esas tablas no cubren, la AEA manda a la 90364-5-52.</p>`
   });
-  toggle.onchange = e => { setClassMode(e.target.checked); draw(); };
-  let lastInst = firstInst.id, lastType = 'tug', lastSystem = 'mono';
+  toggle.onchange = () => draw();
+  let lastInst = form.elements.installation.value, lastType = form.elements.circuitType.value, lastSystem = form.elements.system.value;
   function syncFields() {
     const v = values(form), inst = installationById(v.installation), d = installationDefaults(inst.id), ct = circuitTypeById(v.circuitType);
     if (v.installation !== lastInst) { form.elements.ambient.value = d.ambient; form.elements.conductor.value = d.conductor; form.elements.tempFactor.value = ''; form.elements.groupFactor.value = ''; form.elements.circuits.max = d.maxCircuits; lastInst = v.installation; }
@@ -101,13 +75,12 @@ export function renderCableCalculator(root, back = () => {}) {
     syncFields();
     const v = values(form); v.twoThirds = !!form.elements.twoThirds.checked;
     const r = v.mode === 'verify' ? verifyCable(v) : chooseCable(v);
-    if (r.error) { out.innerHTML = `<p class="rf-verdict rf-none">${esc(r.error)}</p>`; return; }
-    out.innerHTML = (r.mode === 'verify' ? verifyHtml(r) : chooseHtml(r)) + (classMode() ? stepsHtml(r.steps) : '');
+    if (r.error) { out.innerHTML = `<p class="rf-verdict rf-none">${esc(r.error)}</p>`; report(); return; }
+    out.innerHTML = r.mode === 'verify' ? verifyHtml(r) : chooseHtml(r); report(r.steps);
   }
   live(form, draw);
 }
 
-function kpis(items) { return `<div class="dpms-kpis ec-kpis">${items.map(([l, v, s]) => `<div><span>${esc(l)}</span><strong>${v}</strong>${s ? `<small>${esc(s)}</small>` : ''}</div>`).join('')}</div>`; }
 function chooseHtml(r) {
   const b = r.b, c = r.chosen;
   const head = c
@@ -146,9 +119,9 @@ function sectionTable(r) {
 
 /* ─────────────── Puesta a tierra ─────────────── */
 
-export function renderPatCalculator(root, back = () => {}) {
-  const { form, out, toggle } = shell(root, back, {
-    eyebrow: 'CALCULADORA ELÉCTRICA', title: 'Puesta a tierra con jabalinas',
+export function renderPatCalculator(root, back = () => {}, ctx = null) {
+  const { form, out, toggle, report } = screen(root, back, ctx, 'pat', {
+    title: 'Puesta a tierra con jabalinas',
     intro: 'Calculá cuánto da una toma de tierra con una o varias jabalinas, o cuántas hacen falta para llegar a un valor.',
     body: `<div class="ec-mode" role="radiogroup" aria-label="Qué querés calcular">
         <label><input type="radio" name="mode" value="resistance" checked> ¿Cuánto da?</label>
@@ -175,7 +148,7 @@ export function renderPatCalculator(root, back = () => {}) {
       <p>Varias jabalinas juntas no rinden como resistencias en paralelo: cada una levanta el potencial del suelo alrededor de las otras. Por eso el cálculo tiene en cuenta la separación y muestra el aprovechamiento. Separadas al menos un largo, y mejor dos, rinden mucho más.</p>
       <p>El valor real cambia con la humedad y la época del año: después de clavar, se mide.</p>`
   });
-  toggle.onchange = e => { setClassMode(e.target.checked); draw(); };
+  toggle.onchange = () => draw();
   function draw() {
     const v = values(form);
     form.querySelectorAll('[data-soil]').forEach(el => { el.hidden = el.dataset.soil !== v.soil; });
@@ -185,8 +158,8 @@ export function renderPatCalculator(root, back = () => {}) {
     form.querySelectorAll('[data-target]').forEach(el => { el.hidden = el.dataset.target !== v.target; });
     v.diameter = v.rodType === 'other' ? v.rodOther : v.rodType;
     const r = calculatePat(v);
-    if (r.error) { out.innerHTML = `<p class="rf-verdict rf-none">${esc(r.error)}</p>`; return; }
-    out.innerHTML = patHtml(r, v.mode) + (classMode() ? stepsHtml(r.steps) : '');
+    if (r.error) { out.innerHTML = `<p class="rf-verdict rf-none">${esc(r.error)}</p>`; report(); return; }
+    out.innerHTML = patHtml(r, v.mode); report(r.steps);
   }
   live(form, draw);
 }

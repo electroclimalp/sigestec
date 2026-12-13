@@ -1,0 +1,58 @@
+/* Cambio 176 (v0.6.38): Calculadora por oficio. Botón en la barra, índice, favoritos, historial, Compartir y modo proyector. */
+
+/* Botón de la barra superior: al lado del selector de oficio (la calculadora sigue al oficio). */
+.topbar .calc-shortcut{display:inline-flex;align-items:center;justify-content:center;background:#ffffff24;border:1px solid #ffffff45}
+.topbar .calc-shortcut:hover{background:#ffffff38}
+@media (max-width:760px){
+  .topbar .top-actions>.workspace-control{grid-column:1 / -2!important;grid-row:2!important}
+  .topbar .top-actions>#calc-shortcut{grid-column:-2 / -1!important;grid-row:2!important;width:42px;min-width:42px;height:42px;min-height:42px;margin:0;justify-self:end;align-self:end}
+}
+@media (max-width:340px){ .topbar .top-actions>#calc-shortcut{width:38px;min-width:38px;height:38px;min-height:38px} }
+
+/* Tarjeta destacada del Panel principal. */
+.module-card.calc-home-card{border-color:var(--primary,#168b8b);box-shadow:inset 0 0 0 1px var(--primary,#168b8b)}
+.module-card.calc-home-card .module-icon{background:var(--primary,#168b8b);color:#fff}
+
+/* Índice */
+.calc-toolbar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:.6rem}
+.calc-toolbar .ec-class-toggle{margin:0}
+.calc-projector-btn{white-space:nowrap}
+.calc-search{margin:.9rem 0 0;max-width:460px}
+.calc-group{margin:1.4rem 0 0}
+.calc-group h2{font-size:17px;margin:0 0 .7rem;letter-spacing:-.3px}
+.calc-group[hidden],.calc-card[hidden],.calc-no-match[hidden]{display:none!important}
+.calc-card{position:relative;display:flex}
+.calc-card>.module-card{flex:1;min-height:128px;padding-right:46px}
+.calc-star{position:absolute;top:10px;right:10px;width:36px;height:36px;min-height:36px;border:0;border-radius:50%;background:transparent;color:#b5c2cf;font-size:20px;line-height:1;cursor:pointer;padding:0}
+.calc-star:hover{background:#00000008}
+.calc-star.on{color:#e0a100}
+.calc-history{margin-top:1.6rem}
+.calc-history-row .client-info small{white-space:normal}
+.ec-span2{grid-column:span 2}
+@media (max-width:430px){ .ec-span2{grid-column:auto} }
+
+/* Acciones del resultado */
+.calc-actions{display:flex;flex-wrap:wrap;align-items:center;gap:.6rem;margin-top:1rem;padding-top:.8rem;border-top:1px solid var(--line,#dce3eb)}
+.calc-actions[hidden],.calc-share-panel[hidden]{display:none}
+.calc-saved{font-size:12px;margin:0}
+.calc-share-panel{display:flex;flex-wrap:wrap;align-items:center;gap:.6rem;margin-top:.7rem}
+.calc-share-panel a{padding:9px 14px;border-radius:10px;background:#1769aa;color:#fff;text-decoration:none;font-weight:700;font-size:13px}
+.calc-share-panel a.calc-share-wa{background:#168b5a}
+.calc-share-text{flex-basis:100%;white-space:pre-wrap;font:12px/1.5 ui-monospace,Consolas,monospace;background:var(--surface-soft,#f3f7fa);border-radius:10px;padding:.7rem .9rem;margin:0;max-height:220px;overflow:auto}
+.cd-row{align-items:end}
+.cd-del{align-self:end;margin-bottom:13px;width:44px}
+
+/* Modo proyector: letra grande y alto contraste. Afecta solo a la calculadora. */
+body.calc-projector .calc-screen{font-size:1.28rem}
+body.calc-projector .calc-screen .page-heading h1{font-size:2.6rem}
+body.calc-projector .calc-screen .muted,body.calc-projector .calc-screen .module-card small{font-size:1.05rem;color:#22364d}
+body.calc-projector .calc-screen label{font-size:1rem;color:#0d1b2a}
+body.calc-projector .calc-screen input,body.calc-projector .calc-screen select{font-size:1.35rem;padding:14px;border:2px solid #475569}
+body.calc-projector .calc-screen .rf-verdict{font-size:1.55rem;line-height:1.4}
+body.calc-projector .calc-screen .ec-kpis strong{font-size:2rem}
+body.calc-projector .calc-screen .ec-kpis span,body.calc-projector .calc-screen .ec-kpis small{font-size:1rem}
+body.calc-projector .calc-screen .ec-formula{font-size:1.7rem}
+body.calc-projector .calc-screen .ec-steps{font-size:1.25rem}
+body.calc-projector .calc-screen .rf-table{font-size:1.1rem}
+body.calc-projector .calc-screen .module-card strong{font-size:1.25rem}
+body.calc-projector .calc-screen .panel{border:2px solid #94a3b8}

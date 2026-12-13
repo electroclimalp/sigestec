@@ -1,4 +1,4 @@
-// E2E Cambio 174 (v0.6.36): Calculadora eléctrica en Electricidad › Operaciones técnicas, sin cliente ni trabajo.
+// E2E Cambio 174 (v0.6.36): Calculadora eléctrica, sin cliente ni trabajo. Cambio 176: ahora se abre en la Calculadora por oficio.
 // Comprueba: tarjeta en Electricidad; caída de tensión en «Elegir cable» y «Verificar un cable»; la forma de instalación
 // carga sola temperatura y conductor; modo clase con paso a paso (recordado); jabalinas: resistencia, cantidad necesaria,
 // Wenner; Atrás vuelve; PC y celular sin desborde ni errores.
@@ -23,9 +23,9 @@ srv.listen(0, async () => {
     await page.evaluate(async () => { const { app } = await import('/src/app-context.js'); await app.saveWorkspaceConfig({ ...app.workspaceConfig, currentTrade: 'electricity' }); await app.navigate('field'); });
     await page.waitForSelector('#open-electric-calc'); check(`${tag} Electricidad muestra la Calculadora eléctrica junto a DPMS, mediciones y unifilar`, !!(await page.$('#open-dpms')) && !!(await page.$('#open-unifilar')));
     if (shots && vp.name === 'pc') await page.screenshot({ path: path.join(shots, 'electricidad-con-calculadora.png') });
-    await page.click('#open-electric-calc'); await page.waitForSelector('#open-ec-cable');
+    await page.click('#open-electric-calc'); await page.waitForSelector('[data-calc=cable]');
     // Caída de tensión: elegir cable
-    await page.click('#open-ec-cable'); await page.waitForSelector('#ec-form');
+    await page.click('[data-calc=cable]'); await page.waitForSelector('#ec-form');
     await page.fill('[name=power]', '3000'); await page.fill('[name=cosphi]', '0.9'); await page.fill('[name=length]', '40');
     let out = await text('#ec-result');
     check(`${tag} TUG 3000 W a 40 m embutido → 4 mm² por caída, ITM 16 A`, /Va cable de 4 mm²/.test(out) && /caída de tensión/.test(out) && /16 A/.test(out), out);
@@ -46,10 +46,10 @@ srv.listen(0, async () => {
     check(`${tag} verificar 2,5 mm² a 40 m: pasa el 3 % y avisa`, /pasa el 3 %/.test(out) && /Largo máximo/.test(out), out);
     if (shots) await page.screenshot({ path: path.join(shots, `caida-verificar-${vp.name}.png`), fullPage: true });
     check(`${tag} sin desborde horizontal (cable)`, (await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)) <= 0);
-    await page.click('[data-nav-back]'); await page.waitForSelector('#open-ec-pat');
+    await page.click('[data-nav-back]'); await page.waitForSelector('[data-calc=pat]');
     check(`${tag} modo clase queda recordado`, await page.isChecked('#ec-class'));
     // Jabalinas
-    await page.click('#open-ec-pat'); await page.waitForSelector('#ec-form');
+    await page.click('[data-calc=pat]'); await page.waitForSelector('#ec-form');
     out = await text('#ec-result');
     check(`${tag} 1 jabalina 14,6 × 1,5 m en suelo árido ≈ 303 Ω, no llega a 100 Ω, 10 R = 3,2 m`, /303,1 Ω/.test(out) && /no alcanza 100 Ω/.test(out) && /3,2 m/.test(out), out);
     await page.check('[name=mode][value=count]'); await page.fill('[name=length]', '2'); await page.fill('[name=spacing]', '4'); await page.selectOption('[name=target]', '40');
@@ -60,8 +60,8 @@ srv.listen(0, async () => {
     await page.selectOption('[name=soil]', 'medida'); await page.fill('[name=wennerA]', '3'); await page.fill('[name=wennerR]', '10');
     check(`${tag} Wenner: ρ = 2π·a·R = 188,5 Ω·m`, /188,5 Ω·m/.test(await text('#ec-result')));
     check(`${tag} sin desborde horizontal (PAT)`, (await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)) <= 0);
-    await page.click('[data-nav-back]'); await page.waitForSelector('#open-ec-cable'); await page.click('[data-nav-back]'); await page.waitForSelector('#open-electric-calc');
-    check(`${tag} Atrás vuelve a Electricidad`, true);
+    await page.click('[data-nav-back]'); await page.waitForSelector('[data-calc=cable]'); await page.click('[data-nav-back]'); await page.waitForSelector('.welcome');
+    check(`${tag} Atrás vuelve al índice de la calculadora y de ahí al inicio`, true);
     check(`${tag} sin errores en la consola`, errors.length === 0, errors.join(' | '));
     await ctx.close();
   }

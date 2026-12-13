@@ -9,13 +9,14 @@ import { comparableBlobs, isWholeRef } from './sync-blobs.js';
 export const SYNC_STORES = Object.freeze([
   'clients','properties','jobs','dpms_calculations','measurements','instruments',
   'labor_regions','labor_custom_items','materials','material_lists','labor_quotes','srt_protocols',
-  'unifilar_configs','document_archives','trash','refrigeration_records','gas_records','construction_records','plumbing_records'
+  'unifilar_configs','document_archives','trash','refrigeration_records','gas_records','construction_records','plumbing_records','calc_history'
 ]);
 const SYNC_STORE_SET = new Set(SYNC_STORES);
 export const SETTINGS_SYNC_PREFIXES = Object.freeze(['voltage-drop:']);
 // Cambio 123: perfil (datos del profesional y logotipo) y oficios activos. La apariencia y el oficio elegido en
 // este momento (currentTrade) siguen siendo preferencias de cada equipo.
-export const SETTINGS_SYNC_KEYS = Object.freeze(['identity', 'workspaces']);
+// Cambio 176: favoritos de la Calculadora por oficio.
+export const SETTINGS_SYNC_KEYS = Object.freeze(['identity', 'workspaces', 'calc-favorites']);
 // Hasta el Cambio 124 un logotipo de más de 700 KB no viajaba. Desde el 125 viaja como archivo aparte;
 // el valor queda solo para reconocer lo que todavía suban equipos con versiones anteriores (logoNotSynced).
 export const MAX_SYNC_LOGO_CHARS = 700000;
@@ -115,7 +116,7 @@ export const metaKey = (workspaceId, entityType, entityId) => `m|${workspaceId}|
 export const metaRange = workspaceId => [`m|${workspaceId}|`, `m|${workspaceId}|￿`];
 
 // Nombre legible para la pantalla de conflictos.
-const STORE_LABELS = { refrigeration_records:'Registro de refrigeración', gas_records:'Registro de gas', construction_records:'Registro de construcción', plumbing_records:'Registro de plomería', clients:'Cliente', properties:'Inmueble', jobs:'Trabajo', dpms_calculations:'Cálculo DPMS', measurements:'Medición', instruments:'Instrumento', labor_regions:'Región de precios', labor_custom_items:'Ítem de mano de obra', materials:'Material', material_lists:'Listado de materiales', labor_quotes:'Presupuesto', srt_protocols:'Protocolo SRT', unifilar_configs:'Esquema unifilar', document_archives:'Documento emitido', trash:'Elemento de la papelera', settings:'Dimensionamiento TP–TS' };
+const STORE_LABELS = { calc_history:'Cálculo del historial de la calculadora', refrigeration_records:'Registro de refrigeración', gas_records:'Registro de gas', construction_records:'Registro de construcción', plumbing_records:'Registro de plomería', clients:'Cliente', properties:'Inmueble', jobs:'Trabajo', dpms_calculations:'Cálculo DPMS', measurements:'Medición', instruments:'Instrumento', labor_regions:'Región de precios', labor_custom_items:'Ítem de mano de obra', materials:'Material', material_lists:'Listado de materiales', labor_quotes:'Presupuesto', srt_protocols:'Protocolo SRT', unifilar_configs:'Esquema unifilar', document_archives:'Documento emitido', trash:'Elemento de la papelera', settings:'Dimensionamiento TP–TS' };
 export function entityLabel(entityType, value) {
   if (entityType === 'settings' && value?.key === 'identity') return { kind: 'Mi perfil', name: value.value?.tradeName || value.value?.name || 'Datos del profesional' };
   if (entityType === 'settings' && value?.key === 'workspaces') return { kind: 'Oficios activos', name: (value.value?.activeTrades || []).join(', ') };
