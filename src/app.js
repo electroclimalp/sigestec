@@ -11,6 +11,7 @@ import { renderRefrigerationRoot } from './refrigeration.js';
 import { renderGasRoot } from './gas.js';   // Cambio 147
 import { renderConstructionRoot } from './construction.js';   // Cambio 154
 import { renderPlumbingRoot } from './plumbing.js';   // Cambio 162
+import { renderElectricCalculator } from './electric-calculator.js';   // Cambio 174
 import { renderTrash } from './trash-ui.js';
 import { DEFAULT_SUPABASE_CONFIG } from './supabase-connection.js';
 import { getCurrentUser, getPlatformAccess, completeOAuthRedirect, cleanOAuthParams } from './supabase-auth.js';
@@ -179,10 +180,11 @@ async function navigate(id) {
   root.querySelector('#back-home').onclick = renderHome;
 }
 function renderElectricityRoot() {
-  root.innerHTML = `<div class="page-heading"><div><p class="eyebrow">OPERACIONES TÉCNICAS</p><h1>Electricidad</h1><p class="muted">Herramientas para el análisis y la verificación de instalaciones.</p></div></div><section class="module-grid"><button class="module-card" id="open-dpms"><span class="module-icon">∑</span><strong>Cálculos eléctricos</strong><small>DPMS y dimensionamiento.</small></button><button class="module-card" id="open-measurements"><span class="module-icon">▧</span><strong>Mediciones e inspecciones</strong><small>PAT, diferenciales, aislación, continuidad, tensión y verificaciones.</small></button><button class="module-card" id="open-unifilar"><span class="module-icon">⌁</span><strong>Esquemas unifilares</strong><small>Configuración, validación y generación de esquemas desde DPMS.</small></button></section>`;
+  root.innerHTML = `<div class="page-heading"><div><p class="eyebrow">OPERACIONES TÉCNICAS</p><h1>Electricidad</h1><p class="muted">Herramientas para el análisis y la verificación de instalaciones.</p></div></div><section class="module-grid"><button class="module-card" id="open-dpms"><span class="module-icon">∑</span><strong>Cálculos eléctricos</strong><small>DPMS y dimensionamiento.</small></button><button class="module-card" id="open-measurements"><span class="module-icon">▧</span><strong>Mediciones e inspecciones</strong><small>PAT, diferenciales, aislación, continuidad, tensión y verificaciones.</small></button><button class="module-card" id="open-unifilar"><span class="module-icon">⌁</span><strong>Esquemas unifilares</strong><small>Configuración, validación y generación de esquemas desde DPMS.</small></button><button class="module-card" id="open-electric-calc"><span class="module-icon">⌀</span><strong>Calculadora eléctrica</strong><small>Caída de tensión, sección de cable y jabalinas, sin cliente. Con modo clase.</small></button></section>`;
   root.querySelector('#open-dpms').onclick=()=>renderJobs(root,()=>navigate('electricity'));
   root.querySelector('#open-measurements').onclick=()=>renderMeasurementsHub(root,()=>navigate('electricity'),()=>navigate('electricity'));
   root.querySelector('#open-unifilar').onclick=()=>renderUnifilar(root,()=>navigate('electricity'));
+  root.querySelector('#open-electric-calc').onclick=()=>renderElectricCalculator(root,()=>navigate('electricity'));
 }
 
 function currentArea() {
