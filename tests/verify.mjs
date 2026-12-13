@@ -36,13 +36,13 @@ for (const [size, file] of [[192, 'icons/icon-192.png'], [512, 'icons/icon-512.p
 }
 
 const index = read('index.html');
-assert.match(index, /v0\.6\.37/);
+assert.match(index, /v0\.6\.38/);
 assert.doesNotMatch(index, /id="business-logo"/, 'El logo de empresa no debe duplicarse en la cabecera SIGESTEC.');
 assert.match(index, /rel="manifest" href="manifest\.webmanifest"/);
 assert.match(index, /icons\/icon-192\.png/);
 
 const sw = read('sw.js');
-assert.match(sw, /sigestec-shell-v158/);
+assert.match(sw, /sigestec-shell-v159/);
 for (const file of ['index.html', 'styles.css', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'src/app.js', 'src/sync.js', 'src/supabase-connection.js', 'src/unifilar.js', 'src/unifilar-engine.js', 'src/help.js', 'src/workspaces.js', 'src/db.js', 'src/clients.js', 'src/properties.js', 'src/jobs.js', 'src/dpms.js', 'src/srt.js', 'src/instruments.js', 'src/labor.js']) {
   assert.ok((sw.includes(`'./${file}'`) || sw.includes(`'./${file}?v=`)), `El Service Worker no precarga ${file}`);
 }
@@ -67,7 +67,7 @@ assert.match(db, /\.put\(value\)/, 'La persistencia debe guardar el valor sin no
 assert.doesNotMatch(db, /Math\.round\s*\(/, 'No debe existir redondeo global en la capa de persistencia.');
 assert.doesNotMatch(db, /openCursor\s*\(/, 'No debe reescribirse toda la base al abrirla.');
 assert.deepEqual(normalizeStoredValue({ powerFactor: 0.95, section: 0.75, voltage: 230.45 }), { powerFactor: 0.95, section: 0.75, voltage: 230.45 });
-assert.match(db, /const DB_VERSION = 18;/, 'La versión del esquema sube de forma aditiva (v14 agrega la papelera).');
+assert.match(db, /const DB_VERSION = 19;/, 'La versión del esquema sube de forma aditiva (v14 agrega la papelera).');
 for (const store of ['sync_state','sync_devices','sync_outbox','sync_conflicts']) assert.ok(db.includes(`contains('${store}')`), `Falta el almacén ${store}`);
 assert.match(read('src/sync.js'), /getOrCreateDevice/);
 assert.match(read('src/supabase-connection.js'), /auth\/v1\/health/);
@@ -225,7 +225,7 @@ assert.match(quoteBody, /Los valores de mano de obra son orientativos y pueden v
 assert.match(quoteBody, /documentBrandMarkup\(documentSnapshot\)/, 'El presupuesto debe mostrar una única marca sin subtítulo redundante.');
 assert.doesNotMatch(jobsDocs, /DOCUMENTACIÓN TÉCNICA · ELECTRICIDAD/, 'El paquete técnico no debe duplicar el título de documentación técnica en la cabecera.');
 assert.doesNotMatch(jobsDocs, /record-reference|Registro \$\{esc\((?:e|r)\.id\)\}/, 'Los PDF no deben exponer UUID internos como registros.');
-assert.match(read('sw.js'), /sigestec-shell-v158/);
+assert.match(read('sw.js'), /sigestec-shell-v159/);
 
 // Cambio 96: configuración común de papel, orientación y márgenes en todas las salidas PDF.
 const printEngine=read('src/document-engine.js');
@@ -252,7 +252,7 @@ assert.match(jobsDocs,/propertyMap\.get\(r\.propertyId\|\|job\.propertyId\)/,'La
 assert.match(jobsDocs,/showMeasurementDetail\(root,jobMap\.get\(record\.jobId\)\|\|null/,'Los ensayos sin trabajo deben poder abrirse desde el historial.');
 assert.match(read('src/clients.js'),/allMeasurements\.filter\(x => x\.clientId === id \|\| propertyIds\.has\(x\.propertyId\) \|\| jobIds\.has\(x\.jobId\)\)/,'La ficha del cliente debe contar mediciones vinculadas directamente.');
 assert.match(read('src/properties.js'),/allMeasurements\.filter\(x => x\.propertyId === id \|\| jobIds\.has\(x\.jobId\)\)/,'La ficha del inmueble debe contar mediciones vinculadas directamente.');
-assert.match(db,/const DB_VERSION = 18;/,'La versión actual incorpora almacenes locales de sincronización.');
+assert.match(db,/const DB_VERSION = 19;/,'La versión actual incorpora almacenes locales de sincronización.');
 
 // Cambio 98: exportación integral por expediente, cliente e inmueble, con identidad profesional arriba y firma libre abajo.
 assert.match(jobsDocs,/exportRelatedDocuments\(\{jobId:job\.id\}\)/,'La carpeta de trabajo debe permitir exportar toda su documentación.');
@@ -288,7 +288,7 @@ assert.match(unifilar,/export function validateUnifilar/);
 assert.match(unifilar,/unifilar_configs/);
 assert.match(unifilar,/disabled=!result.valid/);
 assert.match(change89App,/open-unifilar/);
-assert.match(db,/const DB_VERSION = 18;/);
+assert.match(db,/const DB_VERSION = 19;/);
 
 const invalidUnifilar = validateUnifilar({}, { result: { circuitDetails: [] } });
 assert.equal(invalidUnifilar.valid, false, 'No debe habilitarse un esquema sin datos complementarios.');
@@ -311,7 +311,7 @@ assert.match(change89App, /validateBackupStructure/);
 assert.match(change89App, /previo-restauracion/);
 assert.match(change89App, /checkDataIntegrity/);
 assert.match(change89App, /formatVersion===1/);
-assert.match(index, /application-version\" content=\"0\.6\.37/);
+assert.match(index, /application-version\" content=\"0\.6\.38/);
 console.log('OK: respaldo SHA-256, validación previa, compatibilidad v1 y revisión de integridad.');
 
 const hardening = read('supabase/migrations/20261201000200_sigestec_rls_hardening.sql');
@@ -386,7 +386,7 @@ for (const name of ['readAutosave', 'writeAutosave', 'clearAutosave', 'createAut
 assert.ok(read('sw.js').includes("'./src/form-autosave.js'"), 'El Service Worker debe precargar form-autosave.js.');
 for (const [file, module] of [['src/jobs.js', 'measurement'], ['src/srt.js', 'srt'], ['src/labor.js', 'quote'], ['src/labor.js', 'material-list']]) assert.match(read(file), new RegExp(`autosaveKeyFor\\('${module}'`), `${file}: falta la copia de respaldo de ${module}.`);
 assert.doesNotMatch(read('src/db.js'), /form-autosave/, 'La copia de respaldo usa settings: sin almacenes nuevos.');
-assert.match(read('src/db.js'), /DB_VERSION = 1[5678]/, 'Sin migración en ese Cambio (Cambio 133 pasa a 15 con un almacén nuevo).');
+assert.match(read('src/db.js'), /DB_VERSION = 1[56789]/, 'Sin migración en ese Cambio (Cambio 133 pasa a 15 con un almacén nuevo).');
 console.log('OK: copia de respaldo automática en mediciones, SRT, presupuestos y listados.');
 
 // Cambio 110 (v0.6.3): TSG, 2.º TS y subtableros + prueba de TS trifásico con transferencia tetrapolar
@@ -396,7 +396,7 @@ for (const fn of ['resolveBoards', 'validateBoards', 'boardOfRcd', 'boardOfCircu
 assert.ok(read('sw.js').includes("'./src/unifilar-boards.js'"), 'El Service Worker debe precargar unifilar-boards.js.');
 assert.match(read('src/unifilar.js'), /Agregar TSG/, 'El editor del unifilar debe ofrecer agregar un TSG.');
 assert.doesNotMatch(ub, /\bcumple\b/i, 'Nunca declarar cumplimiento.');
-assert.match(read('src/db.js'), /DB_VERSION = 1[5678]/, 'Sin migración en ese Cambio (Cambio 133 pasa a 15 con un almacén nuevo).');
+assert.match(read('src/db.js'), /DB_VERSION = 1[56789]/, 'Sin migración en ese Cambio (Cambio 133 pasa a 15 con un almacén nuevo).');
 console.log('OK: TSG, 2.º TS y subtableros (v0.6.3).');
 
 // Cambio 114: el rol de plataforma debe depender de autorización SQL y MFA AAL2.
@@ -483,7 +483,7 @@ console.log('OK: acceso permanente, login/alta/recuperación, cierre de sesión 
 
 // Cambio 123 (v0.6.17): perfil y oficios activos sincronizados; numeración de presupuestos entre equipos.
 { const ent = read('src/sync-entities.js'), pricing = read('src/labor-pricing.js'), labor = read('src/labor.js');
-  assert.match(ent, /SETTINGS_SYNC_KEYS = Object\.freeze\(\['identity', 'workspaces'\]\)/);
+  assert.match(ent, /SETTINGS_SYNC_KEYS = Object\.freeze\(\['identity', 'workspaces'(?:, 'calc-favorites')?\]\)/);
   assert.match(ent, /MAX_SYNC_LOGO_CHARS/); assert.match(ent, /export function mergeIncoming/); assert.match(ent, /export function outgoingPayload/);
   assert.match(pricing, /export function duplicateQuoteNumbers/); assert.match(pricing, /export async function renumberQuote/); assert.match(pricing, /refreshFromOtherDevices\(\)/);
   assert.match(labor, /data-renumber/);
@@ -931,3 +931,17 @@ console.log('OK: almacenamiento persistente y sincronización automática (Cambi
 // Cambio 174 (v0.6.36): calculadora eléctrica (motor y pruebas en tests/electric-calc.test.mjs).
 await import('./electric-calc.test.mjs');
 assert.match(read('src/app.js'), /open-electric-calc/);
+
+// Cambios 176 y 177 (v0.6.38): calculadora por oficio (motor y conversor en tests/calculator-oficio.test.mjs).
+await import('./calculator-oficio.test.mjs');
+{
+  const { entityFor, SETTINGS_SYNC_KEYS } = await import('../src/sync-entities.js');
+  assert.deepEqual(entityFor('calc_history', 'h1', { id: 'h1' }), { entityType: 'calc_history', entityId: 'h1' }, 'El historial de la calculadora viaja con la sincronización.');
+  assert.ok(SETTINGS_SYNC_KEYS.includes('calc-favorites'), 'Los favoritos de la calculadora viajan con la sincronización.');
+  assert.match(read('src/db.js'), /createObjectStore\('calc_history'/);
+  assert.match(read('index.html'), /id="calc-shortcut"/);
+  assert.match(read('src/app.js'), /if \(id === 'calculator'\) return renderCalculator/);
+  assert.match(read('manifest.webmanifest'), /\?abrir=calculadora/);
+  for (const f of ['src/calculator.js', 'src/calculator-core.js', 'src/calculator-units.js', 'src/electric-calc-extra.js', 'src/electric-calculator-extra.js', 'css/17-calculadora-oficio.css']) assert.ok(read('sw.js').includes(`'./${f}'`), `El Service Worker no precarga ${f}`);
+  console.log('OK: calculadora por oficio (Cambios 176 y 177).');
+}

@@ -11,7 +11,7 @@ import { renderRefrigerationRoot } from './refrigeration.js';
 import { renderGasRoot } from './gas.js';   // Cambio 147
 import { renderConstructionRoot } from './construction.js';   // Cambio 154
 import { renderPlumbingRoot } from './plumbing.js';   // Cambio 162
-import { renderElectricCalculator } from './electric-calculator.js';   // Cambio 174
+import { renderCalculator } from './calculator.js';   // Cambio 176: calculadora por oficio (reemplaza la entrada del Cambio 174)
 import { renderTrash } from './trash-ui.js';
 import { DEFAULT_SUPABASE_CONFIG } from './supabase-connection.js';
 import { getCurrentUser, getPlatformAccess, completeOAuthRedirect, cleanOAuthParams } from './supabase-auth.js';
@@ -63,6 +63,7 @@ async function init() {
   document.querySelector('#account-shortcut').onclick = () => navigate('account');
   document.querySelector('#settings-shortcut').onclick = () => navigate('settings');
   document.querySelector('#help-shortcut').onclick = () => navigate('help');
+  document.querySelector('#calc-shortcut')?.addEventListener('click', () => navigate('calculator'));   // Cambio 176
   // Cambio 146: enlace «Acerca de» del pie; desde la pantalla de acceso vuelve a ella.
   document.querySelector('#footer-about')?.addEventListener('click', () => root.querySelector('.access-gate') ? renderAbout(root, () => renderAccessGate()) : navigate('about'));
   // Cambio 143: pedir al navegador que NO borre los datos de SIGESTEC cuando le falta espacio en el disco.
@@ -86,7 +87,8 @@ async function init() {
   document.querySelector('#workspace-switcher')?.addEventListener('change', async e=>{
     await saveWorkspaceConfig({...app.workspaceConfig,currentTrade:e.target.value});
     const area=currentArea();
-    if(area==='electricity' || area==='field') await navigate('field');
+    if(area==='calculator') await navigate('calculator');   // Cambio 176: la calculadora sigue al oficio
+    else if(area==='electricity' || area==='field') await navigate('field');
     else if(area==='papers' && root.querySelector('h1')?.textContent?.trim()==='Presupuestos') await renderLabor(root,renderHome,{tradeId:app.workspaceConfig.currentTrade});
     else if(area==='papers' && /^Documentación ·/.test(root.querySelector('h1')?.textContent?.trim()||'')) await renderDocumentsHub(root,renderHome,(jobId)=>{const jobsReturn=()=>renderDocumentsHub(root,renderHome,()=>{});import('./jobs.js').then(m=>m.openJob(root,jobId,jobsReturn,renderHome));});
     else if(area==='instruments') await navigate('instruments');  // Cambio 131: los instrumentos cambian con el oficio
@@ -108,6 +110,9 @@ async function init() {
   }
   else if (!identity?.value?.completed && !accessMode?.value && !user) await renderAccessGate();
   else if (!identity?.value?.completed) { await renderSetup(); }
+  else if (new URLSearchParams(location.search).get('abrir') === 'calculadora') {   // Cambio 176: acceso directo del ícono de la app
+    updateBrand(identity.value); history.replaceState(null, '', location.pathname + location.hash); await navigate('calculator');
+  }
   else { updateBrand(identity.value); await renderHome(); await showWelcomeTour(root); }
   startAutoSync();
   if (user) linkInBackground({ fromLogin: !!oauth?.signedIn });  // Cambio 143: con sesión, la sincronización se activa sola
@@ -168,6 +173,7 @@ async function navigate(id) {
   // Cambio 173: la vieja «Administración de plataforma» pedía un código TOTP y en el celular de Juan fallaba (HTTP 405).
   // Su tarjeta ya no se muestra; si algo llega a ese destino, abre las estadísticas, que no piden ese paso.
   if (id === 'platform-admin') return renderUsageStats(root, renderHome);
+  if (id === 'calculator') return renderCalculator(root, renderHome, app.workspaceConfig.currentTrade);   // Cambio 176
   if (id === 'trash') return renderTrash(root, renderHome);
   if (id === 'about') return renderAbout(root, renderHome);  // Cambio 146
   if (id === 'usage-stats') return renderUsageStats(root, renderHome);  // Cambio 172: solo la cuenta del dueño
@@ -180,14 +186,15 @@ async function navigate(id) {
   root.querySelector('#back-home').onclick = renderHome;
 }
 function renderElectricityRoot() {
-  root.innerHTML = `<div class="page-heading"><div><p class="eyebrow">OPERACIONES TÉCNICAS</p><h1>Electricidad</h1><p class="muted">Herramientas para el análisis y la verificación de instalaciones.</p></div></div><section class="module-grid"><button class="module-card" id="open-dpms"><span class="module-icon">∑</span><strong>Cálculos eléctricos</strong><small>DPMS y dimensionamiento.</small></button><button class="module-card" id="open-measurements"><span class="module-icon">▧</span><strong>Mediciones e inspecciones</strong><small>PAT, diferenciales, aislación, continuidad, tensión y verificaciones.</small></button><button class="module-card" id="open-unifilar"><span class="module-icon">⌁</span><strong>Esquemas unifilares</strong><small>Configuración, validación y generación de esquemas desde DPMS.</small></button><button class="module-card" id="open-electric-calc"><span class="module-icon">⌀</span><strong>Calculadora eléctrica</strong><small>Caída de tensión, sección de cable y jabalinas, sin cliente. Con modo clase.</small></button></section>`;
+  root.innerHTML = `<div class="page-heading"><div><p class="eyebrow">OPERACIONES TÉCNICAS</p><h1>Electricidad</h1><p class="muted">Herramientas para el análisis y la verificación de instalaciones.</p></div></div><section class="module-grid"><button class="module-card" id="open-dpms"><span class="module-icon">∑</span><strong>Cálculos eléctricos</strong><small>DPMS y dimensionamiento.</small></button><button class="module-card" id="open-measurements"><span class="module-icon">▧</span><strong>Mediciones e inspecciones</strong><small>PAT, diferenciales, aislación, continuidad, tensión y verificaciones.</small></button><button class="module-card" id="open-unifilar"><span class="module-icon">⌁</span><strong>Esquemas unifilares</strong><small>Configuración, validación y generación de esquemas desde DPMS.</small></button><button class="module-card" id="open-electric-calc"><span class="module-icon">⌀</span><strong>Calculadora</strong><small>Caída de tensión, cables, protecciones, jabalinas y más, sin cliente. Con modo clase.</small></button></section>`;
   root.querySelector('#open-dpms').onclick=()=>renderJobs(root,()=>navigate('electricity'));
   root.querySelector('#open-measurements').onclick=()=>renderMeasurementsHub(root,()=>navigate('electricity'),()=>navigate('electricity'));
   root.querySelector('#open-unifilar').onclick=()=>renderUnifilar(root,()=>navigate('electricity'));
-  root.querySelector('#open-electric-calc').onclick=()=>renderElectricCalculator(root,()=>navigate('electricity'));
+  root.querySelector('#open-electric-calc').onclick=()=>navigate('calculator');   // Cambio 176
 }
 
 function currentArea() {
+  if (root.querySelector('.calc-screen')) return 'calculator';   // Cambio 176
   const h = root.querySelector('h1')?.textContent?.trim().toLocaleLowerCase('es') || '';
   const eyebrow = root.querySelector('.eyebrow')?.textContent?.toLocaleLowerCase('es') || '';
   const allText = `${h} ${eyebrow}`;
@@ -222,6 +229,9 @@ function installSectionNavigation() {
   observer.observe(root,{childList:true});
 }
 
+// Cambio 176: primera tarjeta del Panel principal, con el nombre del oficio elegido.
+const calcHomeCard = () => `<button class="module-card calc-home-card" data-module="calculator"><span class="module-icon">${CALC_ICON}</span><strong>Calculadora · ${tradeLabel(app.workspaceConfig.currentTrade)}</strong><small>Los cálculos de tu oficio, sin cliente. Con modo clase.</small><span class="card-arrow">→</span></button>`;
+const CALC_ICON = '<svg viewBox="0 0 24 24" width="1em" height="1em" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="5" y="2.5" width="14" height="19" rx="2.5"/><rect x="8" y="5.5" width="8" height="4" rx="1"/><path d="M8.5 13h.01M12 13h.01M15.5 13h.01M8.5 16.5h.01M12 16.5h.01M15.5 16.5h.01"/></svg>';
 async function renderHome() {
   const identityRecord = await get('settings', 'identity');
   const identity = identityRecord?.value || {};
@@ -231,7 +241,7 @@ async function renderHome() {
   root.innerHTML = `<section class="welcome"><div class="welcome-copy"><p class="eyebrow">PANEL PRINCIPAL</p><h1>${safe(personalName)}</h1>${businessName ? `<p class="welcome-business-name">${safe(businessName)}</p>` : ''}</div>${welcomeLogo}</section>
     ${app.platformAccess?.role ? '<div id="usage-home" class="usage-home"></div>' : ''}
     <div class="section-title home-section-title"><div><h2>Áreas de trabajo</h2><p class="muted">Elegí dónde querés trabajar.</p></div></div>
-    <section class="module-grid">${modules.map(m => `<button class="module-card" data-module="${m.id}"><span class="module-icon">${m.icon}</span><strong>${m.title}</strong><small>${m.desc}</small><span class="card-arrow">→</span></button>`).join('')}</section>
+    <section class="module-grid">${calcHomeCard()}${modules.map(m => `<button class="module-card" data-module="${m.id}"><span class="module-icon">${m.icon}</span><strong>${m.title}</strong><small>${m.desc}</small><span class="card-arrow">→</span></button>`).join('')}</section>
     <p class="local-note">Espacios activos: ${app.workspaceConfig.activeTrades.map(tradeLabel).join(' · ')}. Clientes e inmuebles son compartidos; los trabajos se identifican por oficio.</p>`;
   root.querySelectorAll('[data-module]').forEach(b => b.addEventListener('click', () => navigate(b.dataset.module)));
   mountHomeUsageCard(root.querySelector('#usage-home'), () => navigate('usage-stats'));  // Cambio 172
