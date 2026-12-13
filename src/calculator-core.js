@@ -91,7 +91,7 @@ export function visibleData(form) {
   const rows = [];
   form.querySelectorAll('.ec-mode').forEach(g => { if (g.closest('[hidden]')) return; const c = g.querySelector('input:checked'); if (c) rows.push([g.getAttribute('aria-label') || 'Opción', c.closest('label').textContent.trim()]); });
   form.querySelectorAll('label').forEach(l => {
-    if (l.closest('[hidden]') || l.closest('.ec-mode') || l.hidden) return;
+    if (l.closest('[hidden]') || l.closest('.ec-mode') || l.closest('.calc-toolbar, .calc-adopt, .calc-search') || l.hidden) return;
     const c = l.querySelector('input:not([type=radio]),select'); if (!c) return;
     const label = (l.firstChild?.nodeType === 3 ? l.firstChild.textContent : (l.querySelector('span')?.textContent || l.textContent)).trim();
     let value;
@@ -105,7 +105,19 @@ export function visibleData(form) {
 }
 // Lo que muestra el resultado, en texto plano: el veredicto y los indicadores.
 export function resultText(out) {
-  const verdicts = [...out.querySelectorAll('.rf-verdict')].map(v => v.textContent.trim()).filter(Boolean);
+  if (!out) return { headline: '', lines: [] };
+  const clean = t => String(t || '').replace(/\s+/g, ' ').trim();
+  const verdicts = [...out.querySelectorAll('.rf-verdict, .rf-total')].map(v => clean(v.textContent)).filter(Boolean);
+  // Herramientas que solo muestran una tabla (Cambio 178): las primeras filas sirven de resumen.
+  const cnk = [...out.querySelectorAll('.cn-kpis > div')].map(d => `${clean(d.querySelector('span')?.textContent)}: ${clean(d.querySelector('b, strong')?.textContent)}`);
+  if (!verdicts.length && cnk.length) {
+    const rows = [...out.querySelectorAll('table tbody tr')].slice(0, 6).map(tr => [...tr.cells].map(c => clean(c.textContent)).filter(Boolean).join(': '));
+    return { headline: cnk.slice(0, 2).join(' · '), lines: [...cnk.slice(2), ...rows] };
+  }
+  if (!verdicts.length) {
+    const rows = [...out.querySelectorAll('table:not(.rf-pt) tbody tr')].slice(0, 8).map(tr => [...tr.cells].map(c => clean(c.textContent)).filter(Boolean).join(' · ')).filter(Boolean);
+    return { headline: rows[0] || '', lines: rows.slice(1) };
+  }
   const kpis = [...out.querySelectorAll('.ec-kpis > div')].map(d => `${d.querySelector('span')?.textContent.trim()}: ${d.querySelector('strong')?.textContent.trim()}${d.querySelector('small')?.textContent ? ` (${d.querySelector('small').textContent.trim()})` : ''}`);
   return { headline: verdicts[0] || '', lines: [...verdicts.slice(1), ...kpis] };
 }
@@ -168,7 +180,7 @@ export function shareText(title, cur) {
 }
 async function shareResult(root, title, cur) {
   const text = shareText(title, cur); if (!text) return;
-  const panel = root.querySelector('#calc-share-panel');
+  const panel = root.querySelector('#calc-share-panel') || root.querySelector('.calc-share-panel');
   if (navigator.share) { try { await navigator.share({ title, text }); return; } catch (e) { if (e?.name === 'AbortError') return; } }
   panel.hidden = false;
   panel.innerHTML = `<a class="calc-share-wa" href="https://wa.me/?text=${encodeURIComponent(text)}" target="_blank" rel="noopener">WhatsApp</a><a href="mailto:?subject=${encodeURIComponent(title)}&body=${encodeURIComponent(text)}">Correo</a><button type="button" class="secondary" id="calc-copy">Copiar texto</button><pre class="calc-share-text">${esc(text)}</pre>`;
@@ -185,4 +197,60 @@ async function printResult(title, tradeLabel, cur) {
     <h1>${esc(title)}</h1><h2>Datos</h2><table>${cur.data.map(([k, v]) => `<tr><td>${esc(k)}</td><td>${esc(v)}</td></tr>`).join('')}</table>
     <h2>Resultado</h2><p class="res">${esc(cur.headline)}</p>${cur.lines.length ? `<ul>${cur.lines.map(l => `<li>${esc(l)}</li>`).join('')}</ul>` : ''}${steps}${documentFooterMarkup(snap)}</body></html>`;
   renderDocumentPrint(w, html, { documentType: 'calculator', title, identitySnapshot: snap, archive: false });
+}
+
+/* ─── Cambio 178: herramientas de los oficios dentro de la calculadora ─── */
+// Cada herramienta sigue dibujando su propia pantalla. Recibe un «hook» { prefill, report(state, steps, out) }:
+// con prefill arranca con los datos del historial y con report avisa el estado (lo que se guarda), el paso a paso y
+// dónde está su resultado. Acá se le suma el modo clase, el modo proyector, el historial, Compartir y el PDF.
+export function adoptTool(root, back, { tradeId, tradeLabel, calcId, title, render, ctx = null, noHistory = false }) {
+  let current = null, timer = null, lastSaved = ctx?.prefill ? null : '', historyId = ctx?.historyId || null, createdAt = ctx?.historyCreatedAt || null;
+  let block = null, wrap = null, steps = [], out = null, state = null;
+  const flush = async () => {
+    clearTimeout(timer); timer = null;
+    if (noHistory || !current || !current.headline) return;
+    const key = JSON.stringify(current.input);
+    if (key === lastSaved) return;
+    lastSaved = key;
+    const now = new Date().toISOString();
+    historyId = historyId || crypto.randomUUID(); createdAt = createdAt || now;
+    try {
+      await saveHistory({ id: historyId, tradeId, calcId, title, summary: current.headline, lines: current.lines.slice(0, 6), input: current.input, createdAt, updatedAt: now });
+      const s = block?.querySelector('[data-calc-saved]'); if (s) s.textContent = 'Guardado en el historial';
+    } catch (e) { console.error('Historial de la calculadora:', e); }
+  };
+  const paint = () => {
+    if (!wrap || !out) return;
+    if (!block) {
+      block = document.createElement('div'); block.className = 'calc-adopt';
+      block.innerHTML = `<div data-calc-steps></div><div class="calc-actions" data-calc-actions hidden><button type="button" class="secondary" data-calc-share>Compartir</button><button type="button" class="secondary" data-calc-pdf>PDF con el paso a paso</button><span class="calc-saved muted" data-calc-saved role="status"></span></div><div class="calc-share-panel" id="calc-share-panel" hidden></div>`;
+      out.insertAdjacentElement('afterend', block);
+      block.querySelector('[data-calc-share]').onclick = () => shareResult(block, title, current);
+      block.querySelector('[data-calc-pdf]').onclick = () => printResult(title, tradeLabel, current);
+    }
+    const text = resultText(out);
+    current = { steps, headline: text.headline, lines: text.lines, input: state, data: visibleData(wrap).slice(0, 30) };
+    block.querySelector('[data-calc-steps]').innerHTML = classMode() && steps.length ? stepsHtml(steps) : '';
+    block.querySelector('[data-calc-actions]').hidden = !text.headline;
+    const s = block.querySelector('[data-calc-saved]'); if (s) s.textContent = '';
+    if (lastSaved === null) lastSaved = JSON.stringify(state);   // abierto del historial: sin cambios no crea otra entrada
+    clearTimeout(timer); if (text.headline) timer = setTimeout(flush, 1500);
+  };
+  const hook = { prefill: ctx?.prefill || null, report(st, stp = [], outEl = null) { state = JSON.parse(JSON.stringify(st ?? {})); steps = stp || []; if (outEl) out = outEl; paint(); } };
+  render(root, back, hook);
+  wrap = document.createElement('div'); wrap.className = 'calc-screen'; wrap.dataset.calcTrade = tradeId; wrap.dataset.calcId = calcId;
+  [...root.childNodes].forEach(n => wrap.appendChild(n)); root.appendChild(wrap);
+  const eyebrow = wrap.querySelector('.page-heading .eyebrow'); if (eyebrow) eyebrow.textContent = `CALCULADORA · ${tradeLabel}`;
+  const backBtn = wrap.querySelector('.page-heading > button.secondary'); if (backBtn) backBtn.textContent = '← Calculadora';
+  const panel = wrap.querySelector('.panel');
+  if (panel) {
+    panel.insertAdjacentHTML('afterbegin', `<div class="calc-toolbar calc-toolbar-adopt">${classToggle()}${projectorButton()}</div>`);
+    panel.querySelector('#ec-class').addEventListener('change', e => { setClassMode(e.target.checked); paint(); });
+  }
+  wireProjector(wrap);
+  // La herramienta pudo avisar antes de quedar envuelta: se dibuja ahora.
+  paint();
+  const obs = new MutationObserver(() => { if (!root.contains(wrap)) { obs.disconnect(); flush(); } });
+  obs.observe(root, { childList: true });
+  return { flush };
 }

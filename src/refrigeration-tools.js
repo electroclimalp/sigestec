@@ -5,6 +5,7 @@
 //
 // TODOS LOS RANGOS SON ORIENTATIVOS (reglas prácticas de campo). Lo que manda es el manual y la etiqueta del equipo.
 import { esc, num, fmtN } from './refrigeration-shared.js';
+import { fillForm } from './calculator-core.js';   // Cambio 178: la calculadora rellena el formulario desde el historial
 import { PT_GASES, PT_MIN_C, PT_MAX_C, satPressurePsi, satTempC, psiToBar, barToPsi, gasInfo, isEstimated, ptRows } from './refrigeration-pt.js';
 
 const filled = v => v !== undefined && v !== null && String(v).trim() !== '';
@@ -137,6 +138,9 @@ export function extraCharge({ lengthM, prechargedM = PRECHARGED_LENGTH_M, gramsP
   return { extraM: r1(extraM), grams: Math.round(extraM * num(gramsPerM)) };
 }
 
+
+import { ptSteps, staticSteps, workingSteps, superheatSteps, airDeltaSteps, chargeSteps } from './refrigeration-steps.js';   // Cambio 178
+
 /* ─────────── Pantallas ─────────── */
 const gasSelect = (name = 'gas', value = 'R410A') => `<label>Gas refrigerante<select name="${name}">${PT_GASES.map(g => `<option value="${esc(g.id)}" ${g.id === value ? 'selected' : ''}>${esc(g.label)}</option>`).join('')}</select></label>`;
 const unitSelect = (value = 'psi') => `<label>Unidad del manómetro<select name="unit"><option value="psi" ${value === 'psi' ? 'selected' : ''}>psi</option><option value="bar" ${value === 'bar' ? 'selected' : ''}>bar</option></select></label>`;
@@ -146,13 +150,19 @@ const STATUS_WORD = { low: 'Bajo', ok: 'Normal', high: 'Alto', fair: 'Aceptable'
 const sourceNote = gas => { const g = gasInfo(gas); return g ? `<p class="local-note">Tabla: ${esc(g.source)}.${g.blend ? ' El AN22 plus es una mezcla: en la baja se usa la presión de vapor (rocío) y en la alta y con el equipo detenido, la de líquido (burbuja). Cargalo siempre en fase líquida.' : ''}</p>` : ''; };
 const ORIENTATIVE = '<p class="local-note"><b>Valores orientativos.</b> Son reglas prácticas de campo para ayudar al diagnóstico. Lo que manda es el manual y la etiqueta del equipo; los inverter cambian de presión según la velocidad del compresor.</p>';
 
-function page(root, back, { title, intro, body, help = '' }) {
+// Cambio 178: con `hook` (desde la Calculadora) el formulario se rellena con lo guardado en el historial y cada cálculo
+// avisa sus pasos para el modo clase, el historial, Compartir y PDF. Sin hook, todo queda igual que antes.
+function page(root, back, { title, intro, body, help = '' }, hook = null) {
   root.innerHTML = `<div class="page-heading"><div><p class="eyebrow">REFRIGERACIÓN · DIAGNÓSTICO</p><h1>${esc(title)}</h1><p class="muted">${esc(intro)}</p></div><button class="secondary" id="back-rf-tool">← Diagnóstico</button></div>
   <section class="panel"><form id="rf-tool-form" class="rf-tool" autocomplete="off" onsubmit="return false">${body}</form><div id="rf-tool-result" class="rf-tool-result" aria-live="polite"></div></section>
   ${help ? `<section class="panel"><h2>Cómo usarlo</h2>${help}</section>` : ''}`;
   root.querySelector('#back-rf-tool').onclick = back;
   const form = root.querySelector('#rf-tool-form'), out = root.querySelector('#rf-tool-result');
-  return { form, out, values: () => Object.fromEntries(new FormData(form).entries()) };
+  if (hook?.prefill) fillForm(form, hook.prefill);
+  const values = () => Object.fromEntries(new FormData(form).entries());
+  // bind: dibuja en vivo y, si viene de la Calculadora, le pasa los datos y los pasos.
+  const bind = (draw, stepsOf = () => []) => live(form, () => { draw(); if (hook) { const v = values(); let st = []; try { st = stepsOf(v) || []; } catch { st = []; } hook.report(v, st, out); } });
+  return { form, out, values, bind };
 }
 const live = (form, fn) => { form.addEventListener('input', fn); form.addEventListener('change', fn); fn(); };
 
@@ -173,13 +183,13 @@ export function renderDiagnosticTools(root, back = () => {}) {
   root.querySelectorAll('[data-rf-tool]').forEach(b => b.onclick = () => tools.find(t => t[0] === b.dataset.rfTool)[4](root, self));
 }
 
-export function renderPtTool(root, back) {
-  const { form, out, values } = page(root, back, {
+export function renderPtTool(root, back, hook = null) {
+  const { form, out, values, bind } = page(root, back, {
     title: 'Tabla presión-temperatura', intro: 'Elegí el gas. Escribí una temperatura para ver la presión, o una presión para ver la temperatura de saturación.',
     body: `<div class="form-grid rf-grid-4">${gasSelect()}${unitSelect()}${field('temp', 'Temperatura', '°C')}${field('pressure', 'Presión del manómetro', 'psi o bar')}
       <label>Tabla cada<select name="step"><option value="1">1 °C</option><option value="5" selected>5 °C</option></select></label></div>`,
     help: '<p>Presiones manométricas (lo que marca el manifold). Para pasar de psi a bar se multiplica por 0,0689.</p><p>En la mezcla AN22 plus la columna «Vapor» se usa para la baja (recalentamiento) y «Líquido» para la alta (subenfriamiento) y el equipo detenido.</p>'
-  });
+  }, hook);
   const draw = () => {
     const v = values(), g = gasInfo(v.gas);
     const lines = [];
@@ -197,16 +207,16 @@ export function renderPtTool(root, back) {
       ${rows.map(r => { const c = (v, est, d) => `<td class="num${est ? ' rf-est' : ''}">${fix(v, d)}</td>`; return `<tr><td>${fmtN(r.tempC, 0)}</td>${c(r.bubble, r.bubbleEstimated, 1)}${c(psiToBar(r.bubble), r.bubbleEstimated, 2)}${g.blend ? c(r.dew, r.dewEstimated, 1) + c(psiToBar(r.dew), r.dewEstimated, 2) : ''}</tr>`; }).join('')}</tbody></table></div>
       ${g.blend ? '<p class="local-note">Los valores en cursiva son estimados (la guía del fabricante da vapor hasta 10 °C y líquido desde 10 °C).</p>' : ''}${sourceNote(v.gas)}`;
   };
-  live(form, draw);
+  bind(draw, ptSteps);
 }
 
-export function renderStaticTool(root, back) {
-  const { form, out, values } = page(root, back, {
+export function renderStaticTool(root, back, hook = null) {
+  const { form, out, values, bind } = page(root, back, {
     title: 'Presión estática (equipo detenido)', intro: 'Con el equipo apagado un rato, la presión se iguala y depende solo de la temperatura y del gas.',
     body: `<div class="form-grid rf-grid-4">${gasSelect()}${field('ambient', 'Temperatura ambiente', '°C')}${unitSelect()}${field('measured', 'Presión medida', 'opcional')}</div>`,
     help: `<p>Dejá el equipo apagado al menos 15 a 20 minutos para que se igualen las presiones. Medí la temperatura donde está la unidad <b>más fría</b>: en invierno suele ser la exterior, y la presión sigue a esa temperatura.</p>
       <p><b>Ojo:</b> que la presión coincida solo indica que hay gas en estado líquido-vapor. <b>No dice si la carga es la correcta</b>: un equipo con la mitad del gas puede marcar lo mismo. La carga se controla funcionando (presiones, recalentamiento, salto térmico y corriente) o por peso.</p>`
-  });
+  }, hook);
   const draw = () => {
     const v = values(), r = staticPressure({ gas: v.gas, ambientC: v.ambient, measured: v.measured, unit: v.unit });
     if (!r) { out.innerHTML = '<p class="muted">Cargá la temperatura ambiente.</p>' + sourceNote(v.gas); return; }
@@ -221,19 +231,19 @@ export function renderStaticTool(root, back) {
     }
     out.innerHTML = html + sourceNote(v.gas);
   };
-  live(form, draw);
+  bind(draw, staticSteps);
 }
 
-export function renderWorkingTool(root, back) {
+export function renderWorkingTool(root, back, hook = null) {
   const R = WORKING_RULES;
-  const { form, out, values } = page(root, back, {
+  const { form, out, values, bind } = page(root, back, {
     title: 'Presiones de trabajo esperadas', intro: 'Rango orientativo de baja y alta con el equipo funcionando en frío, según la temperatura exterior.',
     body: `<div class="form-grid rf-grid-4">${gasSelect()}${field('outdoorT', 'Temperatura exterior (donde medís la presión)', '°C')}${unitSelect()}${field('low', 'Baja medida', 'opcional')}${field('high', 'Alta medida', 'opcional')}</div>`,
     help: `<p><b>Baja en frío</b>, la cuenta de campo que usan los técnicos, medida en la llave de servicio de la unidad exterior con la temperatura exterior: <b>R22 = 32 + T</b> · <b>R410A = 82 + T</b> · <b>R32 = (82 + T) × 1,10</b> (los R32 son inverter y trabajan algo más alto) · AN22 plus: la misma temperatura de evaporación que da la cuenta del R22. Se toma como normal ±${LOW_SIDE_TOLERANCE_PSI} psi. Por ejemplo, R410A con 30 °C afuera: 82 + 30 = 112 psi.</p>
       <p><b>Alta en frío</b> (si el equipo tiene toma): la condensación queda entre ${R.condAboveOutdoor[0]} y ${R.condAboveOutdoor[1]} °C por encima de la temperatura exterior, pasada a presión con la tabla PT del gas.</p>
       <p>Medí con el equipo funcionando al menos 10 a 15 minutos, filtros limpios, la turbina interior en velocidad mínima y, en inverter, en modo prueba para que el compresor trabaje a velocidad fija. En la mayoría de los split residenciales hay una sola llave de servicio: en frío mide la baja (succión) y en calor, la alta.</p>
       <p>En modo calor esta cuenta no sirve.</p>`
-  });
+  }, hook);
   const draw = () => {
     const v = values(), e = workingPressures({ gas: v.gas, outdoorC: v.outdoorT });
     if (!e) { out.innerHTML = '<p class="muted">Cargá la temperatura exterior.</p>' + sourceNote(v.gas); return; }
@@ -247,11 +257,11 @@ export function renderWorkingTool(root, back) {
     }
     out.innerHTML = html + ORIENTATIVE + sourceNote(v.gas);
   };
-  live(form, draw);
+  bind(draw, workingSteps);
 }
 
-export function renderSuperheatTool(root, back) {
-  const { form, out, values } = page(root, back, {
+export function renderSuperheatTool(root, back, hook = null) {
+  const { form, out, values, bind } = page(root, back, {
     title: 'Recalentamiento y subenfriamiento', intro: 'La app pasa la presión a temperatura de saturación con la tabla del gas y la resta de la temperatura del caño.',
     body: `<div class="form-grid rf-grid-4">${gasSelect()}${unitSelect()}</div>
       <h3>Recalentamiento</h3><div class="form-grid rf-grid-4">${field('lowP', 'Presión de baja', 'psi o bar')}${field('suction', 'Temperatura del caño de succión (grueso)', '°C')}</div>
@@ -270,7 +280,7 @@ export function renderSuperheatTool(root, back) {
       </ol>
       <p><b>Ejemplo:</b> R410A con 120 psi en la baja: la saturación es unos 4,7 °C. Si el caño grueso marca 12 °C, el recalentamiento es 12 − 4,7 = 7,3 °C.</p></details>
       <p>Rango orientativo de recalentamiento en equipos con capilar: ${SUPERHEAT_RANGE[0]} a ${SUPERHEAT_RANGE[1]} °C. Subenfriamiento en equipos con válvula de expansión: ${SUBCOOLING_RANGE[0]} a ${SUBCOOLING_RANGE[1]} °C. En inverter con válvula electrónica, lo correcto es cargar por peso según la etiqueta.</p>`
-  });
+  }, hook);
   const draw = () => {
     const v = values(), r = superheatSubcooling({ gas: v.gas, lowP: v.lowP, suctionC: v.suction, highP: v.highP, liquidC: v.liquid, unit: v.unit });
     const parts = [];
@@ -290,16 +300,16 @@ export function renderSuperheatTool(root, back) {
     }
     out.innerHTML = (parts.join('') || '<p class="muted">Cargá la presión y la temperatura del caño.</p>') + ORIENTATIVE + sourceNote(v.gas);
   };
-  live(form, draw);
+  bind(draw, superheatSteps);
 }
 
-export function renderAirDeltaTool(root, back) {
-  const { form, out, values } = page(root, back, {
+export function renderAirDeltaTool(root, back, hook = null) {
+  const { form, out, values, bind } = page(root, back, {
     title: 'Salto térmico del aire', intro: 'Temperatura del aire que entra (retorno) y del que sale (rejilla) de la unidad interior.',
     body: `<div class="form-grid rf-grid-4"><label>Modo<select name="mode"><option value="cooling">Frío</option><option value="heating">Calor</option></select></label>${field('returnT', 'Aire que entra (retorno)', '°C')}${field('supplyT', 'Aire que sale (rejilla)', '°C')}</div>`,
     help: `<p>Medí con el equipo funcionando al menos 10 a 15 minutos, con la <b>turbina interior en velocidad mínima</b> (así se prueban los equipos: a más velocidad el aire sale menos frío o menos caliente) y el termómetro en el centro de la rejilla de salida y del filtro de entrada.</p>
       <p>Rango orientativo en frío: menos de ${AIR_DELTA.cooling[0]} °C es bajo; de ${AIR_DELTA.cooling[0]} a ${AIR_DELTA.cooling[1]} °C, aceptable; más de ${AIR_DELTA.cooling[1]} °C, bueno. En un on/off funcionando bien es normal que el aire salga a 5 a 7 °C; en un inverter a plena velocidad puede salir todavía más frío. En calor: ${AIR_DELTA.heating[0]} a ${AIR_DELTA.heating[1]} °C. Con mucha humedad en el ambiente el salto en frío baja, porque parte del trabajo se va en sacar agua.</p>`
-  });
+  }, hook);
   const draw = () => {
     const v = values(), r = airDelta({ mode: v.mode, returnC: v.returnT, supplyC: v.supplyT });
     if (!r) { out.innerHTML = '<p class="muted">Cargá las dos temperaturas.</p>'; return; }
@@ -311,26 +321,27 @@ export function renderAirDeltaTool(root, back) {
     out.innerHTML = verdict(r.status === 'fair' ? 'ok' : r.status, `Salto térmico: <b>${fmtN(r.delta, 1)} °C</b> · ${STATUS_WORD[r.status]} (${range}). ${why}`)
       + (r.coldSupply ? `<p class="rf-verdict rf-none">El aire sale a menos de ${COLD_SUPPLY_C} °C: la serpentina está muy fría. No es una falla, pero si se sostiene puede escarchar. Revisá que los filtros estén limpios y fijate que no aparezca hielo.</p>` : '') + ORIENTATIVE;
   };
-  live(form, draw);
+  bind(draw, airDeltaSteps);
 }
 
-export function renderChargeTool(root, back) {
-  const { form, out, values } = page(root, back, {
+export function renderChargeTool(root, back, hook = null) {
+  const { form, out, values, bind } = page(root, back, {
     title: 'Carga adicional por metro de cañería', intro: 'Gas a agregar cuando la cañería es más larga que la que el equipo trae cargada de fábrica.',
     body: `<div class="form-grid rf-grid-4">${gasSelect()}<label>Caño de líquido (el fino)<select name="line">${LIQUID_LINES.map(l => `<option value="${l.id}">${esc(l.label)}</option>`).join('')}</select></label>
       ${field('length', 'Largo real de la cañería', 'm')}<label>Largo que trae cargado<select name="prechargedSel">${PRECHARGED_OPTIONS.map(m => `<option value="${m}">${m} m</option>`).join('')}<option value="other">Otro (escribir)</option></select></label>
       <label data-precharged-other hidden>Largo precargado <span class="optional">(m, según el manual)</span><input name="precharged" inputmode="decimal"></label>${field('gpm', 'Gramos por metro', 'g/m')}</div>
       <p class="rf-verdict rf-none rf-manual-note"><b>Revisá siempre el manual del fabricante.</b> Los gramos por metro que propone la app son los que usa la mayoría de las marcas, pero cada equipo trae los suyos en el manual o en la etiqueta de la unidad exterior.</p>`,
     help: '<p><b>Largo precargado:</b> la mayoría de los equipos vienen cargados para 3 o 5 m de cañería; fijate en el manual cuál es el tuyo. El mínimo que se instala es 3 m: muchas marcas recomiendan 5 m, pero aclaran que 3 m es el mínimo aceptable para no perder rendimiento.</p><p><b>Gramos por metro:</b> la app sugiere los que usa la mayoría de los fabricantes según el gas y el caño de líquido. Son una sugerencia: si el manual dice otra cosa, cambiá el valor.</p><p>R410A y AN22 plus son mezclas: se cargan en fase líquida (garrafa invertida o con tubo buzo), de a poco y por la baja con el equipo funcionando. El R32 también se suele cargar en líquido.</p><p>Si la cañería es más corta que la precargada, en general no se saca gas: consultá el manual.</p>'
-  });
+  }, hook);
   const gpm = form.querySelector('[name=gpm]');
-  let touched = false;
+  let touched = !!(hook?.prefill && filled(hook.prefill.gpm));
   gpm.addEventListener('input', () => { touched = true; });
   const suggest = () => { if (touched) return; const v = values(); gpm.value = EXTRA_CHARGE_G_M[v.gas]?.[v.line] ?? ''; };
   form.querySelector('[name=gas]').addEventListener('change', suggest);
   form.querySelector('[name=line]').addEventListener('change', suggest);
   suggest();
   const sel = form.querySelector('[name=prechargedSel]'), other = form.querySelector('[data-precharged-other]');
+  other.hidden = sel.value !== 'other';
   sel.addEventListener('change', () => { other.hidden = sel.value !== 'other'; if (!other.hidden) other.querySelector('input').focus(); });
   const draw = () => {
     const v = values(), pre = v.prechargedSel === 'other' ? (filled(v.precharged) ? v.precharged : '') : v.prechargedSel;
@@ -340,5 +351,5 @@ export function renderChargeTool(root, back) {
     out.innerHTML = r.extraM <= 0 ? verdict('ok', 'La cañería no supera el largo precargado: <b>no hace falta agregar gas</b>.')
       : verdict('none', `Metros de más: <b>${fmtN(r.extraM, 1)} m</b> × ${fmtN(num(v.gpm), 0)} g/m = <b>${fmtN(r.grams, 0)} g</b> de ${esc(v.gas)} a agregar${r.grams >= 1000 ? ` (${fmtN(r.grams / 1000, 2)} kg)` : ''}.`) + (touched ? '' : '<p class="local-note">Gramos por metro sugeridos (los de la mayoría de las marcas): confirmalos con el manual del equipo.</p>');
   };
-  live(form, draw);
+  bind(draw, chargeSteps);
 }

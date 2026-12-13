@@ -9,19 +9,10 @@ import {
 } from './plumbing-norms.js';
 import { num, designFlow, sizeWaterRun, reserve, autonomyTank, pressurePump, liftPump, electricHeater, drainRun, rainDownpipes, septicTank, percolation, trenchLength, distanceChecks } from './plumbing-calc.js';
 import { renderInstallationList } from './plumbing-installations.js';
+import { esc, fmt, heading, verdict, opts, live, WATER_FX, inCalcChrome, domKey, domFields, domState, restoreDom, withReport, countsGrid, readCounts, fittingsBlock } from './plumbing-shared.js';
+import { renderDrainTool, renderRainTool, renderSepticTool } from './plumbing-drains.js';
+export { renderDrainTool, renderRainTool, renderSepticTool };
 
-const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const fmt = (n, d = 0) => new Intl.NumberFormat('es-AR', { maximumFractionDigits: d, minimumFractionDigits: 0 }).format(Number(n) || 0);
-const heading = (eyebrow, title, sub, backId) => `<div class="page-heading"><div><p class="eyebrow">${eyebrow}</p><h1>${title}</h1><p class="muted">${sub}</p></div><button class="secondary" id="${backId}">← Plomería</button></div>`;
-const verdict = (level, html) => `<div class="rf-verdict ${level === 'ok' ? 'rf-ok' : level === 'bad' ? 'gas-bad' : 'rf-low'}">${html}</div>`;
-const opts = (list, value, label = x => x.label) => list.map(x => `<option value="${esc(x.id)}" ${String(x.id) === String(value) ? 'selected' : ''}>${esc(label(x))}</option>`).join('');
-// Los avisos se atan a los paneles de la herramienta (no a root, que sigue vivo al cambiar de pantalla).
-const live = (root, calc) => { root.querySelectorAll('section.panel').forEach(el => { el.addEventListener('input', calc); el.addEventListener('change', calc); }); calc(); };
-const WATER_FX = FIXTURES.filter(f => f.id !== 'heater');
-/** Grilla de cantidades por artefacto. */
-const countsGrid = (prefix, counts = {}, list = WATER_FX) => `<div class="form-grid rf-grid-4 plb-counts">${list.map(f => `<label>${esc(f.label)}<input type="number" min="0" step="1" inputmode="numeric" data-${prefix}="${f.id}" value="${esc(counts[f.id] ?? '')}"></label>`).join('')}</div>`;
-const readCounts = (scope, prefix) => Object.fromEntries([...scope.querySelectorAll(`[data-${prefix}]`)].map(el => [el.dataset[prefix], el.value]).filter(([, v]) => num(v) > 0));
-const fittingsBlock = (fits = {}, attr = 'data-fit') => `<details class="gas-fittings"><summary>Accesorios (${FITTINGS.reduce((a, f) => a + num(fits[f.id]), 0)})</summary><div class="form-grid rf-grid-4">${FITTINGS.map(f => `<label>${esc(f.label)} <span class="optional">(Ks ${fmt(f.ks, 2)})</span><input ${attr}="${f.id}" type="number" min="0" inputmode="numeric" value="${esc(fits[f.id] || '')}"></label>`).join('')}</div></details>`;
 
 export function renderPlumbingRoot(root, back = () => {}) {
   root.innerHTML = `<div class="page-heading"><div><p class="eyebrow">OPERACIONES TÉCNICAS</p><h1>Plomería</h1><p class="muted">Instalaciones sanitarias domiciliarias: agua fría y caliente, tanques y bombas, desagües cloacales y pluviales, y tratamiento cuando no hay cloaca.</p></div></div>
@@ -43,7 +34,7 @@ export function renderPlumbingRoot(root, back = () => {}) {
 }
 
 /* ─────────── Cambio 163: reserva y tanque ─────────── */
-export function renderReserveTool(root, back) {
+export function renderReserveTool(root, back, hook = null) {
   root.innerHTML = `${heading('PLOMERÍA · RESERVA', 'Reserva y tanque', 'La reserva total diaria que pide la norma y el tanque comercial que alcanza.', 'back-plb-reserve')}
   <section class="panel"><div class="form-grid rf-grid-4">
     <label>Edificio<select name="kind"><option value="house">Vivienda unifamiliar</option><option value="other">Edificio no residencial (por artefactos)</option></select></label>
@@ -68,13 +59,22 @@ export function renderReserveTool(root, back) {
       ${auto ? verdict(auto.tank ? 'ok' : 'warn', `Para cubrir ${fmt(num(v('days')), 1)} ${num(v('days')) === 1 ? 'día' : 'días'} sin agua: <b>${fmt(auto.liters)} litros</b>${auto.tank ? ` · tanque de ${fmt(auto.tank)} l` : ' · más de un tanque'}${auto.split ? ', dividido en secciones' : ''}.`) : ''}
       ${verdict('warn', `Base del tanque a ${fmt(TANK_HEIGHT_M, 2)} m como mínimo sobre la salida de la ducha (IPV Mendoza). Para saber con qué presión llega el agua, usá «Diámetros y presión del agua».`)}`;
   };
-  live(root, calc);
+  restoreDom(root, hook?.prefill);
+  live(root, withReport(calc, hook, root, out, () => {
+    const kind = v('kind'), pumped = !!v('pumped'), dot = DOTATIONS.find(d => d.id === v('dotation'))?.l || 0, counts = readCounts(root, 'rfx');
+    const r = reserve({ kind, pumped, counts, persons: v('persons'), dotation: dot }); if (!r.total) return [];
+    const steps = [kind === 'house' ? { title: 'Reserva total diaria', formula: 'Vivienda unifamiliar: valor fijo de la norma', values: `${pumped ? 'Con bombeo' : 'Directa'}: ${fmt(r.total)} l`, ref: HOUSE_RESERVE.ref }
+      : { title: 'Reserva total diaria', formula: 'Σ artefactos × litros por artefacto', values: Object.entries(counts).map(([id, c]) => `${fmt(num(c))} × ${fmt(pumped ? fixture(id).resPump : fixture(id).resDirect)} l`).join(' + ') + ` = ${fmt(r.total)} l`, ref: RESERVE_BY_FIXTURE_REF }];
+    if (r.pumpTank) steps.push({ title: 'Tanque de bombeo', formula: 'Entre 1/5 y 1/3 de la reserva', values: `${fmt(r.total)} ÷ 5 = ${fmt(r.pumpTank.min)} l a ${fmt(r.total)} ÷ 3 = ${fmt(r.pumpTank.max)} l`, ref: PUMP_TANK.ref });
+    if (r.daily) steps.push({ title: 'Autonomía', formula: 'Días = tanque ÷ (personas × consumo por habitante)', values: `${fmt(r.tank || r.total)} ÷ (${fmt(num(v('persons')))} × ${fmt(dot)}) = ${fmt(r.autonomyDays, 1)} días`, ref: DOTATION_REF });
+    return steps; }));
 }
 
 /* ─────────── Cambio 164: diámetros y presión del agua ─────────── */
 const newSeg = n => ({ name: n === 1 ? 'Bajada del tanque' : `Tramo ${n}`, length: '', rise: '', fittings: {}, counts: {}, pipe: '' });
-export function renderWaterTool(root, back) {
+export function renderWaterTool(root, back, hook = null) {
   const st = { source: 'tank', head: '', building: 'house', last: 'shower', segs: [newSeg(1)] };
+  const pf = hook?.prefill; if (pf && typeof pf === 'object') { ['source', 'head', 'building', 'last'].forEach(k => { if (pf[k] !== undefined && typeof pf[k] !== 'object') st[k] = pf[k]; }); if (Array.isArray(pf.segs) && pf.segs.length) st.segs = JSON.parse(JSON.stringify(pf.segs)).map(x => ({ ...newSeg(1), ...x, fittings: x.fittings || {}, counts: x.counts || {} })); }
   root.innerHTML = `${heading('PLOMERÍA · AGUA', 'Diámetros y presión del agua', 'Cargá los tramos desde el tanque, la red o la bomba hasta el artefacto más desfavorable (el más alto o el más lejos).', 'back-plb-water')}
   <section class="panel"><div class="form-grid rf-grid-4">
     <label>Alimentación<select name="source"><option value="tank">Tanque elevado (por gravedad)</option><option value="pressure">Red o bomba (con presión)</option></select></label>
@@ -87,7 +87,12 @@ export function renderWaterTool(root, back) {
   <p class="local-note">${esc(SIMULTANEITY_REF)}. ${esc(FLOW_REF)}. Diámetro: el más chico que deja la velocidad en ${VELOCITY.max} m/s o menos; si la presión no alcanza, se agranda el tramo que más pierde sin bajar de ${VELOCITY.min} m/s (${esc(VELOCITY.ref)}). Pérdidas: Hazen-Williams y ${esc(FITTINGS_REF)}. ${esc(PIPE_NOTE)} ${esc(MAX_STATIC_REF)}.</p></section>`;
   root.querySelector('#back-plb-water').onclick = back;
   const host = root.querySelector('#plb-segs'), out = root.querySelector('#plb-water-result');
-  const calc = () => {
+  const calc = () => { calc0(); if (!hook) return; let sp = []; try { if ((num(st.head) || st.source !== 'tank') && st.segs.some(x => Object.values(x.counts).some(c => num(c) > 0))) {
+      const r = sizeWaterRun({ headM: st.source === 'tank' ? num(st.head) : num(st.head) * BAR_TO_M, segs: st.segs, last: st.last, buildingId: st.building });
+      sp = [...r.rows.slice(0, 8).map(x => ({ title: x.name || 'Tramo', formula: 'Qc = Σ caudales × Kc × a · Kc = 1/√(n−1) · pérdida: Hazen-Williams + accesorios', values: `Σ ${fmt(x.flow.sum, 2)} l/s × ${fmt(x.flow.kc, 3)} × ${x.flow.a} = ${fmt(x.flow.qc, 2)} l/s → ${x.pipe.label}, ${fmt(x.loss.v, 2)} m/s, pierde ${fmt(x.loss.total, 2)} m`, ref: `${SIMULTANEITY_REF}; ${FITTINGS_REF}` })),
+        { title: 'Presión que llega', formula: 'P = altura disponible − Σ pérdidas − Σ desniveles', values: `${fmt(r.residualM, 2)} m c.a. (${fmt(r.residualBar, 2)} bar); pide ${fmt(r.needBar, 2)} bar`, ref: FLOW_REF }]; } } catch (e) { console.error(e); }
+    hook.report(st, sp, out); };
+  const calc0 = () => {
     if (!num(st.head) && st.source === 'tank') { out.innerHTML = '<p class="muted">Cargá la altura del tanque sobre el último artefacto.</p>'; return; }
     if (!st.segs.some(s => Object.values(s.counts).some(c => num(c) > 0))) { out.innerHTML = '<p class="muted">Cargá en cada tramo los artefactos que alimenta.</p>'; return; }
     const headM = st.source === 'tank' ? num(st.head) : num(st.head) * BAR_TO_M;
@@ -118,11 +123,13 @@ export function renderWaterTool(root, back) {
   root.querySelector('[name=building]').onchange = e => { st.building = e.target.value; calc(); };
   root.querySelector('[name=last]').onchange = e => { st.last = e.target.value; calc(); };
   root.querySelector('#add-plb-seg').onclick = () => { st.segs.push(newSeg(st.segs.length + 1)); draw(); };
+  ['source', 'head', 'building', 'last'].forEach(k => { root.querySelector(`[name=${k}]`).value = st[k]; });
+  if (st.source !== 'tank') root.querySelector('[name=source]').dispatchEvent(new Event('change'));
   draw();
 }
 
 /* ─────────── Cambio 163: bombas ─────────── */
-export function renderPumpTool(root, back) {
+export function renderPumpTool(root, back, hook = null) {
   root.innerHTML = `${heading('PLOMERÍA · BOMBA', 'Bomba', 'Lo que tiene que dar la bomba. Con el caudal y la altura se elige el modelo en la curva del fabricante.', 'back-plb-pump')}
   <section class="panel"><div class="form-grid rf-grid-4"><label>Tipo<select name="type"><option value="press">Presurizadora (más presión en los artefactos)</option><option value="lift">Elevadora (de cisterna a tanque)</option></select></label></div>
     <div id="plb-pump-press"><div class="form-grid rf-grid-4">
@@ -156,11 +163,18 @@ export function renderPumpTool(root, back) {
       ${r.loss.v > VELOCITY.max ? verdict('warn', `En el caño principal el agua va a ${fmt(r.loss.v, 2)} m/s, más de ${VELOCITY.max} m/s: agrandalo.`) : ''}
       <p class="muted">Caudal de cálculo: ${r.flow.n} artefactos, Σ ${fmt(r.flow.sum, 2)} l/s × Kc ${fmt(r.flow.kc, 3)} × a ${r.flow.a} = ${fmt(r.flow.qc, 2)} l/s.</p>`;
   };
-  live(root, calc);
+  restoreDom(root, hook?.prefill);
+  live(root, withReport(calc, hook, root, out, () => {
+    if (v('type') === 'lift') { const r = liftPump({ volume: v('volume'), hours: v('hours'), lift: v('lift'), length: v('liftLength'), pipe: v('liftPipe'), fittings: fits('data-lfit') }); if (!r.qLs) return [];
+      return [{ title: 'Caudal', formula: 'Q = volumen ÷ tiempo', values: `${fmt(num(v('volume')))} l ÷ (${fmt(num(v('hours')), 1)} h × 3.600 s) = ${fmt(r.qLs, 3)} l/s = ${fmt(r.lpm, 1)} l/min`, ref: 'Definición de caudal' },
+        { title: 'Altura manométrica', formula: 'H = desnivel + pérdidas (Hazen-Williams + accesorios)', values: `${fmt(num(v('lift')), 1)} + ${fmt(r.loss.total, 2)} = ${fmt(r.headM, 1)} m c.a.`, ref: FITTINGS_REF }]; }
+    const r = pressurePump({ counts: readCounts(root, 'pfx'), buildingId: v('building'), most: v('most'), staticM: v('staticM'), length: v('length'), pipe: v('pipe'), fittings: fits('data-pfit') }); if (!r.flow.n) return [];
+    return [{ title: 'Caudal de cálculo', formula: 'Qc = Σ caudales × Kc × a', values: `${fmt(r.flow.sum, 2)} × ${fmt(r.flow.kc, 3)} × ${r.flow.a} = ${fmt(r.flow.qc, 2)} l/s = ${fmt(r.lpm, 1)} l/min`, ref: SIMULTANEITY_REF },
+      { title: 'Altura manométrica', formula: 'H = presión mínima del artefacto + pérdidas − altura que ya da el tanque', values: `${fmt(r.needM, 1)} + ${fmt(r.loss.total, 2)} − ${fmt(num(v('staticM')), 1)} = ${fmt(r.headM, 1)} m c.a.`, ref: `${FLOW_REF}; ${FITTINGS_REF}` }]; }));
 }
 
 /* ─────────── Cambio 164: agua caliente eléctrica ─────────── */
-export function renderHotWaterTool(root, back) {
+export function renderHotWaterTool(root, back, hook = null) {
   const H = HOT_WATER;
   root.innerHTML = `${heading('PLOMERÍA · AGUA CALIENTE', 'Agua caliente eléctrica', 'Termotanque eléctrico: litros, energía y tiempo de recuperación. Los calefones y termotanques a gas están en Gas.', 'back-plb-hot')}
   <section class="panel"><div class="form-grid rf-grid-4">
@@ -182,78 +196,12 @@ export function renderHotWaterTool(root, back) {
       <p class="rf-total">Calentar ${r.size || r.stored} l desde ${fmt(num(v('coldT')))} °C: ${fmt(r.kwh, 1)} kWh · con ${fmt(num(v('kw')), 1)} kW tarda ≈ ${fmt(r.hours, 1)} h</p>
       ${r.lowStore ? verdict('warn', H.legionella) : ''}`;
   };
-  live(root, calc);
-}
-
-/* ─────────── Cambio 165: desagües y pendientes ─────────── */
-export function renderDrainTool(root, back) {
-  root.innerHTML = `${heading('PLOMERÍA · DESAGÜES', 'Desagües y pendientes', 'Diámetro de cada artefacto y control de un tramo: pendiente, desnivel, profundidad, velocidad y cámara.', 'back-plb-drain')}
-  <section class="panel"><h2>Diámetro por artefacto</h2><table class="rf-table"><tbody>${DRAIN_DIAMETERS.map(([a, d, ref]) => `<tr><td>${esc(a)}</td><td><b>${esc(d)}</b></td><td><small class="muted">${esc(ref)}</small></td></tr>`).join('')}</tbody></table></section>
-  <section class="panel"><h2>Tramo</h2><div class="form-grid rf-grid-4">
-    <label>Diámetro<select name="diameter">${[40, 50, 63, 110, 160].map(d => `<option value="${d}" ${d === 110 ? 'selected' : ''}>${d} mm</option>`).join('')}</select></label>
-    <label>Longitud <span class="optional">(m)</span><input name="length" inputmode="decimal" value="10"></label>
-    <label>Pendiente 1 : <span class="optional">(ej. 40 = 2,5 cm por metro)</span><input name="slopeN" inputmode="decimal" value="40"></label>
-    <label>Profundidad al inicio <span class="optional">(m, hasta el intradós del caño)</span><input name="startDepth" inputmode="decimal" value="0.4"></label>
-    <label>Material<select name="castIron"><option value="">Plástico (PVC o polipropileno)</option><option value="1">Hierro fundido</option></select></label></div></section>
-  <section class="panel"><h2>Resultado</h2><div id="plb-drain-result"></div>
-  <p class="local-note">Pendientes: ${esc(SLOPE_REF)}. Velocidad a sección llena: ${esc(SELF_CLEANING.ref)}. Tapada: ${esc(COVER.ref)}. Cámaras: ${esc(CHAMBER.ref)}.</p></section>
-  <section class="panel"><h2>Recordatorios</h2><ul class="rf-causes"><li>Primera cámara de inspección a ${CHAMBER.fromLine} m o menos de la línea municipal; tramos rectos de ${CHAMBER.maxRun} m como máximo entre cámaras, y de ${CHAMBER.toFloorDrain} m hasta una pileta de patio (Guía ERAS 3.1).</li><li>${esc(ACCESS_BOX)}</li><li>${esc(VENT_RULE)}</li><li>${esc(TRAP_SEAL)}</li></ul></section>`;
-  root.querySelector('#back-plb-drain').onclick = back;
-  const out = root.querySelector('#plb-drain-result'), v = n => root.querySelector(`[name=${n}]`).value;
-  const calc = () => {
-    const r = drainRun({ diameter: v('diameter'), length: v('length'), slopeN: v('slopeN'), startDepth: v('startDepth'), castIron: !!v('castIron') });
-    if (!r.slope) { out.innerHTML = '<p class="muted">Cargá la pendiente.</p>'; return; }
-    const lim = SLOPES[v('diameter')];
-    out.innerHTML = `<p class="rf-total">Pendiente 1:${fmt(r.slopeN, 1)} = ${fmt(r.pct, 2)} % (${fmt(r.pct, 2)} cm por metro) · desnivel del tramo <b>${fmt(r.fall * 100, 1)} cm</b> · profundidad al final <b>${fmt(r.endDepth, 2)} m</b></p>
-      ${lim ? (r.slopeOk ? verdict('ok', `Pendiente dentro de 1:${lim.steep} a 1:${lim.flat} para ${v('diameter')} mm.`) : '') : verdict('warn', 'La norma no fija pendiente para los desagües secundarios: se controla que el tramo escurra.')}
-      ${r.warnings.map(w => verdict('bad', esc(w))).join('')}
-      ${r.selfClean ? verdict('ok', `Velocidad a sección llena: ${fmt(r.v, 2)} m/s (autolimpieza desde 0,60 m/s).`) : ''}
-      ${r.chamber ? verdict('ok', `Cámara de inspección al final: ${esc(r.chamber)}${r.endDepth > CHAMBER.shallow.depth ? ' (más de 1,20 m de profundidad)' : ''}.`) : ''}`;
-  };
-  live(root, calc);
-}
-
-/* ─────────── Cambio 165: pluviales ─────────── */
-export function renderRainTool(root, back) {
-  root.innerHTML = `${heading('PLOMERÍA · PLUVIALES', 'Pluviales', 'Cuántos caños de lluvia hacen falta según la superficie de techo que desagua en ellos.', 'back-plb-rain')}
-  <section class="panel"><div class="form-grid rf-grid-4"><label>Superficie de techo <span class="optional">(m², en planta)</span><input name="area" inputmode="decimal" value="100"></label><label>Tipo<select name="roof">${opts(ROOF_TYPES, 'pitched')}</select></label></div></section>
-  <section class="panel"><h2>Resultado</h2><div id="plb-rain-result"></div><p class="local-note">${esc(RAIN_REF)}.</p></section>`;
-  root.querySelector('#back-plb-rain').onclick = back;
-  const out = root.querySelector('#plb-rain-result'), v = n => root.querySelector(`[name=${n}]`).value;
-  const calc = () => {
-    const r = rainDownpipes(v('area'), v('roof'));
-    out.innerHTML = r.area ? `${verdict('ok', `<b>${r.n100} ${r.n100 === 1 ? 'caño' : 'caños'} de lluvia de 100 mm</b> (hasta ${fmt(r.roof.a100)} m² cada uno) o <b>${r.n150} de 150 mm</b> (hasta ${fmt(r.roof.a150)} m²).`)}<p class="muted">Caudal de cálculo: ${fmt(r.qLs, 2)} l/s.</p>` : '<p class="muted">Cargá la superficie.</p>';
-  };
-  live(root, calc);
-}
-
-/* ─────────── Cambio 166: sin cloaca ─────────── */
-export function renderSepticTool(root, back) {
-  root.innerHTML = `${heading('PLOMERÍA · SIN CLOACA', 'Sin cloaca', 'Cámara séptica, ensayo de infiltración, zanjas o pozo absorbente, y distancias en el terreno.', 'back-plb-septic')}
-  <section class="panel"><h2>Cámara séptica</h2><div class="form-grid rf-grid-4"><label>Personas que la usan<input name="persons" type="number" min="1" inputmode="numeric" value="4"></label></div><div id="plb-septic-result"></div>
-    <p class="local-note">${esc(SEPTIC.ref)}. Medidas útiles: tabla 2 del ${esc(FREPLATA)} (una sola cámara, 1,20 m de profundidad); por encima de 3.500 l, largo = 3 × ancho.</p></section>
-  <section class="panel"><h2>Ensayo de infiltración</h2><p class="muted">Pozos de unos 30 cm de diámetro y 60 cm de profundidad (al menos 6 en el área de las zanjas), con 5 cm de arena en el fondo. Saturar 12 horas manteniendo el agua 20 cm sobre la arena. Después medir cada 30 minutos cuánto baja el agua; se usa la última lectura, cuando las tres últimas difieren 5 mm o menos (${esc(FREPLATA)}).</p>
-    <div class="form-grid rf-grid-4">${[1, 2, 3, 4, 5, 6].map(i => `<label>Pozo ${i}: descenso en 30 min <span class="optional">(cm)</span><input data-drop inputmode="decimal"></label>`).join('')}</div><div id="plb-perc-result"></div></section>
-  <section class="panel"><h2>Distancias en el terreno</h2><div class="form-grid rf-grid-4"><label>Sistema<select name="system"><option value="trench">Zanjas de infiltración</option><option value="pit">Pozo absorbente</option><option value="septic">Cámara séptica</option></select></label></div>
-    <div class="form-grid rf-grid-4">${DISTANCES.map(d => `<label>${esc(d[1])} <span class="optional">(m)</span><input data-dist="${d[0]}" inputmode="decimal"></label>`).join('')}</div><div id="plb-dist-result"></div>
-    <p class="local-note">${esc(PIT_RULE)} ${esc(TRENCH_RULES)} Las distancias de zanjas y cámara son las del ${esc(FREPLATA)}, tabla 1. Si el municipio o la autoridad del agua de la provincia fija otras, mandan esas.</p></section>`;
-  root.querySelector('#back-plb-septic').onclick = back;
-  const v = n => root.querySelector(`[name=${n}]`).value;
-  const calc = () => {
-    const s = septicTank(v('persons'));
-    root.querySelector('#plb-septic-result').innerHTML = s.volume ? verdict('ok', `<b>Cámara séptica de ${fmt(s.volume)} litros</b> (250 l por persona, 1.500 l como mínimo). Medidas útiles: ${fmt(s.dims.length, 1)} m de largo × ${fmt(s.dims.width, 1)} m de ancho × ${fmt(s.dims.depth, 2)} m de profundidad de líquido.`) : '';
-    const p = percolation([...root.querySelectorAll('[data-drop]')].map(el => el.value));
-    const percOut = root.querySelector('#plb-perc-result');
-    if (!p) percOut.innerHTML = '<p class="muted">Cargá el descenso de cada pozo.</p>';
-    else {
-      const t = trenchLength(p.rate, v('persons'));
-      percOut.innerHTML = `<p class="rf-total">Velocidad de infiltración: <b>${fmt(p.rate, 1)} min/cm</b> (pozos: ${p.rates.map(r => fmt(r, 1)).join(' · ')})</p>
-        ${p.fast ? verdict('bad', `Infiltra demasiado rápido (menos de ${PERC_LIMITS.min} min/cm): el efluente llega a la napa sin depurarse. ${esc(PERC_LIMITS.ref)}.`) : p.slow ? verdict('bad', `Infiltra demasiado lento (más de ${PERC_LIMITS.max} min/cm): el terreno no sirve para zanjas. ${esc(PERC_LIMITS.ref)}.`) : verdict('ok', `Suelo apto. ${t ? `<b>${fmt(t.total)} m de zanja</b> para ${fmt(num(v('persons')))} personas (${fmt(t.perPerson, 2)} m por persona), en ${t.trenches} ${t.trenches === 1 ? 'zanja' : 'zanjas'} de ${CHAMBER.maxRun} m como máximo.` : ''}`)}`;
-    }
-    const checks = distanceChecks(Object.fromEntries([...root.querySelectorAll('[data-dist]')].map(el => [el.dataset.dist, el.value])), v('system'));
-    root.querySelector('#plb-dist-result').innerHTML = checks.length ? checks.map(c => verdict(c.ok ? 'ok' : 'bad', `${esc(c.label)}: ${fmt(c.value, 1)} m ${c.ok ? '≥' : '<'} ${fmt(c.min, 1)} m. <small>(${esc(c.ref)})</small>`)).join('') : '<p class="muted">Cargá las distancias medidas.</p>';
-  };
-  live(root, calc);
+  restoreDom(root, hook?.prefill);
+  live(root, withReport(calc, hook, root, out, () => {
+    const r = electricHeater({ persons: v('persons'), showersPerPerson: v('showers'), lpm: v('lpm'), minutes: v('minutes'), useT: v('useT'), coldT: v('coldT'), storeT: v('storeT'), otherL: v('otherL'), kw: v('kw') });
+    return [{ title: 'Agua de mezcla en la hora pico', formula: 'Mezcla = personas × duchas × l/min × minutos + otros', values: `${fmt(num(v('persons')))} × ${fmt(num(v('showers')), 1)} × ${fmt(num(v('lpm')))} × ${fmt(num(v('minutes')))} + ${fmt(num(v('otherL')))} = ${fmt(r.mix)} l`, ref: 'Práctica de dimensionamiento (caudal y duración de la ducha)' },
+      { title: 'Agua del termotanque', formula: 'V = mezcla × (uso − fría) ÷ (termotanque − fría)', values: `${fmt(r.mix)} × (${fmt(num(v('useT')))} − ${fmt(num(v('coldT')))}) ÷ (${fmt(num(v('storeT')))} − ${fmt(num(v('coldT')))}) = ${fmt(r.stored)} l`, ref: 'Balance de mezcla' },
+      { title: 'Energía y recuperación', formula: 'kWh = litros × ΔT ÷ 860 · horas = kWh ÷ kW', values: `${fmt(r.size || r.stored)} × ${fmt(num(v('storeT')) - num(v('coldT')))} ÷ 860 = ${fmt(r.kwh, 1)} kWh${r.hours ? ` · ${fmt(r.hours, 1)} h` : ''}`, ref: '1 kWh calienta 860 l de agua 1 °C' }]; }));
 }
 
 /* ─────────── Datos de la norma ─────────── */
