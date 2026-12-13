@@ -55,8 +55,10 @@ export function renderRefrigerationRoot(root, back = () => {}) {
 
 const emptyRoom = n => ({ name: `Ambiente ${n}`, length: '', width: '', height: '2.6', factor: 50 });
 
-export function renderBasicCooling(root, back = () => {}) {
-  const rooms = [emptyRoom(1)];
+// Cambio 178: con `hook` (Calculadora) se rellena desde el historial y se informan los pasos para el modo clase.
+export function renderBasicCooling(root, back = () => {}, hook = null) {
+  const saved = Array.isArray(hook?.prefill?.rooms) ? hook.prefill.rooms.filter(r => r && typeof r === 'object') : [];
+  const rooms = saved.length ? saved.map((r, i) => ({ ...emptyRoom(i + 1), ...r })) : [emptyRoom(1)];
   root.innerHTML = `<div class="page-heading"><div><p class="eyebrow">REFRIGERACIÓN · CÁLCULO RÁPIDO</p><h1>Cálculo básico de frigorías</h1><p class="muted">Medí cada ambiente y elegí si es fresco o caluroso. La app multiplica el volumen por 50 o 60 y sugiere el equipo.</p></div><button class="secondary" id="back-cooling">← Refrigeración</button></div>
   <section class="panel"><div class="section-title"><div><h2>Ambientes</h2><p class="muted">Las medidas van en metros. Podés usar coma o punto.</p></div><button class="primary" id="add-cooling-room">＋ Agregar ambiente</button></div>
     <div id="cooling-rooms"></div>
@@ -76,9 +78,23 @@ export function renderBasicCooling(root, back = () => {}) {
   };
   const updateTotals = () => {
     const results = rooms.map(basicCooling).filter(Boolean);
-    if (!results.length) { totalBox.innerHTML = ''; return; }
+    if (!results.length) { totalBox.innerHTML = ''; report(); return; }
     const frig = results.reduce((a, r) => a + r.frig, 0);
+    if (hook && rooms.length === 1) {
+      const r = results[0], sz = r.suggested;
+      totalBox.innerHTML = `<p class="rf-total"><b>${esc(rooms[0].name || 'Ambiente')}: ${fmt(r.frig)} frigorías/h (≈ ${fmt(r.watts)} W) · equipo sugerido ${sz ? `${fmt(sz.frig)} frigorías` : 'más de 15.000 frigorías'}</b></p>`;
+      report(); return;
+    }
     totalBox.innerHTML = rooms.length > 1 ? `<p><b>Total de los ${results.length} ambientes calculados: ${fmt(frig)} frigorías/h (≈ ${fmt(frig * KCAL_TO_W)} W).</b> Normalmente se pone un equipo por ambiente, según lo sugerido en cada uno.</p>` : '';
+    report();
+  };
+  // Pasos del modo clase: volumen y frigorías por ambiente (regla práctica de campo).
+  const report = () => {
+    if (!hook) return;
+    const steps = [];
+    rooms.forEach(r => { const c = basicCooling(r); if (!c) return;
+      steps.push({ title: r.name || 'Ambiente', formula: 'Frigorías/h = largo × ancho × alto × factor (50 fresco · 60 caluroso)', values: `${fmt(num(r.length), 2)} × ${fmt(num(r.width), 2)} × ${fmt(num(r.height), 2)} = ${fmt(c.volume, 1)} m³ × ${c.factor} = ${fmt(c.frig)} frigorías/h · × 1,163 = ${fmt(c.watts)} W`, ref: 'Regla práctica de campo para ambientes comunes (para comercios usar el cálculo completo)' }); });
+    hook.report({ rooms: rooms.map(r => ({ ...r })) }, steps, totalBox);
   };
   const draw = () => {
     host.innerHTML = rooms.map((r, i) => `<article class="cooling-room" data-room="${i}">

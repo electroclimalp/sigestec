@@ -3,12 +3,16 @@
 // con respaldo normativo (CIRSOC, IRAM) o con reglas de práctica marcadas. No se calculan estructuras.
 import { NOT_STRUCTURAL, REGULATIONS, UNITS, MORTARS, MORTAR_NOTE, JOINT, WALL_LIMITS_REF, EXPOSURE, EXPOSURE_NOTE, AIR_REF, COVERS, COVERS_REF, CONCRETE_CLASSES, PLAIN_MIXES, BAR_DIAMETERS, STEEL_REF, PRACTICE } from './construction-norms.js';
 import { num, roomTakeoff, masonry, concreteVolume, concrete, rebar, barMass, mesh, mergeMaterials } from './construction-calc.js';
+import { BAR_LENGTH } from './construction-norms.js';
 import { LABOR_FOR } from './construction-catalog.js';
 import { renderWorkList, addItemToWork } from './construction-works.js';
 import { esc, fmt, verdict, matTable, practice, toolScreen } from './construction-shared.js';
 import { renderFinishTool, renderPaintTool, renderRoofTool, renderDrywallTool, renderExcavationTool, renderThermalTool } from './construction-tools.js';
 
 const v = (s, k, d) => (s && s[k] !== undefined ? s[k] : d);
+// Cambio 181: pasos del modo clase y reporte a la Calculadora.
+const PRACT = 'Regla de práctica (se puede cambiar el valor)';
+const reportTo = (hook, state, steps, out) => { if (!hook) return; let sp = []; try { sp = steps() || []; } catch (e) { console.error(e); } hook.report(state, sp, out); };
 
 export function renderConstructionRoot(root, back = () => {}) {
   const card = (id, icon, title, text) => `<button class="module-card" id="${id}"><span class="module-icon">${icon}</span><strong>${title}</strong><small>${text}</small></button>`;
@@ -34,9 +38,11 @@ export function renderConstructionRoot(root, back = () => {}) {
 }
 
 /* ─────────── C1: cómputo por ambientes ─────────── */
-export function renderRoomsTool(root, back) {
+export function renderRoomsTool(root, back, hook = null) {
   const rooms = [{ id: crypto.randomUUID(), name: 'Ambiente 1', length: '', width: '', height: '2.60' }], openings = [];
   let deductOver = '0';
+  const pf = hook?.prefill;
+  if (pf && Array.isArray(pf.rooms) && pf.rooms.length) { rooms.splice(0, rooms.length, ...JSON.parse(JSON.stringify(pf.rooms))); if (Array.isArray(pf.openings)) openings.push(...JSON.parse(JSON.stringify(pf.openings))); if (pf.deductOver !== undefined) deductOver = String(pf.deductOver); }
   root.innerHTML = `<div class="page-heading"><div><p class="eyebrow">CONSTRUCCIÓN · AMBIENTES</p><h1>Cómputo por ambientes</h1><p class="muted">Medidas interiores en metros. Las aberturas se descuentan de las paredes y las puertas, del zócalo.</p></div><button class="secondary" id="back-cn-rooms">← Construcción</button></div>
   <section class="panel"><div class="section-title"><div><h2>Ambientes</h2></div><button class="primary" id="add-room">＋ Ambiente</button></div><div id="cn-rooms"></div>
     <div class="section-title"><div><h2>Aberturas</h2><p class="muted">Puertas y ventanas de cada ambiente (ancho × alto).</p></div><button class="secondary" id="add-opening">＋ Abertura</button></div><div id="cn-openings"></div>
@@ -44,7 +50,9 @@ export function renderRoomsTool(root, back) {
   <section class="panel"><h2>Resultado</h2><div id="cn-rooms-result"></div></section>`;
   root.querySelector('#back-cn-rooms').onclick = back;
   const out = root.querySelector('#cn-rooms-result');
-  const calc = () => {
+  root.querySelector('#cn-deduct').value = deductOver;
+  const calc = () => { calc0(); reportTo(hook, { rooms, openings, deductOver }, () => roomTakeoff(rooms, openings, { deductOver }).rows.filter(x => x.floor > 0).slice(0, 8).map(x => ({ title: x.name, formula: 'Piso = largo × ancho · Paredes = 2 × (largo + ancho) × alto − aberturas · Zócalo = perímetro − puertas', values: `Piso ${fmt(x.floor)} m² · paredes ${fmt(x.wallsGross)} − ${fmt(x.openings)} = ${fmt(x.walls)} m² · zócalo ${fmt(x.perimeter)} m − puertas = ${fmt(x.skirting)} m`, ref: 'Cómputo métrico (medidas interiores)' })), out); };
+  const calc0 = () => {
     const r = roomTakeoff(rooms, openings, { deductOver });
     const t = r.totals, crit = deductOver === '0' ? 'aberturas descontadas' : `descontadas las aberturas de más de ${String(deductOver).replace('.', ',')} m²`;
     out.innerHTML = `<table class="rf-table"><thead><tr><th>Ambiente</th><th class="num">Piso</th><th class="num">Paredes (neto)</th><th class="num">Aberturas</th><th class="num">Zócalo</th></tr></thead><tbody>${r.rows.map(x => `<tr><td>${esc(x.name)}</td><td class="num">${fmt(x.floor)} m²</td><td class="num">${fmt(x.walls)} m²</td><td class="num">${fmt(x.openings)} m²</td><td class="num">${fmt(x.skirting)} m</td></tr>`).join('')}<tr><td><b>Total</b></td><td class="num"><b>${fmt(t.floor)} m²</b></td><td class="num"><b>${fmt(t.walls)} m²</b></td><td class="num">${fmt(t.openings)} m²</td><td class="num"><b>${fmt(t.skirting)} m</b></td></tr></tbody></table>
@@ -72,8 +80,12 @@ export function renderRoomsTool(root, back) {
 }
 
 /* ─────────── C2: mampostería ─────────── */
-export function renderMasonryTool(root, back) {
-  toolScreen(root, back, { id: 'cn-masonry', eyebrow: 'MAMPOSTERÍA', title: 'Mampostería', sub: 'Superficie neta del muro (ya descontadas las aberturas). Las medidas del mampuesto se pueden cambiar por las del corralón.',
+export function renderMasonryTool(root, back, hook = null) {
+  toolScreen(root, back, { hook, steps: s => { const r = masonry({ ...s }); const header = s.bond === 'header' && !r.unit.hollow, face = header ? num(s.W) : num(s.L), j = num(s.joint);
+      return [{ title: 'Mampuestos por m²', formula: 'n = 1 ÷ ((largo + junta) × (alto + junta))', values: `1.000.000 ÷ ((${fmt(face, 0)} + ${fmt(j, 0)}) × (${fmt(num(s.H), 0)} + ${fmt(j, 0)})) = ${fmt(r.perM2, 1)} u/m²`, ref: 'Geometría del muro; junta según CIRSOC 501-E' },
+        { title: 'Cantidad', formula: 'N = superficie × n × (1 + desperdicio)', values: `${fmt(num(s.area))} × ${fmt(r.perM2, 1)} × ${fmt(1 + num(s.waste) / 100, 2)} = ${fmt(r.units, 0)} u`, ref: PRACT + ' para el desperdicio' },
+        { title: 'Mortero', formula: 'V = superficie × (espesor − volumen de mampuestos por m²)', values: `${fmt(num(s.area))} m² × ${fmt(r.mortarPerM2, 3)} m³/m² = ${fmt(r.mortarM3, 3)} m³`, ref: `Mortero ${r.mortar.id}: ${r.mortar.ref}` }]; },
+    id: 'cn-masonry', eyebrow: 'MAMPOSTERÍA', title: 'Mampostería', sub: 'Superficie neta del muro (ya descontadas las aberturas). Las medidas del mampuesto se pueden cambiar por las del corralón.',
     fields: s => { const u = UNITS.find(x => x.id === v(s, 'unitId', 'common')) || UNITS[0]; return [
       { k: 'unitId', label: 'Mampuesto', type: 'select', value: v(s, 'unitId', 'common'), options: UNITS.map(x => [x.id, x.label]) },
       ...(u.hollow ? [] : [{ k: 'bond', label: 'Aparejo', type: 'select', value: v(s, 'bond', 'stretcher'), options: [['stretcher', 'A soga (muro del ancho del ladrillo)'], ['header', 'A tizón (muro del largo del ladrillo)']] }]),
@@ -95,9 +107,14 @@ export function renderMasonryTool(root, back) {
 }
 
 /* ─────────── C3: hormigón ─────────── */
-export function renderConcreteTool(root, back) {
+export function renderConcreteTool(root, back, hook = null) {
   const ELEMENTS = [['base', 'Bases', 'found', 'prism'], ['footing', 'Cimientos y vigas de fundación', 'found', 'prism'], ['raft', 'Platea', 'found', 'slab'], ['column', 'Columnas', 'struct', 'prism'], ['beam', 'Vigas y encadenados', 'struct', 'prism'], ['slab', 'Losas', 'struct', 'slab'], ['subfloor', 'Contrapiso o vereda (no estructural)', 'subfloor', 'slab'], ['lean', 'Hormigón de limpieza (no estructural)', 'found', 'slab']];
-  toolScreen(root, back, { id: 'cn-concrete', eyebrow: 'HORMIGÓN', title: 'Hormigón', sub: 'Volumen por elemento con las medidas del proyecto. Para estructura, hormigón elaborado de la clase que fija el proyecto.',
+  toolScreen(root, back, { hook, steps: s => { const el = ELEMENTS.find(e => e[0] === s.element) || ELEMENTS[4], slab = el[3] === 'slab', plain = ['subfloor', 'lean'].includes(el[0]), vol = concreteVolume({ shape: el[3], ...s }), r = concrete({ volume: vol, mode: plain ? (s.mode || 'plain') : 'ready', cls: s.cls || 'H-25', waste: s.waste, exposureId: s.exposureId || 'A1' });
+      const out = [{ title: 'Volumen', formula: slab ? 'V = superficie × espesor' : 'V = largo × ancho × alto × cantidad', values: slab ? `${fmt(num(s.area))} m² × ${fmt(num(s.thick) / 100, 3)} m = ${fmt(vol, 3)} m³` : `${fmt(num(s.length))} × ${fmt(num(s.width))} × ${fmt(num(s.height))} × ${fmt(Math.max(1, num(s.count) || 1), 0)} = ${fmt(vol, 3)} m³`, ref: 'Medidas del proyecto' },
+        { title: 'A pedir', formula: 'V pedido = V × (1 + desperdicio)', values: `${fmt(vol, 3)} × ${fmt(1 + num(s.waste) / 100, 2)} = ${fmt(r.order)} m³`, ref: PRACT }];
+      if (!plain) out.push({ title: 'Clase mínima por exposición', formula: 'Según la clase de exposición del elemento', values: `${r.exposure.id} → ${r.exposure.minClass}, a/c ≤ ${fmt(r.exposure.wc)}`, ref: r.exposure.ref });
+      return out; },
+    id: 'cn-concrete', eyebrow: 'HORMIGÓN', title: 'Hormigón', sub: 'Volumen por elemento con las medidas del proyecto. Para estructura, hormigón elaborado de la clase que fija el proyecto.',
     fields: s => { const el = ELEMENTS.find(e => e[0] === v(s, 'element', 'beam')) || ELEMENTS[4], slab = el[3] === 'slab', plain = ['subfloor', 'lean'].includes(el[0]); return [
       { k: 'element', label: 'Elemento', type: 'select', value: el[0], options: ELEMENTS.map(e => [e[0], e[1]]) },
       ...(slab ? [{ k: 'area', label: 'Superficie', hint: 'm²', value: v(s, 'area', '') }, { k: 'thick', label: 'Espesor', hint: 'cm', value: v(s, 'thick', '') }]
@@ -120,8 +137,9 @@ export function renderConcreteTool(root, back) {
 }
 
 /* ─────────── C4: hierro ─────────── */
-export function renderRebarTool(root, back) {
+export function renderRebarTool(root, back, hook = null) {
   const rows = [{ d: '8', length: '', count: '' }];
+  const pf = hook?.prefill; if (pf && Array.isArray(pf.rows) && pf.rows.length) rows.splice(0, rows.length, ...JSON.parse(JSON.stringify(pf.rows)));
   root.innerHTML = `<div class="page-heading"><div><p class="eyebrow">CONSTRUCCIÓN · HIERRO</p><h1>Hierro</h1><p class="muted">Cargá la planilla de armaduras del proyecto: diámetro, largo de cada barra cortada (con ganchos y empalmes) y cantidad.</p></div><button class="secondary" id="back-cn-rebar">← Construcción</button></div>
   <section class="panel"><div class="section-title"><div><h2>Planilla de armaduras</h2></div><button class="primary" id="add-bar">＋ Posición</button></div><div id="cn-bars"></div>
     <div class="form-grid rf-grid-4"><label>Desperdicio por recortes <span class="optional">(%)</span><input id="cn-bar-waste" inputmode="decimal" value="5"></label><label>Malla: superficie <span class="optional">(m²)</span><input id="cn-mesh-area" inputmode="decimal"></label><label>Malla: solape <span class="optional">(%)</span><input id="cn-mesh-lap" inputmode="decimal" value="15"></label></div></section>
@@ -130,7 +148,12 @@ export function renderRebarTool(root, back) {
   root.querySelector('#back-cn-rebar').onclick = back;
   const out = root.querySelector('#cn-rebar-result'), addBtn = root.querySelector('#cn-rebar-add');
   let item = null;
-  const calc = () => {
+  if (pf) { if (pf.waste !== undefined) root.querySelector('#cn-bar-waste').value = pf.waste; if (pf.meshArea !== undefined) root.querySelector('#cn-mesh-area').value = pf.meshArea; if (pf.meshLap !== undefined) root.querySelector('#cn-mesh-lap').value = pf.meshLap; }
+  const calc = () => { calc0(); const waste = root.querySelector('#cn-bar-waste').value, meshArea = root.querySelector('#cn-mesh-area').value, meshLap = root.querySelector('#cn-mesh-lap').value;
+    reportTo(hook, { rows, waste, meshArea, meshLap }, () => { const r = rebar(rows, { waste }), m = mesh({ area: meshArea, lap: meshLap });
+      return [...r.lines.map(l => ({ title: `Ø${l.d} mm`, formula: `kg = metros × (1 + desperdicio) × kg/m · barras = metros × (1 + desperdicio) ÷ ${BAR_LENGTH} m`, values: `${fmt(l.length)} m × ${fmt(1 + num(waste) / 100, 2)} × ${fmt(l.kgPerM, 3)} = ${fmt(l.kg)} kg · ${l.bars} barras`, ref: STEEL_REF })),
+        ...(m.panels ? [{ title: 'Malla', formula: 'Paños = superficie × (1 + solape) ÷ (2,4 × 6 m)', values: `${fmt(num(meshArea))} × ${fmt(1 + num(meshLap) / 100, 2)} ÷ 14,4 = ${m.panels} paños`, ref: PRACT }] : [])]; }, out); };
+  const calc0 = () => {
     const r = rebar(rows, { waste: root.querySelector('#cn-bar-waste').value }), m = mesh({ area: root.querySelector('#cn-mesh-area').value, lap: root.querySelector('#cn-mesh-lap').value });
     const materials = mergeMaterials([...r.materials, ...m.materials]);
     item = materials.length ? { rubro: 'struct', name: 'Armaduras de acero', unit: 'kg', qty: r.kg, laborId: '', materials, source: 'Planilla de armaduras del proyecto' } : null;

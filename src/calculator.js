@@ -3,8 +3,10 @@
 // tarjeta del Panel principal o el acceso directo del ícono de la app (manifest «shortcuts»).
 // Índice con buscador, favoritos ★ e historial (ambos viajan con la sincronización), modo clase y modo proyector.
 // Los cálculos de Electricidad usan la pantalla común (calculator-core.js) con historial, Compartir y PDF.
-// Los de los demás oficios abren por ahora sus herramientas de siempre (los Cambios 178 a 181 los pasan a este formato).
-import { esc, nf, opt, normText, classToggle, setClassMode, projectorButton, wireProjector, listHistory, deleteHistory, clearHistory, getFavorites, toggleFavorite, calcScreen, live, kpis } from './calculator-core.js';
+// Cambios 178–181 (v0.6.39): las herramientas de Refrigeración, Gas, Plomería y Construcción se abren con adoptTool:
+// modo clase con sus pasos, historial, Compartir y PDF. Quedan como enlace las que guardan registros propios
+// (cálculo completo de frigorías) y las hojas de datos de la norma.
+import { adoptTool, esc, nf, opt, normText, classToggle, setClassMode, projectorButton, wireProjector, listHistory, deleteHistory, clearHistory, getFavorites, toggleFavorite, calcScreen, live, kpis } from './calculator-core.js';
 import { quantitiesFor, convert, QUANTITIES } from './calculator-units.js';
 import { tradeLabel } from './workspaces.js';
 import { renderCableCalculator, renderPatCalculator } from './electric-calculator.js';
@@ -19,6 +21,9 @@ import { renderFinishTool, renderPaintTool, renderRoofTool, renderDrywallTool, r
 
 const UNITS = { id: 'units', group: 'Conversor y datos', icon: '⇄', title: 'Conversor de unidades', desc: 'Las unidades de tu oficio.', keys: 'unidades convertir pasar', full: true, open: (root, back, ctx, tradeId) => renderUnitConverter(root, back, tradeId) };
 const e = (id, group, icon, title, desc, keys, open, full = true) => ({ id, group, icon, title, desc, keys, open, full });
+// Cambios 178–181: las herramientas de cada oficio se abren dentro de la calculadora (modo clase, historial, Compartir, PDF).
+const adopt = (calcId, title, render) => (root, back, ctx, tradeId) => adoptTool(root, back, { tradeId, tradeLabel: tradeLabel(tradeId).toLocaleUpperCase('es-AR'), calcId, title, render, ctx });
+const ea = (id, group, icon, title, desc, keys, render) => e(id, group, icon, title, desc, keys, adopt(id, title, render), true);
 
 export const CALCULATORS = Object.freeze({
   electricity: [
@@ -38,46 +43,46 @@ export const CALCULATORS = Object.freeze({
     UNITS
   ],
   refrigeration: [
-    e('basic', 'Frigorías', '❄', 'Cálculo básico de frigorías', 'Volumen × 50 o 60. Dormitorios y casas comunes.', 'frigorias basico volumen dormitorio', (r, b) => renderBasicCooling(r, b), false),
+    ea('basic', 'Frigorías', '❄', 'Cálculo básico de frigorías', 'Volumen × 50 o 60. Dormitorios y casas comunes.', 'frigorias basico volumen dormitorio', renderBasicCooling),
     e('load', 'Frigorías', '∑', 'Cálculo completo de frigorías', 'Comercios, oficinas e industrias: carga térmica por componentes.', 'carga termica frigorias comercio completo', (r, b) => renderCoolingLoads(r, b), false),
-    e('pt', 'Diagnóstico', '⇅', 'Tabla presión-temperatura', 'R410A, R32, R22 y AN22 plus.', 'pt presion temperatura saturacion tabla gas', (r, b) => renderPtTool(r, b), false),
-    e('static', 'Diagnóstico', '◉', 'Presión estática con el equipo detenido', 'Si la presión corresponde a la temperatura ambiente.', 'estatica parado detenido presion', (r, b) => renderStaticTool(r, b), false),
-    e('working', 'Diagnóstico', '↕', 'Presiones de trabajo en frío', 'Baja y alta esperadas según la temperatura exterior.', 'presion trabajo baja alta frio', (r, b) => renderWorkingTool(r, b), false),
-    e('superheat', 'Diagnóstico', '°', 'Recalentamiento y subenfriamiento', 'Con presión y temperatura de cañería.', 'recalentamiento subenfriamiento superheat subcooling', (r, b) => renderSuperheatTool(r, b), false),
-    e('airdelta', 'Diagnóstico', 'Δ', 'Salto térmico del aire', 'Entrada y salida de la unidad interior.', 'salto termico aire delta', (r, b) => renderAirDeltaTool(r, b), false),
-    e('charge', 'Instalación', '⚖', 'Carga adicional por metro de cañería', 'Gramos de gas a agregar.', 'carga adicional gas metro cañeria gramos', (r, b) => renderChargeTool(r, b), false),
+    ea('pt', 'Diagnóstico', '⇅', 'Tabla presión-temperatura', 'R410A, R32, R22 y AN22 plus.', 'pt presion temperatura saturacion tabla gas', renderPtTool),
+    ea('static', 'Diagnóstico', '◉', 'Presión estática con el equipo detenido', 'Si la presión corresponde a la temperatura ambiente.', 'estatica parado detenido presion', renderStaticTool),
+    ea('working', 'Diagnóstico', '↕', 'Presiones de trabajo en frío', 'Baja y alta esperadas según la temperatura exterior.', 'presion trabajo baja alta frio', renderWorkingTool),
+    ea('superheat', 'Diagnóstico', '°', 'Recalentamiento y subenfriamiento', 'Con presión y temperatura de cañería.', 'recalentamiento subenfriamiento superheat subcooling', renderSuperheatTool),
+    ea('airdelta', 'Diagnóstico', 'Δ', 'Salto térmico del aire', 'Entrada y salida de la unidad interior.', 'salto termico aire delta', renderAirDeltaTool),
+    ea('charge', 'Instalación', '⚖', 'Carga adicional por metro de cañería', 'Gramos de gas a agregar.', 'carga adicional gas metro cañeria gramos', renderChargeTool),
     UNITS
   ],
   gas: [
-    e('pipes', 'Instalación', '⌀', 'Diámetro de cañerías', 'Consumo y diámetro por tramo con las tablas de la NAG-200.', 'diametro cañeria tramo consumo nag 200', (r, b) => renderPipeSizing(r, b), false),
-    e('location', 'Instalación', '⌂', 'Ubicación y ventilación', 'Si el artefacto va en ese local y qué rejillas lleva.', 'ubicacion ventilacion rejilla local volumen', (r, b) => renderLocationTool(r, b), false),
-    e('cylinders', 'Instalación', '⛽', 'Gas envasado: cilindros', 'Cuántos cilindros según consumo y temperatura.', 'cilindros garrafa envasado glp', (r, b) => renderCylinderTool(r, b), false),
-    e('heating', 'Calefacción', '♨', 'Calefacción', 'Pérdidas de calor, radiadores, caldera y calefactores.', 'calefaccion perdidas radiadores elementos caldera', (r, b) => renderHeatingTool(r, b), false),
+    ea('pipes', 'Instalación', '⌀', 'Diámetro de cañerías', 'Consumo y diámetro por tramo con las tablas de la NAG-200.', 'diametro cañeria tramo consumo nag 200', renderPipeSizing),
+    ea('location', 'Instalación', '⌂', 'Ubicación y ventilación', 'Si el artefacto va en ese local y qué rejillas lleva.', 'ubicacion ventilacion rejilla local volumen', renderLocationTool),
+    ea('cylinders', 'Instalación', '⛽', 'Gas envasado: cilindros', 'Cuántos cilindros según consumo y temperatura.', 'cilindros garrafa envasado glp', renderCylinderTool),
+    ea('heating', 'Calefacción', '♨', 'Calefacción', 'Pérdidas de calor, radiadores, caldera y calefactores.', 'calefaccion perdidas radiadores elementos caldera', renderHeatingTool),
     e('norm', 'Datos', '§', 'Datos de la norma', 'Hermeticidad, presiones de suministro y criterios de la NAG-200.', 'norma hermeticidad prueba presion suministro', (r, b) => renderGasNorm(r, b), false),
     UNITS
   ],
   plumbing: [
-    e('reserve', 'Agua', '▥', 'Reserva y tanque', 'Litros de reserva, tanque comercial y autonomía.', 'reserva tanque litros autonomia', (r, b) => renderReserveTool(r, b), false),
-    e('water', 'Agua', '⌀', 'Diámetros y presión del agua', 'Caudal simultáneo, diámetro y presión al último artefacto.', 'diametro presion caudal agua', (r, b) => renderWaterTool(r, b), false),
-    e('pump', 'Agua', '⟳', 'Bomba', 'Presurizadora o elevadora: caudal y altura.', 'bomba presurizadora elevadora altura', (r, b) => renderPumpTool(r, b), false),
-    e('hot', 'Agua', '♨', 'Agua caliente eléctrica', 'Termotanque: litros, energía y recuperación.', 'termotanque agua caliente electrico', (r, b) => renderHotWaterTool(r, b), false),
-    e('drain', 'Desagües', '↘', 'Desagües y pendientes', 'Diámetro, pendiente, profundidad y velocidad.', 'desague pendiente cloaca camara', (r, b) => renderDrainTool(r, b), false),
-    e('rain', 'Desagües', '☂', 'Pluviales', 'Caños de lluvia según la superficie del techo.', 'pluvial lluvia techo bajada', (r, b) => renderRainTool(r, b), false),
-    e('septic', 'Desagües', '◒', 'Sin cloaca', 'Cámara séptica, infiltración, zanjas y pozo.', 'septica pozo absorbente zanja infiltracion', (r, b) => renderSepticTool(r, b), false),
+    ea('reserve', 'Agua', '▥', 'Reserva y tanque', 'Litros de reserva, tanque comercial y autonomía.', 'reserva tanque litros autonomia', renderReserveTool),
+    ea('water', 'Agua', '⌀', 'Diámetros y presión del agua', 'Caudal simultáneo, diámetro y presión al último artefacto.', 'diametro presion caudal agua', renderWaterTool),
+    ea('pump', 'Agua', '⟳', 'Bomba', 'Presurizadora o elevadora: caudal y altura.', 'bomba presurizadora elevadora altura', renderPumpTool),
+    ea('hot', 'Agua', '♨', 'Agua caliente eléctrica', 'Termotanque: litros, energía y recuperación.', 'termotanque agua caliente electrico', renderHotWaterTool),
+    ea('drain', 'Desagües', '↘', 'Desagües y pendientes', 'Diámetro, pendiente, profundidad y velocidad.', 'desague pendiente cloaca camara', renderDrainTool),
+    ea('rain', 'Desagües', '☂', 'Pluviales', 'Caños de lluvia según la superficie del techo.', 'pluvial lluvia techo bajada', renderRainTool),
+    ea('septic', 'Desagües', '◒', 'Sin cloaca', 'Cámara séptica, infiltración, zanjas y pozo.', 'septica pozo absorbente zanja infiltracion', renderSepticTool),
     e('norm', 'Datos', '§', 'Datos de la norma', 'Reservas, diámetros, pendientes y pruebas.', 'norma osn eras', (r, b) => renderPlumbingNorm(r, b), false),
     UNITS
   ],
   construction: [
-    e('rooms', 'Cómputo', '▦', 'Cómputo por ambientes', 'Pisos, paredes, cielorrasos y zócalos.', 'ambientes superficie pisos paredes zocalo', (r, b) => renderRoomsTool(r, b), false),
-    e('masonry', 'Cómputo', '🧱', 'Mampostería', 'Ladrillos o bloques y mortero por m². CIRSOC 501-E.', 'mamposteria ladrillos bloques mortero', (r, b) => renderMasonryTool(r, b), false),
-    e('concrete', 'Cómputo', '⬛', 'Hormigón', 'Volumen y clase mínima por exposición. CIRSOC 201-2025.', 'hormigon volumen clase', (r, b) => renderConcreteTool(r, b), false),
-    e('rebar', 'Cómputo', '⌗', 'Hierro', 'Kilos y barras de 12 m, y mallas.', 'hierro acero barras kilos malla', (r, b) => renderRebarTool(r, b), false),
-    e('finish', 'Terminaciones', '▤', 'Revoques, contrapisos y cerámicos', 'Mezclas, carpetas, piezas y adhesivo.', 'revoque contrapiso ceramico carpeta adhesivo', (r, b) => renderFinishTool(r, b), false),
-    e('paint', 'Terminaciones', '🖌', 'Pintura', 'Litros y envases.', 'pintura litros latex', (r, b) => renderPaintTool(r, b), false),
-    e('roof', 'Terminaciones', '⌂', 'Cubiertas y madera', 'Chapas por faldón y pies cuadrados.', 'chapa techo cubierta madera pies', (r, b) => renderRoofTool(r, b), false),
-    e('drywall', 'Terminaciones', '▯', 'Construcción en seco', 'Placas, montantes y soleras.', 'seco durlock placa montante', (r, b) => renderDrywallTool(r, b), false),
-    e('excavation', 'Cómputo', '⛏', 'Excavación', 'Volumen, esponjamiento y volquetes.', 'excavacion zanja volquete', (r, b) => renderExcavationTool(r, b), false),
-    e('thermal', 'Terminaciones', '❄', 'Aislación térmica', 'K de muros y techos. IRAM 11605.', 'aislacion termica transmitancia k', (r, b) => renderThermalTool(r, b), false),
+    ea('rooms', 'Cómputo', '▦', 'Cómputo por ambientes', 'Pisos, paredes, cielorrasos y zócalos.', 'ambientes superficie pisos paredes zocalo', renderRoomsTool),
+    ea('masonry', 'Cómputo', '🧱', 'Mampostería', 'Ladrillos o bloques y mortero por m². CIRSOC 501-E.', 'mamposteria ladrillos bloques mortero', renderMasonryTool),
+    ea('concrete', 'Cómputo', '⬛', 'Hormigón', 'Volumen y clase mínima por exposición. CIRSOC 201-2025.', 'hormigon volumen clase', renderConcreteTool),
+    ea('rebar', 'Cómputo', '⌗', 'Hierro', 'Kilos y barras de 12 m, y mallas.', 'hierro acero barras kilos malla', renderRebarTool),
+    ea('finish', 'Terminaciones', '▤', 'Revoques, contrapisos y cerámicos', 'Mezclas, carpetas, piezas y adhesivo.', 'revoque contrapiso ceramico carpeta adhesivo', renderFinishTool),
+    ea('paint', 'Terminaciones', '🖌', 'Pintura', 'Litros y envases.', 'pintura litros latex', renderPaintTool),
+    ea('roof', 'Terminaciones', '⌂', 'Cubiertas y madera', 'Chapas por faldón y pies cuadrados.', 'chapa techo cubierta madera pies', renderRoofTool),
+    ea('drywall', 'Terminaciones', '▯', 'Construcción en seco', 'Placas, montantes y soleras.', 'seco durlock placa montante', renderDrywallTool),
+    ea('excavation', 'Cómputo', '⛏', 'Excavación', 'Volumen, esponjamiento y volquetes.', 'excavacion zanja volquete', renderExcavationTool),
+    ea('thermal', 'Terminaciones', '❄', 'Aislación térmica', 'K de muros y techos. IRAM 11605.', 'aislacion termica transmitancia k', renderThermalTool),
     e('norm', 'Datos', '§', 'Reglamentos y datos', 'Qué rige cada cosa y datos de referencia.', 'reglamento cirsoc norma', (r, b) => renderConstructionNorm(r, b), false),
     UNITS
   ]
@@ -106,7 +111,7 @@ export async function renderCalculator(root, back, tradeId) {
     ${favList.length ? `<section class="calc-group" data-calc-group="fav"><h2>★ Favoritos</h2><div class="module-grid calc-grid">${favList.map(card).join('')}</div></section>` : ''}
     ${groups.map(g => `<section class="calc-group" data-calc-group="${esc(g)}"><h2>${esc(g)}</h2><div class="module-grid calc-grid">${list.filter(c => c.group === g).map(card).join('')}</div></section>`).join('')}
     <p class="empty calc-no-match" id="calc-no-match" hidden>No hay cálculos con esa palabra en ${esc(label)}.</p>
-    ${partial ? `<p class="local-note">Estos cálculos de ${esc(label)} abren las herramientas del oficio. El modo clase, el historial y Compartir les llegan en los próximos Cambios.</p>` : ''}
+    ${partial ? `<p class="local-note">${esc(list.filter(c => !c.full).map(c => `«${c.title}»`).join(' y '))} se ${list.filter(c => !c.full).length > 1 ? 'abren' : 'abre'} como en el oficio, sin historial.</p>` : ''}
     <section class="panel calc-history"><div class="section-title"><div><h2>Historial</h2><p class="muted">Tus últimos ${history.length ? history.length : ''} cálculos de ${esc(label)}. Viajan con tu cuenta a tus otros equipos.</p></div>${history.length ? '<button type="button" class="danger" id="calc-history-clear">Vaciar historial</button>' : ''}</div>
       ${history.length ? history.map(h => { const c = list.find(x => x.id === h.calcId); return `<div class="history-row calc-history-row"><div class="client-info"><strong>${esc(c?.title || h.title)}</strong><small>${esc(h.summary)}</small><small class="muted">${esc(fmtWhen(h.updatedAt))}</small></div><div class="history-actions"><button class="secondary" data-hist-open="${esc(h.id)}">Abrir</button><button class="danger" data-hist-del="${esc(h.id)}" aria-label="Borrar del historial">✕</button></div></div>`; }).join('') : '<p class="muted">Todavía no hay cálculos. Cada cálculo que hagas queda acá para abrirlo de nuevo.</p>'}</section></div>`;
   root.querySelector('#back-calc-index').onclick = back;

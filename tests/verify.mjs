@@ -36,13 +36,13 @@ for (const [size, file] of [[192, 'icons/icon-192.png'], [512, 'icons/icon-512.p
 }
 
 const index = read('index.html');
-assert.match(index, /v0\.6\.38/);
+assert.match(index, /v0\.6\.39/);
 assert.doesNotMatch(index, /id="business-logo"/, 'El logo de empresa no debe duplicarse en la cabecera SIGESTEC.');
 assert.match(index, /rel="manifest" href="manifest\.webmanifest"/);
 assert.match(index, /icons\/icon-192\.png/);
 
 const sw = read('sw.js');
-assert.match(sw, /sigestec-shell-v159/);
+assert.match(sw, /sigestec-shell-v160/);
 for (const file of ['index.html', 'styles.css', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'src/app.js', 'src/sync.js', 'src/supabase-connection.js', 'src/unifilar.js', 'src/unifilar-engine.js', 'src/help.js', 'src/workspaces.js', 'src/db.js', 'src/clients.js', 'src/properties.js', 'src/jobs.js', 'src/dpms.js', 'src/srt.js', 'src/instruments.js', 'src/labor.js']) {
   assert.ok((sw.includes(`'./${file}'`) || sw.includes(`'./${file}?v=`)), `El Service Worker no precarga ${file}`);
 }
@@ -225,7 +225,7 @@ assert.match(quoteBody, /Los valores de mano de obra son orientativos y pueden v
 assert.match(quoteBody, /documentBrandMarkup\(documentSnapshot\)/, 'El presupuesto debe mostrar una única marca sin subtítulo redundante.');
 assert.doesNotMatch(jobsDocs, /DOCUMENTACIÓN TÉCNICA · ELECTRICIDAD/, 'El paquete técnico no debe duplicar el título de documentación técnica en la cabecera.');
 assert.doesNotMatch(jobsDocs, /record-reference|Registro \$\{esc\((?:e|r)\.id\)\}/, 'Los PDF no deben exponer UUID internos como registros.');
-assert.match(read('sw.js'), /sigestec-shell-v159/);
+assert.match(read('sw.js'), /sigestec-shell-v160/);
 
 // Cambio 96: configuración común de papel, orientación y márgenes en todas las salidas PDF.
 const printEngine=read('src/document-engine.js');
@@ -311,7 +311,7 @@ assert.match(change89App, /validateBackupStructure/);
 assert.match(change89App, /previo-restauracion/);
 assert.match(change89App, /checkDataIntegrity/);
 assert.match(change89App, /formatVersion===1/);
-assert.match(index, /application-version\" content=\"0\.6\.38/);
+assert.match(index, /application-version\" content=\"0\.6\.39/);
 console.log('OK: respaldo SHA-256, validación previa, compatibilidad v1 y revisión de integridad.');
 
 const hardening = read('supabase/migrations/20261201000200_sigestec_rls_hardening.sql');
@@ -944,4 +944,16 @@ await import('./calculator-oficio.test.mjs');
   assert.match(read('manifest.webmanifest'), /\?abrir=calculadora/);
   for (const f of ['src/calculator.js', 'src/calculator-core.js', 'src/calculator-units.js', 'src/electric-calc-extra.js', 'src/electric-calculator-extra.js', 'css/17-calculadora-oficio.css']) assert.ok(read('sw.js').includes(`'./${f}'`), `El Service Worker no precarga ${f}`);
   console.log('OK: calculadora por oficio (Cambios 176 y 177).');
+}
+
+// Cambios 178–181 (v0.6.39): las herramientas de los demás oficios dentro de la calculadora (pruebas con clics en tests/e2e-calculadora-oficios.cjs).
+{
+  const { CALCULATORS } = await import('../src/calculator.js');
+  for (const t of ['refrigeration', 'gas', 'plumbing', 'construction']) {
+    const linked = CALCULATORS[t].filter(c => !c.full).map(c => c.id);
+    assert.deepEqual(linked, t === 'refrigeration' ? ['load'] : ['norm'], `En ${t} solo quedan como enlace los registros propios y la hoja de la norma.`);
+  }
+  assert.match(read('src/calculator-core.js'), /export function adoptTool/);
+  for (const f of ['src/refrigeration-tools.js', 'src/gas.js', 'src/plumbing.js', 'src/construction-shared.js', 'src/construction.js', 'src/construction-tools.js']) assert.match(read(f), /hook\.report|hook = null/, `${f} avisa a la calculadora`);
+  console.log('OK: herramientas de los oficios en la calculadora (Cambios 178 a 181).');
 }
