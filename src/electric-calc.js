@@ -42,7 +42,7 @@ export const AMPACITY = {
   '770.16.III-E': { ref: 'Tabla 770.16.III, método E (bandeja perforada o escalera, 40 °C)', medium: 'air',
     '2': { 1.5: 19, 2.5: 26, 4: 35, 6: 44, 10: 61, 16: 82, 25: 104, 35: 129 },
     '3': { 1.5: 16, 2.5: 22, 4: 30, 6: 37, 10: 52, 16: 70, 25: 88, 35: 110 } },
-  '770.16.IV-1x': { ref: 'Tabla 770.16.IV, método D2, unipolares directamente enterrados (25 °C, 1 K·m/W)', medium: 'ground',
+  '770.16.IV-1x': { ref: 'Tabla 770.16.IV, método D2, columna 1x: cables IRAM 2178 de un conductor directamente enterrados (25 °C, 1 K·m/W)', medium: 'ground',
     '2': { 1.5: 30, 2.5: 39, 4: 50, 6: 63, 10: 84, 16: 108 },
     '3': { 1.5: 30, 2.5: 39, 4: 50, 6: 63, 10: 84, 16: 108 } },
   '770.16.IV-dir': { ref: 'Tabla 770.16.IV, método D2, cable directamente enterrado (25 °C, 1 K·m/W)', medium: 'ground',
@@ -67,14 +67,14 @@ export const AIR_TEMP_FACTORS = { 10: 1.40, 15: 1.34, 20: 1.29, 25: 1.22, 30: 1.
 
 // Formas de instalación: cada una carga sola tabla, temperatura de referencia, agrupamiento y tipo de conductor.
 export const INSTALLATIONS = [
-  { id: 'embutido', label: 'Unipolares en caño embutido (pared o losa)', cable: 'Cable unipolar IRAM-NM 247-3 / IRAM 62267', table: '770.16.I', group: 'bunched', conductor: 'flexible', flexFactor: false },
-  { id: 'vista', label: 'Unipolares en caño o cablecanal a la vista', cable: 'Cable unipolar IRAM-NM 247-3 / IRAM 62267', table: '770.16.I', group: 'bunched', conductor: 'flexible', flexFactor: false },
-  { id: 'b2', label: 'Cable subterráneo (IRAM 2178) en caño embutido o a la vista', cable: 'Cable IRAM 2178-1 / IRAM 62266', table: '770.16.III-B2', group: 'bunched', conductor: 'rigid', flexFactor: true },
-  { id: 'c', label: 'Cable subterráneo (IRAM 2178) engrampado sobre pared o en bandeja no perforada', cable: 'Cable IRAM 2178-1 / IRAM 62266', table: '770.16.III-C', group: 'layer', conductor: 'rigid', flexFactor: true },
-  { id: 'e', label: 'Cable multipolar (IRAM 2178) en bandeja perforada o escalera', cable: 'Cable IRAM 2178-1 / IRAM 62266', table: '770.16.III-E', group: 'perforated', conductor: 'rigid', flexFactor: true },
-  { id: 'enterrado', label: 'Cable subterráneo directamente enterrado (0,70 m)', cable: 'Cable IRAM 2178-1 / IRAM 62266', table: '770.16.IV-dir', group: 'groundDirect', conductor: 'rigid', flexFactor: true },
-  { id: 'cano-enterrado', label: 'Cable subterráneo en caño enterrado (0,70 m)', cable: 'Cable IRAM 2178-1 / IRAM 62266', table: '770.16.IV-duct', group: 'groundDuct', conductor: 'rigid', flexFactor: true },
-  { id: 'unipolares-enterrados', label: 'Cables subterráneos unipolares directamente enterrados (0,70 m)', cable: 'Cable IRAM 2178-1 / IRAM 62266 unipolar', table: '770.16.IV-1x', group: 'groundDirect', conductor: 'rigid', flexFactor: true }
+  { id: 'embutido', label: 'Cables unipolares (IRAM-NM 247-3) en caño embutido en pared o losa', cable: 'cable unipolar IRAM-NM 247-3 / IRAM 62267', table: '770.16.I', group: 'bunched', conductor: 'flexible', flexFactor: false },
+  { id: 'vista', label: 'Cables unipolares (IRAM-NM 247-3) en caño o cablecanal a la vista', cable: 'cable unipolar IRAM-NM 247-3 / IRAM 62267', table: '770.16.I', group: 'bunched', conductor: 'flexible', flexFactor: false },
+  { id: 'b2', label: 'Cable subterráneo (IRAM 2178) en caño embutido o a la vista', cable: 'cable subterráneo IRAM 2178-1 / IRAM 62266', table: '770.16.III-B2', group: 'bunched', conductor: 'rigid', flexFactor: true },
+  { id: 'c', label: 'Cable subterráneo (IRAM 2178) engrampado sobre pared o en bandeja no perforada', cable: 'cable subterráneo IRAM 2178-1 / IRAM 62266', table: '770.16.III-C', group: 'layer', conductor: 'rigid', flexFactor: true },
+  { id: 'e', label: 'Cable subterráneo (IRAM 2178) en bandeja perforada o tipo escalera', cable: 'cable subterráneo IRAM 2178-1 / IRAM 62266', table: '770.16.III-E', group: 'perforated', conductor: 'rigid', flexFactor: true },
+  { id: 'enterrado', label: 'Cable subterráneo (IRAM 2178) directamente enterrado a 0,70 m', cable: 'cable subterráneo IRAM 2178-1 / IRAM 62266', table: '770.16.IV-dir', group: 'groundDirect', conductor: 'rigid', flexFactor: true },
+  { id: 'cano-enterrado', label: 'Cable subterráneo (IRAM 2178) en caño enterrado a 0,70 m', cable: 'cable subterráneo IRAM 2178-1 / IRAM 62266', table: '770.16.IV-duct', group: 'groundDuct', conductor: 'rigid', flexFactor: true },
+  { id: 'unipolares-enterrados', label: 'Cables IRAM 2178 de un solo conductor (1×) directamente enterrados a 0,70 m (columna 1x de la Tabla 770.16.IV)', cable: 'cable IRAM 2178-1 / IRAM 62266 de un solo conductor (1×)', table: '770.16.IV-1x', group: 'groundDirect', conductor: 'rigid', flexFactor: true }
 ];
 
 // Tipos de circuito: sección mínima (Tabla 770.13.I) y caída máxima (Tabla 770.19.IV).

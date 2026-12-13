@@ -95,7 +95,7 @@ export function renderCableCalculator(root, back = () => {}) {
     const amb = Number(form.elements.ambient.value);
     form.elements.tempFactor.placeholder = `automático: ${nf(temperatureFactor(d.medium, Number.isFinite(amb) ? amb : d.ambient), 3)}`;
     form.elements.groupFactor.placeholder = `automático: ${nf(groupingFactor(inst.group, form.elements.circuits.value), 2)}`;
-    root.querySelector('#ec-auto-note').textContent = `${inst.cable}. ${AMPACITY[inst.table].ref}. Temperatura de referencia: ${d.ambientRef}. Agrupamiento: ${GROUPING[inst.group].ref}. Sección mínima del circuito: ${ct.minSection ? nf(ct.minSection) + ' mm² (Tabla 770.13.I)' : 'sin mínimo'}. Caída máxima: ${nf(ct.limit)} % (${ct.limitRef}).`;
+    root.querySelector('#ec-auto-note').textContent = `${inst.cable[0].toLocaleUpperCase('es')}${inst.cable.slice(1)}. ${AMPACITY[inst.table].ref}. Temperatura de referencia: ${d.ambientRef}. Agrupamiento: ${GROUPING[inst.group].ref}. Sección mínima del circuito: ${ct.minSection ? nf(ct.minSection) + ' mm² (Tabla 770.13.I)' : 'sin mínimo'}. Caída máxima: ${nf(ct.limit)} % (${ct.limitRef}).`;
   }
   function draw() {
     syncFields();
