@@ -1,8 +1,8 @@
-const CACHE = 'sigestec-shell-v161';
+const CACHE = 'sigestec-shell-v162';
 const CACHE_PREFIX = 'sigestec-';
 const ASSETS = [
   './', './index.html', './privacidad.html', './styles.css', './css/01-base-colores.css', './css/02-modulos.css', './css/03-identidad-responsive.css', './css/04-apariencia-temas.css',
-  './css/05-cabecera-espacios.css', './css/06-ayuda-unifilar-acceso.css', './css/07-perfil.css', './css/08-sincronizacion.css', './css/09-cabecera-movil.css', './css/10-refrigeracion.css', './css/11-acerca-de.css', './css/12-gas.css', './css/13-construccion.css', './css/14-plomeria.css', './css/15-estadisticas.css', './css/16-calculadora.css', './css/17-calculadora-oficio.css', './icons/juan-pablo-roig.webp?v=146', './manifest.webmanifest',
+  './css/05-cabecera-espacios.css', './css/06-ayuda-unifilar-acceso.css', './css/07-perfil.css', './css/08-sincronizacion.css', './css/09-cabecera-movil.css', './css/10-refrigeracion.css', './css/11-acerca-de.css', './css/12-gas.css', './css/13-construccion.css', './css/14-plomeria.css', './css/15-estadisticas.css', './css/16-calculadora.css', './css/17-calculadora-oficio.css', './css/18-recibos.css', './icons/juan-pablo-roig.webp?v=146', './manifest.webmanifest',
   './icons/icon-192.png?v=136', './icons/icon-512.png?v=136', './icons/icon-maskable-512.png?v=136', './icons/apple-touch-icon.png?v=136', './icons/favicon-32.png?v=136', './icons/logo-sigestec.png?v=136',
   './src/app.js', './src/app-context.js', './src/about.js', './src/account.js', './src/local-wipe.js', './src/profile.js', './src/settings.js', './src/backup.js', './src/appearance.js', './src/sync.js', './src/sync-entities.js', './src/sync-ui.js', './src/sync-describe.js', './src/sync-blobs.js', './src/cloud-backup.js', './src/cloud-backup-ui.js', './src/document-share.js', './src/contacts.js', './src/contacts-ui.js', './src/supabase-connection.js', './src/supabase-auth.js', './src/unifilar.js', './src/trash.js', './src/trash-ui.js', './src/unifilar-engine.js', './src/aea-review.js', './src/unifilar-boards.js', './src/form-autosave.js', './src/help.js', './src/document-engine.js', './src/workspaces.js', './src/brand-colors.js', './src/db.js', './src/clients.js', './src/properties.js',
   './src/jobs.js', './src/jobs-shared.js', './src/measurements.js', './src/measurement-forms.js', './src/measurement-print.js', './src/documents-hub.js',
@@ -16,7 +16,9 @@ const ASSETS = [
   // Cambio 174: calculadora eléctrica
   './src/electric-calc.js', './src/electric-calculator.js',
   // Cambios 176 y 177: calculadora por oficio
-  './src/calculator.js', './src/calculator-core.js', './src/calculator-units.js', './src/electric-calc-extra.js', './src/electric-calculator-extra.js'
+  './src/calculator.js', './src/calculator-core.js', './src/calculator-units.js', './src/electric-calc-extra.js', './src/electric-calculator-extra.js',
+  // Cambios 183 y 184: recibos de cobro
+  './src/receipts.js', './src/receipts-ui.js', './src/receipt-print.js'
 ];
 
 // Cambio 138: al instalar una versión nueva se piden los archivos al servidor salteando la caché del navegador,

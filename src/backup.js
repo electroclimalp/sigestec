@@ -1,7 +1,7 @@
 // Cambio 118 (v0.6.11): extraído de app.js sin cambios de comportamiento.
 import { all } from './db.js';
 
-const BACKUP_STORES = ['clients','properties','jobs','settings','dpms_calculations','measurements','srt_protocols','instruments','labor_regions','labor_quotes','labor_custom_items','materials','material_lists','document_archives','unifilar_configs','trash','refrigeration_records','gas_records','construction_records','plumbing_records'];
+const BACKUP_STORES = ['clients','properties','jobs','settings','dpms_calculations','measurements','srt_protocols','instruments','labor_regions','labor_quotes','labor_custom_items','materials','material_lists','document_archives','unifilar_configs','receipts','trash','refrigeration_records','gas_records','construction_records','plumbing_records'];
 const AUTO_BACKUP_KEY = 'sigestec-auto-backup-config';
 const AUTO_BACKUP_LAST_KEY = 'sigestec-auto-backup-last';
 
@@ -114,11 +114,11 @@ export async function exportBackup() {
   }
 }
 function validateBackupStructure(backup) {
-  const optional = new Set(['instruments','labor_regions','labor_quotes','labor_custom_items','materials','material_lists','document_archives','unifilar_configs','trash','refrigeration_records','gas_records','construction_records','plumbing_records']);
+  const optional = new Set(['instruments','labor_regions','labor_quotes','labor_custom_items','materials','material_lists','document_archives','unifilar_configs','receipts','trash','refrigeration_records','gas_records','construction_records','plumbing_records']);
   if (!backup || backup.format!=='SIGESTEC_BACKUP' || ![1,2].includes(backup.formatVersion) || !backup.stores || typeof backup.stores!=='object') throw new Error('Formato de respaldo no reconocido.');
   for (const name of BACKUP_STORES) {
     const records=backup.stores[name];
-    if (records===undefined && optional.has(name) && (backup.formatVersion===1 || name==='trash' || name==='refrigeration_records' || name==='gas_records' || name==='construction_records' || name==='plumbing_records')) continue;
+    if (records===undefined && optional.has(name) && (backup.formatVersion===1 || name==='receipts' || name==='trash' || name==='refrigeration_records' || name==='gas_records' || name==='construction_records' || name==='plumbing_records')) continue;
     if (!Array.isArray(records)) throw new Error(`El almacén ${name} falta o no contiene una lista válida.`);
     const key=name==='settings'?'key':'id'; const seen=new Set();
     for (const record of records) {
@@ -179,15 +179,15 @@ export async function checkDataIntegrity() {
   const report=document.querySelector('#integrity-report'); if(!report)return;
   report.textContent='Revisando tus datos…';
   // Cambio 124: el resultado se muestra con nombres que el usuario reconoce, sin nombres internos.
-  const L={refrigeration_records:'Registros de refrigeración',gas_records:'Registros de gas',construction_records:'Registros de construcción',plumbing_records:'Registros de plomería',clients:'Clientes',properties:'Inmuebles',jobs:'Trabajos',settings:'Configuración',dpms_calculations:'Cálculos DPMS',measurements:'Mediciones',srt_protocols:'Protocolos SRT',instruments:'Instrumentos',labor_regions:'Regiones de precios',labor_quotes:'Presupuestos',labor_custom_items:'Ítems de mano de obra',materials:'Materiales',material_lists:'Listados de materiales',document_archives:'Documentos emitidos',unifilar_configs:'Unifilares',trash:'Papelera'};
-  const S={clients:'un cliente',properties:'un inmueble',jobs:'un trabajo',dpms_calculations:'un cálculo DPMS',measurements:'una medición',srt_protocols:'un protocolo SRT',material_lists:'un listado de materiales',labor_quotes:'un presupuesto',unifilar_configs:'un unifilar'};
+  const L={refrigeration_records:'Registros de refrigeración',gas_records:'Registros de gas',construction_records:'Registros de construcción',plumbing_records:'Registros de plomería',clients:'Clientes',properties:'Inmuebles',jobs:'Trabajos',settings:'Configuración',dpms_calculations:'Cálculos DPMS',measurements:'Mediciones',srt_protocols:'Protocolos SRT',instruments:'Instrumentos',labor_regions:'Regiones de precios',labor_quotes:'Presupuestos',labor_custom_items:'Ítems de mano de obra',materials:'Materiales',material_lists:'Listados de materiales',document_archives:'Documentos emitidos',unifilar_configs:'Unifilares',receipts:'Recibos',trash:'Papelera'};
+  const S={clients:'un cliente',properties:'un inmueble',jobs:'un trabajo',dpms_calculations:'un cálculo DPMS',measurements:'una medición',srt_protocols:'un protocolo SRT',material_lists:'un listado de materiales',labor_quotes:'un presupuesto',unifilar_configs:'un unifilar',receipts:'un recibo'};
   const T={clients:'su cliente',jobs:'su trabajo'};
   try {
     const data=await collectBackupStores();
     const counts=BACKUP_STORES.map(name=>`${name}: ${data[name].length}`);
     const ids={}; let duplicateCount=0; const issues=[];
     for(const name of BACKUP_STORES){const key=name==='settings'?'key':'id';ids[name]=new Set();for(const row of data[name]){const id=row?.[key];if(id===undefined||id===null){issues.push(`${L[name]||name}: un registro sin identificar`);continue;}const token=String(id);if(ids[name].has(token)){duplicateCount++;issues.push(`${L[name]||name}: un registro repetido`);}ids[name].add(token);}}
-    const refs=[['properties','clientId','clients'],['jobs','clientId','clients'],['dpms_calculations','jobId','jobs'],['measurements','jobId','jobs'],['srt_protocols','jobId','jobs'],['material_lists','clientId','clients'],['labor_quotes','clientId','clients'],['unifilar_configs','jobId','jobs']];
+    const refs=[['properties','clientId','clients'],['jobs','clientId','clients'],['dpms_calculations','jobId','jobs'],['measurements','jobId','jobs'],['srt_protocols','jobId','jobs'],['material_lists','clientId','clients'],['labor_quotes','clientId','clients'],['receipts','clientId','clients'],['unifilar_configs','jobId','jobs']];
     let broken=0;for(const [store,field,target] of refs){for(const row of data[store]){if(row?.[field]&&!ids[target].has(String(row[field]))){broken++;issues.push(`${S[store]||store} quedó sin ${T[target]||target}`);}}}
     report.textContent=`Revisión terminada: ${BACKUP_STORES.reduce((n,k)=>n+data[k].length,0)} registros (${BACKUP_STORES.filter(k=>data[k].length).map(k=>`${L[k]||k}: ${data[k].length}`).join(' · ')}). ${issues.length?`Para revisar: ${issues.slice(0,8).join(' · ')}${issues.length>8?` y ${issues.length-8} más`:''}.`:'Todo en orden: no hay registros repetidos ni datos sueltos.'}`;
   }catch(error){console.error(error);report.textContent=`No se pudo completar la revisión: ${error.message}`;}

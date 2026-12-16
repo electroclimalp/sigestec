@@ -97,8 +97,8 @@ async function showJobDetail(root,jobs,clients,properties,id,refresh,goHome){
 
 
 export async function exportRelatedDocuments({jobId=null,clientId=null,propertyId=null}={}){
-  const [jobs,clients,properties,calculations,measurements,protocols,materialLists,quotes,settings]=await Promise.all([
-    all('jobs'),all('clients'),all('properties'),all('dpms_calculations'),all('measurements'),all('srt_protocols'),all('material_lists'),all('labor_quotes'),all('settings')
+  const [jobs,clients,properties,calculations,measurements,protocols,materialLists,quotes,settings,receipts]=await Promise.all([
+    all('jobs'),all('clients'),all('properties'),all('dpms_calculations'),all('measurements'),all('srt_protocols'),all('material_lists'),all('labor_quotes'),all('settings'),all('receipts')
   ]);
   const jobMap=new Map(jobs.map(x=>[x.id,x])),clientMap=new Map(clients.map(x=>[x.id,x])),propertyMap=new Map(properties.map(x=>[x.id,x]));
   const scopeJobs=jobs.filter(j=>(!jobId||j.id===jobId)&&(!clientId||j.clientId===clientId||properties.some(p=>p.id===j.propertyId&&p.clientId===clientId))&&(!propertyId||j.propertyId===propertyId));
@@ -109,7 +109,8 @@ export async function exportRelatedDocuments({jobId=null,clientId=null,propertyI
     ...measurements.filter(belongs).map(r=>({kind:'measurement',id:r.id,jobId:r.jobId,record:r,title:r.title||measurementTypeNames[r.type]||'Medición',date:r.updatedAt||r.createdAt||r.date,status:measurementStatusNames[r.status]||'Borrador',subtype:measurementTypeNames[r.type]||'Medición'})),
     ...protocols.filter(belongs).map(r=>({kind:'srt',id:r.id,jobId:r.jobId,record:r,title:`Protocolo SRT 900/15 · ${r.company||'Establecimiento'}`,date:r.updatedAt||r.createdAt||r.dateFrom,status:'Protocolo guardado',subtype:'Puesta a tierra y continuidad'})),
     ...materialLists.filter(belongs).map(r=>({kind:'material-list',id:r.id,jobId:r.jobId,record:r,title:r.title||'Listado de materiales',date:r.updatedAt||r.createdAt,status:'Listado guardado',subtype:'Materiales'})),
-    ...quotes.filter(belongs).map(r=>({kind:'quote',id:r.id,jobId:r.jobId,record:r,title:r.title||`Presupuesto ${r.number||''}`.trim(),date:r.updatedAt||r.createdAt||r.date,status:'Presupuesto guardado',subtype:'Presupuesto'}))
+    ...quotes.filter(belongs).map(r=>({kind:'quote',id:r.id,jobId:r.jobId,record:r,title:r.title||`Presupuesto ${r.number||''}`.trim(),date:r.updatedAt||r.createdAt||r.date,status:'Presupuesto guardado',subtype:'Presupuesto'})),
+    ...receipts.filter(belongs).map(r=>({kind:'receipt',id:r.id,jobId:r.jobId,record:r,title:`Recibo N.º ${r.number||''}`,date:r.updatedAt||r.createdAt||r.date,status:'Recibo de cobro',subtype:'Recibo de cobro'}))   // Cambio 183
   ].sort((a,b)=>(a.date||'').localeCompare(b.date||''));
   if(!entries.length){alert('No hay documentos vinculados a esta selección para exportar.');return;}
   openDocumentsBundlePDF(entries,jobMap,clientMap,propertyMap,settings.find(x=>x.key==='identity')?.value||{},settings);
