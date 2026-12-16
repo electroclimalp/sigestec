@@ -15,15 +15,18 @@ const SETTINGS_KEY = 'labor-ipc';            // { enabled }
 const CACHE_KEY = 'labor-ipc-cache';         // { data: {'AAAA-MM': índice}, fetchedAt }
 const STALE_MS = 12 * 60 * 60 * 1000;
 
-// Tabla incluida en la app (consultada el 10/12/2026). La tarea mensual de los días 15 propone actualizarla.
+// Tabla incluida en la app (consultada el 10/12/2026; noviembre sumado el 16/12/2026). La tarea mensual de los días 15 propone actualizarla.
 export const EMBEDDED_IPC = Object.freeze({
   '2024-12': 7694.0075, '2025-01': 7864.1257, '2025-02': 8052.9927, '2025-03': 8353.3158, '2025-04': 8585.6078,
   '2025-05': 8714.4871, '2025-06': 8855.5681, '2025-07': 9023.973, '2025-08': 9193.2441, '2025-09': 9384.0922,
   '2025-10': 9603.8623, '2025-11': 9841.3581, '2025-12': 10121.3715, '2026-01': 10413.0309, '2026-02': 10714.6255,
   '2026-03': 11077.0608, '2026-04': 11363.0904, '2026-05': 11607.3937, '2026-06': 11826.4103, '2026-07': 12076.3937,
-  '2026-08': 12276.766, '2026-09': 12514.1508, '2026-10': 12785.9321
+  '2026-08': 12276.766, '2026-09': 12514.1508, '2026-10': 12785.9321,
+  // Noviembre 2026: INDEC informó +1,5 % el 15/12/2026; la serie de datos.gob.ar todavía no lo trae. Índice provisorio
+  // = octubre × 1,015. Cuando la API lo publique, su valor exacto reemplaza a este (merge: la API pisa la tabla).
+  '2026-11': 12977.7211
 });
-export const EMBEDDED_IPC_DATE = '2026-12-10';
+export const EMBEDDED_IPC_DATE = '2026-12-16';
 
 const state = { enabled: true, data: { ...EMBEDDED_IPC }, fetchedAt: null, origin: 'embedded', loaded: false, refreshing: null, lastError: '' };
 

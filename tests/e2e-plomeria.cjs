@@ -87,8 +87,8 @@ srv.listen(0, async () => {
     // Catálogo y biblioteca
     await nav('labor'); await page.waitForSelector('#labor-region'); await page.waitForTimeout(400);
     const row = async re => page.$$eval('.labor-price-row', (rows, s) => (rows.find(r => new RegExp(s).test(r.textContent)) || {}).textContent || '', re);
-    let r = await row('Instalación sanitaria completa'); check('catálogo: instalación sanitaria completa UTN mayo 2026 (2.782.917)', /2\.782\.917/.test(r) && /UTN/.test(r), r.replace(/\s+/g, ' ').slice(0, 300));
-    r = await row('Artefacto completo'); check('catálogo: artefacto completo derivado (556.583)', /556\.583/.test(r), r.replace(/\s+/g, ' ').slice(0, 300));
+    let r = await row('Instalación sanitaria completa'); check('catálogo: instalación sanitaria completa UTN octubre 2026 (3.253.626)', /3\.253\.626/.test(r) && /UTN/.test(r), r.replace(/\s+/g, ' ').slice(0, 300));
+    r = await row('Artefacto completo'); check('catálogo: artefacto completo derivado (650.725)', /650\.725/.test(r), r.replace(/\s+/g, ' ').slice(0, 300));
     check('catálogo de Plomería: no muestra tareas de gas', !/Calefón de tiro|calefactor/i.test(await text('.labor-price-list')));
     await page.click('#tab-materials'); await page.waitForTimeout(800); const mats = await text('#app');
     check('materiales de Plomería: biblioteca propia', /Caño de agua por termofusión PN 20 20 mm/.test(mats) && !/Llave de paso para gas/.test(mats), mats.slice(0, 200));

@@ -19,16 +19,16 @@ precio mostrado = valor de la lista × factor de zona UOCRA × IPC del último m
 
 | Oficio | Fuente | Mes base |
 |---|---|---|
-| Electricidad | AAIERIC CABA y GBA | 2026-09 |
+| Electricidad | AAIERIC CABA y GBA | 2026-11 |
 | Electricidad | Electro Instalador nacional | 2026-11 |
 | Electricidad | EPAC Córdoba | 2026-07 |
 | Electricidad | Electro Instalador Catamarca / Córdoba / Salta (listas regionales) | 2026-02 / 2026-10 / 2025-02 |
 | Refrigeración | CAR con Cámara Patagónica (noviembre / principios de 2026) | 2026-11 / 2026-01 |
 | Refrigeración | CAIM | 2026-09 |
 | Gas | CAGP | 2026-05 |
-| Construcción | CECCDU UTN Venado Tuerto | 2026-05 |
+| Construcción | CECCDU UTN Venado Tuerto | 2026-10 |
 | Construcción | Jornales UOCRA | 2026-12 |
-| Plomería | CECCDU UTN Venado Tuerto, rubro 26 / jornales UOCRA | 2026-05 / 2026-12 |
+| Plomería | CECCDU UTN Venado Tuerto, rubro 26 / jornales UOCRA | 2026-10 / 2026-12 |
 
 Cuando se cargue una lista nueva de un oficio, se actualizan sus valores **y** su `ipcBase`.
 Un oficio nuevo solo necesita `ipcBase` en cada fuente (lo usa `tradeItemPrice`).
