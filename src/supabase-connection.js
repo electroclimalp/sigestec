@@ -3,7 +3,7 @@ export const DEFAULT_SUPABASE_CONFIG = Object.freeze({ supabaseUrl: 'https://kzj
 // Cambio 188: ID de cliente de Google (público, no es secreto) y direcciones donde se usa el ingreso directo con Google.
 // En esas direcciones la pantalla de Google muestra SIGESTEC / sigestec.electroclima.ar en vez de la dirección de Supabase.
 // Vacío = se usa el ingreso de siempre (pasando por Supabase).
-export const GOOGLE_CLIENT_ID = '';
+export const GOOGLE_CLIENT_ID = '435853795075-55m1mhgdrvjbe7v9o0vrv1n1bioor5o7.apps.googleusercontent.com';
 export const GOOGLE_DIRECT_ORIGINS = Object.freeze(['https://sigestec.electroclima.ar', 'http://localhost:8000']);
 
 export function normalizeSupabaseConfig(url, anonKey) {
