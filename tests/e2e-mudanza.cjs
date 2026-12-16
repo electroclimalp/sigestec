@@ -11,7 +11,7 @@ const results = []; const check = (name, ok, extra = '') => { results.push(ok); 
   const mobile = process.env.MOBILE === '1';
   const opts = { serviceWorkers: 'block', viewport: mobile ? { width: 412, height: 860 } : { width: 1180, height: 900 }, isMobile: mobile, hasTouch: mobile, deviceScaleFactor: 2 };
   const ctx = await chromium.launchPersistentContext(fs.mkdtempSync(path.join(os.tmpdir(), 'sg-e2e-mudanza-')), opts);
-  await ctx.addInitScript(([OLD, NEW]) => { const port = location.port; window.__SIGESTEC_MUDANZA__ = { newUrl: NEW + '/', newHost: 'sigestec.electroclima.ar', oldOrigins: [OLD], oldUrl: OLD + '/', preview: location.origin === OLD ? 'vieja' : location.origin === NEW ? 'nueva' : '' }; }, [OLD, NEW]);
+  await ctx.addInitScript(([OLD, NEW]) => { const port = location.port; window.__SIGESTEC_MUDANZA__ = { newUrl: NEW + '/', newHost: 'sigestec.electroclima.ar', oldOrigins: [OLD], oldUrl: OLD + '/', moveDate: '2099-12-31', preview: location.origin === OLD ? 'vieja' : location.origin === NEW ? 'nueva' : '' }; }, [OLD, NEW]);
   await ctx.route(/supabase\.co/, r => r.fulfill({ status: 401, contentType: 'application/json', body: '{"msg":"sin sesión"}' }));
   const errors = [], dialogs = []; const watch = p => { p.on('pageerror', e => errors.push(String(e))); p.on('console', m => { if (m.type() === 'error' && !/status of 40[01]|Failed to load resource/.test(m.text())) errors.push(m.text()); }); p.on('dialog', d => { dialogs.push(d.message()); d.accept(); }); };
   ctx.on('page', watch);
@@ -41,6 +41,8 @@ const results = []; const check = (name, ok, extra = '') => { results.push(ok); 
     check('Aviso: invitado → «Llevar mis datos»', /Llevar mis datos/.test(txt) && /solo en este navegador/.test(txt));
     check('Aviso: recuerda reinstalar la app', /instalala de nuevo/.test(txt));
     await shot(page, `mudanza-aviso-vieja-${sfx}.png`);
+    const movedTxt = await page.evaluate(async () => { const m = await import('/src/mudanza.js'); const keep = m.MUDANZA.moveDate; m.MUDANZA.moveDate = '2000-01-01'; document.querySelector('.mudanza-overlay').remove(); await m.showMoveNotice(); const t = document.querySelector('.mudanza-overlay')?.textContent || ''; document.querySelector('.mudanza-overlay')?.remove(); m.MUDANZA.moveDate = keep; await m.showMoveNotice({ force: true }); return t; });
+    check('Pasada la fecha: «se mudó» aunque se haya cerrado hoy', /SIGESTEC se mudó/.test(movedTxt) && /Cerrar/.test(movedTxt), movedTxt);
 
     // Descargar mi copia
     const [dl] = await Promise.all([page.waitForEvent('download'), page.click('[data-mudanza-download]')]);
