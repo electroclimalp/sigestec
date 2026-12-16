@@ -17,7 +17,7 @@ srv.listen(0, async () => {
   const text = sel => page.$eval(sel, n => n.textContent).catch(() => '');
   // API de series de tiempo simulada: caída al principio (se usa la tabla incluida) y después con noviembre 2026.
   let apiMode = 'down', apiCalls = 0;
-  const SERIES = [['2026-05-01', 11607.3937], ['2026-09-01', 12514.1508], ['2026-10-01', 12785.9321], ['2026-11-01', 13100]];
+  const SERIES = [['2026-05-01', 11607.3937], ['2026-09-01', 12514.1508], ['2026-10-01', 12785.9321], ['2026-11-01', 12977.7211], ['2026-12-01', 13300]];
   await page.route(/apis\.datos\.gob\.ar/, r => { apiCalls++; if (apiMode === 'down') return r.abort(); r.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify({ data: SERIES, meta: [{}, { field: { id: '148.3_INIVELNAL_DICI_M_26' } }] }) }); });
   const nav = (fn, trade = 'gas') => page.evaluate(async ([f, t]) => { const { app } = await import('/src/app-context.js'); await app.saveWorkspaceConfig({ activeTrades: ['electricity', 'refrigeration', 'gas', 'construction', 'plumbing'], currentTrade: t }); await app.navigate(f); }, [fn, trade]);
   const row = name => page.$$eval('.labor-price-row', (rows, n) => (rows.find(r => r.textContent.includes(n)) || {}).textContent || '', name);
@@ -28,27 +28,27 @@ srv.listen(0, async () => {
     await page.waitForSelector('#setup-form'); await page.fill('#setup-form [name=name]', 'Juan Prueba'); await page.click('#setup-form button[type=submit]'); await page.waitForTimeout(700); await tourOff();
     await nav('labor'); await page.waitForSelector('[data-ipc-panel]'); await page.waitForTimeout(600);
     let panel = await text('[data-ipc-panel]');
-    check('recuadro IPC: activo por defecto, hasta octubre 2026 con la tabla incluida (sin conexión con el INDEC)', /octubre 2026/.test(panel) && /tabla incluida/.test(panel) && await page.isChecked('#ipc-enabled'), panel);
-    const boca = Math.round(301164.10 * 12785.9321 / 11607.3937);
+    check('recuadro IPC: activo por defecto, hasta noviembre 2026 con la tabla incluida (sin conexión con el INDEC)', /noviembre 2026/.test(panel) && /tabla incluida/.test(panel) && await page.isChecked('#ipc-enabled'), panel);
+    const boca = Math.round(301164.10 * 12977.7211 / 11607.3937);
     let b = await row('Conexión básica por boca');
-    check(`Gas (CAGP mayo 2026) actualizado a octubre: ${ar(boca)} (+10,2 %)`, has(b, boca) && /actualizado por IPC a octubre 2026 \(\+10,2 %\)/.test(b) && /CAGP/.test(b), b.replace(/\s+/g, ' ').slice(0, 300));
+    check(`Gas (CAGP mayo 2026) actualizado a noviembre: ${ar(boca)} (+11,8 %)`, has(b, boca) && /actualizado por IPC a noviembre 2026 \(\+11,8 %\)/.test(b) && /CAGP/.test(b), b.replace(/\s+/g, ' ').slice(0, 300));
     const region = await text('.labor-region-meta');
-    check('recuadro de la región: dice hasta qué mes se actualizó', /Actualizado por IPC del INDEC a octubre 2026/.test(region), region);
+    check('recuadro de la región: dice hasta qué mes se actualizó', /Actualizado por IPC del INDEC a noviembre 2026/.test(region), region);
     // Precio propio: no se ajusta
     promptValue = 400000; await page.click('.labor-price-row:has-text("Instalación de calefactor de tiro balanceado horizontal") [data-editavg]'); promptValue = null; await page.waitForTimeout(400);
     let mine = await row('tiro balanceado horizontal');
     check('precio cargado por el usuario: queda igual, sin IPC', has(mine, 400000) && /Valor personalizado/.test(mine) && !/IPC/.test(mine), mine.replace(/\s+/g, ' ').slice(0, 200));
     // Se agrega al presupuesto con el valor del momento
     await page.click('.labor-price-row:has-text("Conexión básica por boca") [data-add]'); await page.waitForTimeout(400);
-    // Llega el IPC de noviembre
-    apiMode = 'ok'; await page.click('#ipc-refresh'); await page.waitForFunction(() => /noviembre 2026/.test(document.querySelector('[data-ipc-panel]')?.textContent || ''), null, { timeout: 10000 });
+    // Llega el IPC de diciembre
+    apiMode = 'ok'; await page.click('#ipc-refresh'); await page.waitForFunction(() => /diciembre 2026/.test(document.querySelector('[data-ipc-panel]')?.textContent || ''), null, { timeout: 10000 });
     panel = await text('[data-ipc-panel]');
-    check('Buscar IPC nuevo: trae noviembre 2026 de datos.gob.ar y lo guarda', /noviembre 2026/.test(panel) && /consultado el/.test(panel) && apiCalls >= 2, panel);
-    const cache = await page.evaluate(async () => (await (await import('/src/db.js')).get('settings', 'labor-ipc-cache'))?.value?.data?.['2026-11']);
-    check('caché local del IPC', cache === 13100, String(cache));
-    const cano = Math.round(37646.62 * 13100 / 11607.3937);
+    check('Buscar IPC nuevo: trae diciembre 2026 de datos.gob.ar y lo guarda', /diciembre 2026/.test(panel) && /consultado el/.test(panel) && apiCalls >= 2, panel);
+    const cache = await page.evaluate(async () => (await (await import('/src/db.js')).get('settings', 'labor-ipc-cache'))?.value?.data?.['2026-12']);
+    check('caché local del IPC', cache === 13300, String(cache));
+    const cano = Math.round(37646.62 * 13300 / 11607.3937);
     let c = await row('Cañería a la vista');
-    check(`catálogo con noviembre: ${ar(cano)}`, has(c, cano) && /noviembre 2026/.test(c), c.replace(/\s+/g, ' ').slice(0, 300));
+    check(`catálogo con diciembre: ${ar(cano)}`, has(c, cano) && /diciembre 2026/.test(c), c.replace(/\s+/g, ' ').slice(0, 300));
     const quoteLine = await text('.labor-quote-panel');
     check('el ítem ya agregado al presupuesto conserva su precio', has(quoteLine, boca), quoteLine.replace(/\s+/g, ' ').slice(0, 300));
     // Desactivar
@@ -61,20 +61,20 @@ srv.listen(0, async () => {
     // Los demás oficios
     await nav('labor', 'electricity'); await page.waitForSelector('[data-ipc-panel]'); await page.waitForTimeout(400);
     const e = await row('Canalización metálica embutida por boca');
-    check('Electricidad: AAIERIC/Electro Instalador actualizados por IPC', /actualizado por IPC a noviembre 2026/.test(e), e.replace(/\s+/g, ' ').slice(0, 300));
+    check('Electricidad: AAIERIC/Electro Instalador actualizados por IPC', /actualizado por IPC a diciembre 2026/.test(e), e.replace(/\s+/g, ' ').slice(0, 300));
     await page.selectOption('#labor-region', 'region-salta'); await page.waitForTimeout(400);
     const s = await row('Canalización metálica embutida por boca');
-    const salta = Math.round(18200 * 13100 / 8052.9927);
+    const salta = Math.round(18200 * 13300 / 8052.9927);
     check(`Electricidad Salta (lista febrero 2025): ${ar(salta)}`, has(s, salta), s.replace(/\s+/g, ' ').slice(0, 300));
     await nav('labor', 'refrigeration'); await page.waitForSelector('[data-ipc-panel]'); await page.waitForTimeout(400);
     const rf = await row('Instalación de split de 3.000 frigorías');
-    check('Refrigeración: CAR y CAIM actualizados por IPC', /actualizado por IPC a noviembre 2026/.test(rf), rf.replace(/\s+/g, ' ').slice(0, 300));
+    check('Refrigeración: CAR y CAIM actualizados por IPC', /actualizado por IPC a diciembre 2026/.test(rf), rf.replace(/\s+/g, ' ').slice(0, 300));
     await nav('labor', 'construction'); await page.waitForSelector('[data-ipc-panel]'); await page.waitForTimeout(400);
     const cn = await row('Revoque fino');
-    check('Construcción: UTN mayo 2026 actualizado por IPC', has(cn, Math.round(10635.11 * 13100 / 11607.3937)), cn.replace(/\s+/g, ' ').slice(0, 300));
+    check('Construcción: UTN octubre 2026 actualizado por IPC', has(cn, Math.round(12507.26 * 13300 / 12785.9321)), cn.replace(/\s+/g, ' ').slice(0, 300));
     await nav('labor', 'plumbing'); await page.waitForSelector('[data-ipc-panel]'); await page.waitForTimeout(400);
     const pl = await page.$$eval('.labor-price-row', rows => rows.map(r => r.textContent).join(' | '));
-    check('Plomería: UTN rubro 26 actualizado por IPC', /actualizado por IPC a noviembre 2026/.test(pl), pl.replace(/\s+/g, ' ').slice(0, 300));
+    check('Plomería: UTN rubro 26 actualizado por IPC', /actualizado por IPC a diciembre 2026/.test(pl), pl.replace(/\s+/g, ' ').slice(0, 300));
     if (process.env.SHOT) { await page.setViewportSize({ width: 1180, height: 900 }); await nav('labor', 'gas'); await page.waitForSelector('[data-ipc-panel]'); await page.waitForTimeout(500); const el = await page.$('.labor-toolbar'); const box = await el.boundingBox(); await page.screenshot({ path: process.env.SHOT, clip: { x: box.x - 10, y: box.y - 10, width: box.width + 20, height: Math.min(780, box.height + 380) } }); }
     check('sin errores en consola', errors.length === 0, errors.join(' | '));
   } catch (err) { check('ejecución sin excepciones', false, String(err)); }

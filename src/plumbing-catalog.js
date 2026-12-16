@@ -1,16 +1,16 @@
 // Cambio 168 (v0.6.32): catálogo de mano de obra y biblioteca de materiales de Plomería. Solo datos.
 // Mano de obra: la única lista pública, mensual y por escrito que separa la mano de obra de una instalación sanitaria es el
-// «Costo rubro por rubro» del CECCDU, UTN Facultad Regional Venado Tuerto, mayo 2026 (188.ª actualización), rubro 26.1:
+// «Costo rubro por rubro» del CECCDU, UTN Facultad Regional Venado Tuerto, octubre 2026 (193.ª actualización), rubro 26.1:
 // instalación sanitaria completa de vivienda (ducha, bidet, lavatorio, inodoro y cocina; agua fría y caliente, cloaca y
 // ventilaciones), columna de mano de obra, sin IVA. El CAGP publica solo gas. Más los jornales de convenio de la UOCRA.
 // En cada provincia se aplica el factor de su zona UOCRA (Cambio 153). Lo demás queda para «Poner mi precio».
 // ipcBase: mes de la lista, para el ajuste por IPC (Cambio 170 de otro hilo).
 
 export const PLUMBING_SOURCES = Object.freeze({
-  utnSan: { name: 'CECCDU UTN Venado Tuerto, rubro 26 (instalación sanitaria)', date: 'Mayo 2026', ipcBase: '2026-05', note: 'Mano de obra de la instalación completa de una vivienda, sin IVA, sin gastos generales ni beneficio.' },
+  utnSan: { name: 'CECCDU UTN Venado Tuerto, rubro 26 (instalación sanitaria)', date: 'Octubre 2026', ipcBase: '2026-10', note: 'Mano de obra de la instalación completa de una vivienda, sin IVA, sin gastos generales ni beneficio.' },
   uocraSan: { name: 'Escala salarial UOCRA (CCT 76/75), zona A', date: 'Diciembre 2026', ipcBase: '2026-12', note: 'Jornal básico de convenio de 8 horas, sin cargas sociales ni ganancia del contratista.' }
 });
-const UTN_261 = 2782916.90;   // rubro 26.1, mano de obra, mayo 2026
+const UTN_261 = 3253625.80;   // rubro 26.1, mano de obra, octubre 2026
 const JORNAL = 'Jornal básico de convenio, sin cargas sociales ni ganancia del contratista.';
 
 // [id, categoría, tarea, unidad, {fuente: valor}, nota]
@@ -53,7 +53,7 @@ const LABOR = [
 ];
 export const PLUMBING_LABOR = Object.freeze(LABOR.map(([id, category, name, unit, tradePrices, note]) =>
   Object.freeze({ id, tradeId: 'plumbing', tradeCatalog: true, category, name, unit, tradePrices, note: note || '' })));
-export const PLUMBING_SOURCES_NOTE = 'Fuentes: «Costo rubro por rubro» del CECCDU de la UTN Facultad Regional Venado Tuerto, mayo 2026, rubro 26 (mano de obra de la instalación sanitaria completa de una vivienda, sin IVA, gastos generales ni beneficio), y jornales de convenio de la UOCRA, diciembre 2026, zona A. En cada provincia se aplica el factor de su zona según la escala salarial de la UOCRA. No constituyen una tarifa oficial. Las tareas sin referencia quedan para que cargues tu precio.';
+export const PLUMBING_SOURCES_NOTE = 'Fuentes: «Costo rubro por rubro» del CECCDU de la UTN Facultad Regional Venado Tuerto, octubre 2026, rubro 26 (mano de obra de la instalación sanitaria completa de una vivienda, sin IVA, gastos generales ni beneficio), y jornales de convenio de la UOCRA, diciembre 2026, zona A. En cada provincia se aplica el factor de su zona según la escala salarial de la UOCRA. No constituyen una tarifa oficial. Las tareas sin referencia quedan para que cargues tu precio.';
 
 // Biblioteca de materiales de instalación sanitaria (sin herramientas ni insumos del técnico). Los nombres no repiten
 // los de otros oficios: la sincronización identifica estos artículos por el nombre.

@@ -85,12 +85,12 @@ export function regionInfo(region){
 }
 function regionInfoBase(region){
  const byId={
-  'region-caba':{date:'Noviembre–diciembre 2026',refs:['AAIERIC · CABA y GBA (septiembre 2026)','Electro Instalador · listado nacional (noviembre–diciembre 2026)']},
+  'region-caba':{date:'Noviembre–diciembre 2026',refs:['AAIERIC · CABA y GBA (noviembre 2026)','Electro Instalador · listado nacional (noviembre–diciembre 2026)']},
   'region-catamarca':{date:'Febrero–marzo 2026',refs:['Electro Instalador · Catamarca (febrero–marzo 2026)']},
   'region-cordoba':{date:'Octubre–diciembre 2026',refs:['Electro Instalador · Córdoba (octubre–noviembre 2026)','EPAC · Córdoba (julio 2026)']},
   'region-salta':{date:'Febrero–marzo 2025',refs:['Electro Instalador · Salta (febrero–marzo 2025)']},
-  'region-chubut':{date:'Noviembre–diciembre 2026',refs:['AAIERIC · CABA y GBA (septiembre 2026)','Electro Instalador · listado nacional (noviembre–diciembre 2026)']},
-  'region-rionegro':{date:'Noviembre–diciembre 2026',refs:['AAIERIC · CABA y GBA (septiembre 2026)','Electro Instalador · listado nacional (noviembre–diciembre 2026)']}
+  'region-chubut':{date:'Noviembre–diciembre 2026',refs:['AAIERIC · CABA y GBA (noviembre 2026)','Electro Instalador · listado nacional (noviembre–diciembre 2026)']},
+  'region-rionegro':{date:'Noviembre–diciembre 2026',refs:['AAIERIC · CABA y GBA (noviembre 2026)','Electro Instalador · listado nacional (noviembre–diciembre 2026)']}
  };
  const f=Number(region.factor)||1, adj=f!==1?[`${region.uocraZone?`Ajuste por zona ${region.uocraZone} de la UOCRA`:'Ajuste regional'} (×${new Intl.NumberFormat('es-AR',{maximumFractionDigits:2}).format(f)})`]:[];
  if(byId[region.id])return {...byId[region.id],refs:[...byId[region.id].refs,...adj]};

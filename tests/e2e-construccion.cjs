@@ -95,7 +95,7 @@ srv.listen(0, async () => {
     // Catálogo y biblioteca
     await nav('labor'); await page.waitForSelector('#labor-region'); await page.waitForTimeout(300);
     const row = await page.$$eval('.labor-price-row', rows => (rows.find(r => /Revoque fino a la cal/.test(r.textContent)) || {}).textContent || '');
-    check('catálogo de Construcción: revoque fino UTN mayo 2026 (10.635)', /10\.635/.test(row) && /CECCDU/.test(row), row.replace(/\s+/g, ' ').slice(0, 300));
+    check('catálogo de Construcción: revoque fino UTN octubre 2026 (12.507)', /12\.507/.test(row) && /CECCDU/.test(row), row.replace(/\s+/g, ' ').slice(0, 300));
     check('catálogo: Imprimir conjunto también desde Presupuestos', !!(await page.$('#print-combined')));
     await page.click('#tab-materials'); await page.waitForTimeout(800);
     const mats = await text('#app'); check('biblioteca de Construcción', /Cemento portland \(bolsa de 50 kg\)/.test(mats) && !/Llave de paso para gas/.test(mats), mats.slice(0, 200));
