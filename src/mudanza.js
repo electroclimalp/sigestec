@@ -68,15 +68,15 @@ export function transferToNewAddress({ onStatus = () => {}, open = (u) => window
   });
 }
 
-function noticeHtml(signedIn) {
+function noticeHtml(synced) {
   const after = moved();
   const title = after ? 'SIGESTEC se mudó' : 'SIGESTEC se muda';
   const lead = after
     ? `Desde el ${moveDateText()} SIGESTEC está en <strong>${esc(MUDANZA.newHost)}</strong>. Esta dirección vieja va a dejar de actualizarse.`
     : `SIGESTEC tiene dirección propia: <strong>${esc(MUDANZA.newHost)}</strong>. Ya la podés usar. Desde el ${moveDateText()} usá solo esa.`;
-  const data = signedIn
-    ? 'Tenés la cuenta iniciada: en la dirección nueva iniciá sesión con la misma cuenta y tus datos aparecen solos.'
-    : 'Tus datos están guardados solo en este navegador. Tocá <strong>«Llevar mis datos»</strong> y pasan a la dirección nueva sin perder nada.';
+  const data = synced
+    ? 'Tus datos ya están sincronizados con tu cuenta: en la dirección nueva iniciá sesión con la misma cuenta y aparecen solos.'
+    : 'Tus datos están guardados solo en este navegador (aunque tengas cuenta, todavía no están en la nube). Tocá <strong>«Llevar mis datos»</strong> y pasan a la dirección nueva sin perder nada.';
   return `<section class="help-tour-card mudanza-card"><p class="eyebrow">CAMBIO DE DIRECCIÓN</p><h2>${title}</h2><p>${lead}</p><p>${data}</p>
   <p class="muted">Si tenés SIGESTEC instalada en el celular o en la PC, después instalala de nuevo desde la dirección nueva y borrá la vieja.</p>
   <div class="mudanza-actions"><button type="button" class="primary" data-mudanza-transfer>Llevar mis datos a la dirección nueva</button><a class="secondary button-link" data-mudanza-open href="${esc(MUDANZA.newUrl)}" target="_blank" rel="noopener">Abrir la dirección nueva</a><button type="button" class="secondary" data-mudanza-download>Descargar mi copia</button><button type="button" class="secondary" data-mudanza-close>${after ? 'Cerrar' : 'Recordarme mañana'}</button></div>
@@ -91,7 +91,9 @@ export async function showMoveNotice({ force = false, signedIn = false } = {}) {
   for (let i = 0; i < 600 && document.querySelector('.help-tour-overlay'); i++) await new Promise(r => setTimeout(r, 500));
   const overlay = document.createElement('div');
   overlay.className = 'help-tour-overlay mudanza-overlay'; overlay.setAttribute('role', 'dialog'); overlay.setAttribute('aria-modal', 'true'); overlay.setAttribute('aria-label', 'SIGESTEC cambia de dirección');
-  overlay.innerHTML = noticeHtml(signedIn);
+  // Solo con la sincronización activa los datos ya están en la cuenta; tener la sesión iniciada no alcanza.
+  const synced = signedIn && !!(await get('sync_state', 'sync-config').catch(() => null))?.value?.enabled;
+  overlay.innerHTML = noticeHtml(synced);
   const status = overlay.querySelector('[data-mudanza-status]');
   const say = (text, error = false) => { status.textContent = text; status.classList.toggle('error', error); };
   const transfer = overlay.querySelector('[data-mudanza-transfer]');
