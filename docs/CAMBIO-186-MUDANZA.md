@@ -1,7 +1,7 @@
 # Cambio 186 (v0.6.43): mudanza a sigestec.electroclima.ar
 
 ## Qué hace
-- **Dirección vieja** (`electroclimalp.github.io/sigestec/`): aviso «SIGESTEC se muda» una vez por día hasta el 31/12/2026; desde esa fecha, «SIGESTEC se mudó» en cada apertura. Botones: **Llevar mis datos a la dirección nueva** (abre la nueva en otra pestaña y le pasa todo directo, sin archivos), **Abrir la dirección nueva**, **Descargar mi copia** y **Recordarme mañana**. En la bienvenida, franja para que los nuevos empiecen en la dirección nueva.
+- **Dirección vieja** (`electroclimalp.github.io/sigestec/`): aviso «SIGESTEC se muda» una vez por día hasta la fecha de mudanza (16/12/2026); desde esa fecha, «SIGESTEC se mudó» en cada apertura. Botones: **Llevar mis datos a la dirección nueva** (abre la nueva en otra pestaña y le pasa todo directo, sin archivos), **Abrir la dirección nueva**, **Descargar mi copia** y **Recordarme mañana**. En la bienvenida, franja para que los nuevos empiecen en la dirección nueva.
 - **Dirección nueva**: en la bienvenida (equipo vacío), «¿Ya usabas SIGESTEC en la dirección anterior?»: con cuenta, iniciar sesión; como invitado, «Llevar mis datos» desde la vieja o «Restaurar mi copia» con el archivo.
 - Ninguna dirección se corta: la vieja sigue funcionando y siempre deja sacar los datos.
 - Todo está en `src/mudanza.js`; la fecha y las direcciones, en `MUDANZA` al principio del archivo.

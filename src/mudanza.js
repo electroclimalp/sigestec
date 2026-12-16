@@ -13,7 +13,7 @@ export const MUDANZA = {
   newHost: 'sigestec.electroclima.ar',
   oldOrigins: ['https://electroclimalp.github.io'],
   oldUrl: 'https://electroclimalp.github.io/sigestec/',
-  moveDate: '2026-12-31'   // desde ese día el aviso aparece en cada apertura de la dirección vieja
+  moveDate: '2026-12-16'   // desde ese día el aviso aparece en cada apertura de la dirección vieja
 };
 // Solo para pruebas en la PC (localhost): permite simular las dos direcciones con dos servidores locales.
 const isLocal = h => /^(localhost|127\.0\.0\.1)$/.test(h);
