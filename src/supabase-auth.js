@@ -1,5 +1,5 @@
 import { get, put, remove } from './db.js';
-import { DEFAULT_SUPABASE_CONFIG } from './supabase-connection.js';
+import { DEFAULT_SUPABASE_CONFIG, GOOGLE_CLIENT_ID, GOOGLE_DIRECT_ORIGINS } from './supabase-connection.js';
 
 const SESSION_KEY = 'auth-session';
 const ACTIVE_WORKSPACE_KEY = 'active-workspace';
@@ -152,8 +152,33 @@ export async function isGoogleEnabled() {
   return body?.external?.google === true;
 }
 export function oauthRedirectUrl(loc = window.location) { return `${loc.origin}${loc.pathname}`; }
-export async function startGoogleSignIn({ redirectTo = oauthRedirectUrl(), navigate = url => window.location.assign(url) } = {}) {
+// Cambio 188: ingreso directo con Google (OpenID Connect, respuesta id_token) en la dirección propia.
+// Google vuelve a ESTA página (no a supabase.co) con #id_token=…; la app se lo pasa a Supabase
+// (/auth/v1/token?grant_type=id_token). A Google va el nonce cifrado (SHA-256) y a Supabase el original.
+const GOOGLE_DIRECT_KEY = 'oauth-google-direct';
+const hex = buf => [...new Uint8Array(buf)].map(b => b.toString(16).padStart(2, '0')).join('');
+export function useDirectGoogle(loc = window.location, clientId = GOOGLE_CLIENT_ID) { return !!clientId && GOOGLE_DIRECT_ORIGINS.includes(loc.origin); }
+async function startDirectGoogleSignIn({ redirectTo, navigate, clientId = GOOGLE_CLIENT_ID }) {
+  const nonce = b64url(crypto.getRandomValues(new Uint8Array(32)));
+  const state = b64url(crypto.getRandomValues(new Uint8Array(24)));
+  const hashedNonce = hex(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(nonce)));
+  await put('sync_state', { key:GOOGLE_DIRECT_KEY, value:{ nonce, state, redirectTo, createdAt:new Date().toISOString() } });
+  const params = new URLSearchParams({ client_id:clientId, redirect_uri:redirectTo, response_type:'id_token', scope:'openid email profile', nonce:hashedNonce, state, prompt:'select_account' });
+  navigate(`https://accounts.google.com/o/oauth2/v2/auth?${params}`);
+}
+async function completeDirectGoogle(hash) {
+  const pending = (await get('sync_state', GOOGLE_DIRECT_KEY))?.value;
+  await remove('sync_state', GOOGLE_DIRECT_KEY);
+  if (!pending?.nonce || pending.state !== hash.get('state')) return { error: 'El ingreso con Google no se pudo completar porque se inició en otra ventana o ya fue usado. Probá de nuevo.' };
+  try {
+    const body = await authFetch('/auth/v1/token?grant_type=id_token', { method:'POST', auth:false, body:JSON.stringify({ provider:'google', id_token:hash.get('id_token'), nonce:pending.nonce }) });
+    await saveSession(body);
+    return { signedIn:true, user:body.user || null };
+  } catch (err) { return { error: `No se pudo ingresar con Google: ${err.message}` }; }
+}
+export async function startGoogleSignIn({ redirectTo = oauthRedirectUrl(), navigate = url => window.location.assign(url), clientId = GOOGLE_CLIENT_ID, direct = useDirectGoogle(window.location, clientId) } = {}) {
   if (!(await isGoogleEnabled().catch(()=>false))) throw new Error('El ingreso con Google todavía no está habilitado en el servidor de SIGESTEC. Mientras tanto podés usar tu correo.');
+  if (direct) return startDirectGoogleSignIn({ redirectTo, navigate, clientId });
   const cfg = await config();
   const verifier = b64url(crypto.getRandomValues(new Uint8Array(48)));
   const challenge = b64url(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier)));
@@ -167,8 +192,9 @@ export async function completeOAuthRedirect(href = window.location.href) {
   const hash = new URLSearchParams(url.hash.replace(/^#/, ''));
   const error = url.searchParams.get('error_description') || url.searchParams.get('error') || hash.get('error_description') || hash.get('error');
   const code = url.searchParams.get('code');
+  if (!error && hash.get('id_token')) return completeDirectGoogle(hash);   // Cambio 188
   if (!error && !code) return null;
-  if (error) { await remove('sync_state', PKCE_KEY); return { error: `No se pudo ingresar con Google: ${error.replace(/\+/g, ' ')}` }; }
+  if (error) { await remove('sync_state', PKCE_KEY); await remove('sync_state', GOOGLE_DIRECT_KEY); return { error: `No se pudo ingresar con Google: ${error.replace(/\+/g, ' ')}` }; }
   const pending = (await get('sync_state', PKCE_KEY))?.value;
   if (!pending?.verifier) return { error: 'El ingreso con Google no se pudo completar porque se inició en otra ventana o ya fue usado. Probá de nuevo.' };
   try {
@@ -182,7 +208,7 @@ export async function completeOAuthRedirect(href = window.location.href) {
 export function cleanOAuthParams(loc = window.location, hist = window.history) {
   const url = new URL(loc.href);
   for (const k of ['code', 'error', 'error_code', 'error_description', 'state']) url.searchParams.delete(k);
-  if (/(^|&)(error|access_token)=/.test(url.hash.replace(/^#/, ''))) url.hash = '';
+  if (/(^|&)(error|access_token|id_token)=/.test(url.hash.replace(/^#/, ''))) url.hash = '';
   hist.replaceState(hist.state, '', url.pathname + url.search + url.hash);
 }
 export function authProviders(user) { return Array.isArray(user?.app_metadata?.providers) ? user.app_metadata.providers : (user?.app_metadata?.provider ? [user.app_metadata.provider] : []); }
