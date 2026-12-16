@@ -23,3 +23,5 @@ p.receipt-status{display:block;border-radius:9px}
 .receipt-row b{white-space:nowrap}
 #client-receipts .secondary{margin-top:10px}
 @media(max-width:650px){.receipt-row{flex-wrap:wrap}.receipt-row .labor-price-main{flex-basis:100%}.receipt-pending-row{flex-wrap:wrap}}
+/* Cambio 185 */
+.receipt-balance-note{grid-column:1/-1;margin:0;padding:8px 10px;border-radius:9px;background:#e3f4ec;color:var(--success,#18845b);font-size:13px;font-weight:650}
