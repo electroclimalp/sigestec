@@ -1,0 +1,12 @@
+/* Cambio 186: aviso de mudanza a sigestec.electroclima.ar (dirección vieja) y bienvenida en la dirección nueva. */
+.mudanza-card>p:not(.eyebrow){min-height:0;margin:10px 0}
+.mudanza-card .muted{font-size:13.5px}
+.mudanza-actions{display:grid;gap:8px;margin-top:20px}
+.mudanza-actions>*{width:100%;justify-content:center;text-align:center}
+.mudanza-actions .button-link{display:inline-flex;align-items:center;min-height:42px;padding:10px 16px;border-radius:10px;border:1px solid var(--line,#d9e0e7);background:#fff;color:inherit;font-weight:700;text-decoration:none;box-sizing:border-box}
+.mudanza-gate{margin:16px 0 0;padding:13px 15px;border-radius:12px;background:rgba(22,139,139,.10);font-size:.88rem;line-height:1.5}
+.mudanza-gate a{font-weight:700;color:#0f6f70;word-break:break-word}
+.mudanza-welcome summary{cursor:pointer;font-weight:700}
+.mudanza-welcome p{margin:10px 0 0}
+.mudanza-welcome .backup-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.mudanza-welcome input[type=file][hidden]{display:none}

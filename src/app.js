@@ -26,6 +26,7 @@ import { installSyncIndicator, renderSync } from './sync-ui.js';
 import { startAutoSync } from './sync.js';
 import { renderAbout } from './about.js';
 import { countVisit, mountHomeUsageCard, renderUsageStats } from './usage-stats.js';   // Cambio 172
+import { startTransferReceiver, showMoveNotice } from './mudanza.js';   // Cambio 186
 
 // Cambio 118 (v0.6.11): app.js quedó con el arranque, la navegación y el inicio. Cuenta y acceso: account.js;
 // configuración: settings.js; respaldo: backup.js; apariencia: appearance.js; estado compartido: app-context.js.
@@ -75,6 +76,7 @@ async function init() {
       .then(registration => registration.update())
       .catch(error => console.warn('No se pudo actualizar el Service Worker:', error));
   }
+  startTransferReceiver();  // Cambio 186: pestaña abierta desde la dirección vieja para recibir los datos
   const savedConnection = await get('sync_state','connection');
   if (!savedConnection?.value) await put('sync_state',{key:'connection',value:DEFAULT_SUPABASE_CONFIG});
   let identity = await get('settings', 'identity');
@@ -114,6 +116,7 @@ async function init() {
     updateBrand(identity.value); history.replaceState(null, '', location.pathname + location.hash); await navigate('calculator');
   }
   else { updateBrand(identity.value); await renderHome(); await showWelcomeTour(root); }
+  showMoveNotice({ signedIn: !!user }).catch(() => {});  // Cambio 186: aviso de mudanza en la dirección vieja
   startAutoSync();
   if (user) linkInBackground({ fromLogin: !!oauth?.signedIn });  // Cambio 143: con sesión, la sincronización se activa sola
   startCloudBackupSchedule();  // Cambio 126: copia automática en la nube
