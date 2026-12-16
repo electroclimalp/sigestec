@@ -8,6 +8,12 @@ import { RECEIPT_STORE, RECEIPT_LEGEND, RECEIPT_NOTE, PAYMENT_METHODS, amountInW
 import { printReceipt } from './receipt-print.js';
 
 const fmtDate = iso => { const [y, m, d] = String(iso || '').slice(0, 10).split('-'); return y && m && d ? `${d}/${m}/${y}` : ''; };
+// Cambio 185: «Cobrar el saldo» solo aparece si el importe no es ya el saldo; si lo es, se explica que falta guardar.
+function balanceHint(b, amount, saved) {
+  if (!(b.balance > 0)) return '<p class="receipt-balance-note" data-receipt-hint="none">Este presupuesto ya está cobrado completo.</p>';
+  if (Math.abs(amount - b.balance) < 0.005) return (saved ? '<p class="receipt-balance-note" data-receipt-hint="saved">✓ Este recibo cobra todo el saldo y ya está guardado.</p>' : '<p class="receipt-balance-note" data-receipt-hint="all">✓ Este recibo cobra todo el saldo. Para que quede, tocá «Guardar recibo» al final.</p>');
+  return `<button type="button" class="secondary" id="receipt-pay-balance">Poner el saldo completo como importe (${money(b.balance)})</button>`;
+}
 const STATUS_CLASS = { unpaid: 'is-unpaid', partial: 'is-partial', paid: 'is-paid' };
 
 /** Rótulo de cobro de un presupuesto guardado (para listas y para el presupuesto en edición). */
@@ -57,6 +63,7 @@ export async function renderReceipts(root, opts = {}) {
 
   const showEditor = async receipt => {
     let r = receipt;
+    let savedAmount = receipt.id ? Number(receipt.amount) || 0 : null;
     const tradeQuotes = quotes.filter(q => recordTrade(q) === tradeId || q.id === r.quoteId).sort((a, b) => String(b.updatedAt || '').localeCompare(String(a.updatedAt || '')));
     const quoteOf = () => quotes.find(q => q.id === r.quoteId) || null;
     const others = () => receipts.filter(x => x.id !== r.id);
@@ -91,8 +98,8 @@ export async function renderReceipts(root, opts = {}) {
       const q = quoteOf(), host = root.querySelector('#receipt-balance');
       if (!q) { host.innerHTML = ''; return; }
       const b = quoteBalance(q, others()), after = Math.max(0, Math.round((b.balance - (Number(r.amount) || 0)) * 100) / 100);
-      host.innerHTML = `<div class="receipt-balance"><div><span>Total del presupuesto</span><b>${money(b.total)}</b></div><div><span>Ya cobrado</span><b>${money(b.paid)}</b></div><div><span>Este recibo</span><b>${money(Number(r.amount) || 0)}</b></div><div class="saldo"><span>Saldo después de este recibo</span><b data-receipt-after>${money(after)}</b></div>${b.balance > 0 ? `<button type="button" class="secondary" id="receipt-pay-balance">Cobrar el saldo (${money(b.balance)})</button>` : ''}</div>`;
-      host.querySelector('#receipt-pay-balance')?.addEventListener('click', () => { form().amount.value = b.balance; refreshLive(); });
+      host.innerHTML = `<div class="receipt-balance"><div><span>Total del presupuesto</span><b>${money(b.total)}</b></div><div><span>Ya cobrado</span><b>${money(b.paid)}</b></div><div><span>Este recibo</span><b>${money(Number(r.amount) || 0)}</b></div><div class="saldo"><span>Saldo después de este recibo</span><b data-receipt-after>${money(after)}</b></div>${balanceHint(b, Number(r.amount) || 0, savedAmount !== null && Math.abs(savedAmount - (Number(r.amount) || 0)) < 0.005)}</div>`;
+      host.querySelector('#receipt-pay-balance')?.addEventListener('click', () => { form().amount.value = b.balance; refreshLive(); flash(`Importe: ${money(b.balance)}. Tocá «Guardar recibo» para guardarlo.`); });
     };
     const save = async () => {
       collect();
@@ -105,9 +112,11 @@ export async function renderReceipts(root, opts = {}) {
       if (!r.number) r.number = await nextReceiptNumber(r.date);
       r.tradeId = tradeId; r.amount = Math.round(Number(r.amount) * 100) / 100; r.updatedAt = now;
       await put(RECEIPT_STORE, structuredClone(r));
+      savedAmount = r.amount;
       await load();
       flash(`Recibo N.º ${r.number} guardado.`);
       const h1 = root.querySelector('h1'); if (h1) h1.textContent = `Recibo N.º ${r.number}`;
+      refreshLive();
       return true;
     };
     const bind = () => {

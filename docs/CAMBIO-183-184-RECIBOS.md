@@ -17,3 +17,9 @@ Pedido de Juan (2026-12-15/16): un recibo de cobro sin valor de factura, para qu
 - Un cliente, inmueble o trabajo con recibos no se borra (avisa), igual que con presupuestos.
 
 Pruebas: `tests/verify.mjs` (importe en letras, saldo, numeración, PDF) y `tests/e2e-recibos.cjs` (35 pruebas; `MOBILE=1` para celular).
+
+## Cambio 185 (v0.6.42): «Cobrar el saldo» que no hacía nada
+Prueba de Juan en el celular: con el importe ya igual al saldo, el botón «Cobrar el saldo» no cambiaba nada y parecía roto.
+Ahora el botón («Poner el saldo completo como importe») aparece solo si el importe es distinto del saldo. Si ya es el saldo,
+se ve «✓ Este recibo cobra todo el saldo. Para que quede, tocá «Guardar recibo» al final.», o «ya está guardado» si no hay cambios
+sin guardar. Al tocar el botón, un aviso recuerda guardar.

@@ -42,11 +42,16 @@ srv.listen(0, async () => {
     const v = n => page.$eval(`#receipt-form [name=${n}]`, x => x.value);
     check('«Recibo» abre el recibo ya cargado: cliente, DNI, domicilio y presupuesto', (await v('quoteId')) === 'q-1' && (await v('payerName')) === 'Ana Pérez' && (await v('payerDocument')) === '30111222' && /Lago Puelo/.test(await v('payerAddress')));
     check('propone cobrar el total (saldo) del presupuesto', (await v('amount')) === '300000', await v('amount'));
+    check('importe = saldo: sin botón «Cobrar el saldo», avisa que falta guardar', !(await page.$('#receipt-pay-balance')) && !!(await page.$('[data-receipt-hint="all"]')));
     check('el concepto nombra el presupuesto', /presupuesto N\.º 0007\/2026/.test(await v('concept')), await v('concept'));
     check('solo presupuestos de Refrigeración para elegir', !(await page.$('#receipt-form [name=quoteId] option[value="q-e"]')));
     check('leyenda «DOCUMENTO NO VÁLIDO COMO FACTURA» en pantalla', /DOCUMENTO NO VÁLIDO COMO FACTURA/.test(await text(page, '.receipt-legend')));
     await page.fill('#receipt-form [name=amount]', '120000'); await page.waitForTimeout(150);
     check('importe en letras mientras se escribe', /pesos ciento veinte mil/.test(await text(page, '#receipt-words')), await text(page, '#receipt-words'));
+    await page.fill('#receipt-form [name=amount]', '1000'); await page.waitForTimeout(150);
+    await page.click('#receipt-pay-balance'); await page.waitForTimeout(200);
+    check('«Poner el saldo completo» cambia el importe y dice que hay que guardar', (await v('amount')) === '300000' && /Guardar recibo/.test(await text(page, '#sg-flash')) && !!(await page.$('[data-receipt-hint="all"]')));
+    await page.fill('#receipt-form [name=amount]', '120000'); await page.waitForTimeout(150);
     check('saldo después de este recibo: $ 180.000', /180\.000/.test(await text(page, '[data-receipt-after]')), await text(page, '[data-receipt-after]'));
     await page.selectOption('#receipt-form [name=paymentMethod]', 'transfer'); await page.fill('#receipt-form [name=reference]', 'Op. 5521');
     await page.fill('#receipt-form [name=concept]', 'Seña del 40 % de la instalación split');
@@ -77,6 +82,7 @@ srv.listen(0, async () => {
     await page.click('#receipt-save'); await page.waitForTimeout(500);
     saved = await dbAll('receipts');
     check('segundo recibo R-0002', saved.some(r => /^R-0002\//.test(r.number)));
+    check('guardado el saldo completo: dice «ya está guardado»', !!(await page.$('[data-receipt-hint="saved"]')));
     await back(); await page.waitForSelector('#back-receipts', { state: 'attached' });
     check('presupuesto cobrado completo: ya no figura con saldo', !(await page.$('.receipt-pending')));
     await shot(mobile ? 'recibos-lista-celular-v0.6.41.png' : 'recibos-lista-pc-v0.6.41.png');
