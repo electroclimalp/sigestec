@@ -24,7 +24,7 @@ import { archiveFingerprint } from './document-engine.js';
 export const TRASH_SCHEMA_VERSION = 1;
 
 /** Almacenes que toca la papelera. Se bloquean juntos en cada operación: es una app local de un solo usuario. */
-export const DATA_STORES = Object.freeze(['clients', 'properties', 'jobs', 'dpms_calculations', 'measurements', 'srt_protocols', 'instruments', 'materials', 'material_lists', 'labor_custom_items', 'labor_quotes', 'unifilar_configs', 'settings', 'document_archives', 'refrigeration_records', 'gas_records', 'construction_records', 'plumbing_records']);
+export const DATA_STORES = Object.freeze(['clients', 'properties', 'jobs', 'dpms_calculations', 'measurements', 'srt_protocols', 'instruments', 'materials', 'material_lists', 'labor_custom_items', 'labor_quotes', 'unifilar_configs', 'settings', 'document_archives', 'refrigeration_records', 'gas_records', 'construction_records', 'plumbing_records', 'receipts']);
 const TX_STORES = [...DATA_STORES, 'trash'];
 
 /*
@@ -54,6 +54,8 @@ export const KINDS = Object.freeze({
   construction: { store: 'construction_records', title: 'Registro de construcción', module: 'Construcción', parents: [['clientId', 'clients'], ['propertyId', 'properties'], ['jobId', 'jobs'], ['workId', 'construction_records']] },
   // Cambio 167: instalaciones sanitarias y sus planillas.
   plumbing: { store: 'plumbing_records', title: 'Registro de plomería', module: 'Plomería', parents: [['clientId', 'clients'], ['propertyId', 'properties'], ['jobId', 'jobs'], ['installationId', 'plumbing_records']] },
+  // Cambio 183: recibos de cobro. El presupuesto vinculado no es obligatorio para restaurar (el recibo guarda su copia).
+  receipt: { store: 'receipts', title: 'Recibo', module: 'Presupuestos · Recibos', parents: [['clientId', 'clients'], ['propertyId', 'properties'], ['jobId', 'jobs']] },
   archive: { store: 'document_archives', title: 'Documento emitido', module: 'Documentación · Historial emitido' },
   // Los dimensionamientos TP–TS no son registros propios: son elementos de la lista guardada en settings `voltage-drop:<jobId>`.
   voltageDrop: { store: 'settings', title: 'Dimensionamiento TP–TS', module: 'Cálculos eléctricos · Alimentador TP–TS', container: true }
@@ -65,6 +67,7 @@ const uid = () => crypto.randomUUID();
 const has = v => v !== undefined && v !== null && String(v) !== '';
 const stamp = iso => { const d = new Date(iso); return isNaN(d) ? '' : new Intl.DateTimeFormat('es-AR', { dateStyle: 'medium', timeStyle: 'short' }).format(d); };
 function labelOf(kind, record) {
+  if (kind === 'receipt') return `Recibo${has(record.number) ? ` N.º ${record.number}` : ''}${has(record.payerName) ? ` · ${record.payerName}` : ''}`;
   if (kind === 'quote') return `${record.title || 'Presupuesto'}${has(record.number) ? ` · N.º ${record.number}` : ''}`;
   if (kind === 'dpms') return `Cálculo DPMS${record.createdAt ? ` del ${stamp(record.updatedAt || record.createdAt)}` : ''}${Number.isFinite(record.result?.totalVA) ? ` · ${Math.round(record.result.totalVA)} VA` : ''}`;
   if (kind === 'unifilar') return `Esquema unifilar${record.updatedAt ? ` del ${stamp(record.updatedAt)}` : ''}`;
@@ -97,15 +100,18 @@ async function plan(stores, kind, record) {
     count('instalación(es) de plomería', (await getAllIn(stores, 'plumbing_records')).filter(x => x.kind === 'installation' && x.clientId === id));   // Cambio 167
     count('inmueble(s)', props.filter(x => x.clientId === id)); count('trabajo(s)', jobs.filter(x => x.clientId === id));
     count('listado(s) de materiales', lists.filter(x => x.clientId === id)); count('presupuesto(s)', quotes.filter(x => x.clientId === id)); count('medición(es)', meas.filter(x => x.clientId === id));
+    count('recibo(s)', (await getAllIn(stores, 'receipts')).filter(x => x.clientId === id));   // Cambio 183
   } else if (kind === 'property') {
     const [jobs, lists, quotes, meas, refr, gas, cons] = await Promise.all(['jobs', 'material_lists', 'labor_quotes', 'measurements', 'refrigeration_records', 'gas_records', 'construction_records'].map(n => getAllIn(stores, n)));
     count('registro(s) de refrigeración', refr.filter(x => x.propertyId === id)); count('registro(s) de gas', gas.filter(x => x.propertyId === id)); count('obra(s) de construcción', cons.filter(x => x.kind === 'work' && x.propertyId === id));
     count('instalación(es) de plomería', (await getAllIn(stores, 'plumbing_records')).filter(x => x.kind === 'installation' && x.propertyId === id));   // Cambio 167
     count('trabajo(s)', jobs.filter(x => x.propertyId === id)); count('listado(s) de materiales', lists.filter(x => x.propertyId === id));
     count('presupuesto(s)', quotes.filter(x => x.propertyId === id)); count('medición(es)', meas.filter(x => x.propertyId === id));
+    count('recibo(s)', (await getAllIn(stores, 'receipts')).filter(x => x.propertyId === id));   // Cambio 183
   } else if (kind === 'job') {
     const [lists, quotes, dpms, meas, srt, uni] = await Promise.all(['material_lists', 'labor_quotes', 'dpms_calculations', 'measurements', 'srt_protocols', 'unifilar_configs'].map(n => getAllIn(stores, n)));
     count('listado(s) de materiales', lists.filter(x => x.jobId === id)); count('presupuesto(s)', quotes.filter(x => x.jobId === id));
+    count('recibo(s)', (await getAllIn(stores, 'receipts')).filter(x => x.jobId === id));   // Cambio 183
     const add = (store, rows) => rows.forEach(r => cascade.push({ store, key: r[keyOf(store)], record: r }));
     add('dpms_calculations', dpms.filter(x => x.jobId === id)); add('measurements', meas.filter(x => x.jobId === id)); add('srt_protocols', srt.filter(x => x.jobId === id));
     add('unifilar_configs', uni.filter(x => x.jobId === id));
