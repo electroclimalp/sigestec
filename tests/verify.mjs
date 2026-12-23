@@ -42,7 +42,7 @@ assert.match(index, /rel="manifest" href="manifest\.webmanifest"/);
 assert.match(index, /icons\/icon-192\.png/);
 
 const sw = read('sw.js');
-assert.match(sw, /sigestec-shell-v166/);
+assert.match(sw, /sigestec-shell-v167/);
 for (const file of ['index.html', 'styles.css', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'src/app.js', 'src/sync.js', 'src/supabase-connection.js', 'src/unifilar.js', 'src/unifilar-engine.js', 'src/help.js', 'src/workspaces.js', 'src/db.js', 'src/clients.js', 'src/properties.js', 'src/jobs.js', 'src/dpms.js', 'src/srt.js', 'src/instruments.js', 'src/labor.js']) {
   assert.ok((sw.includes(`'./${file}'`) || sw.includes(`'./${file}?v=`)), `El Service Worker no precarga ${file}`);
 }
@@ -225,7 +225,7 @@ assert.match(quoteBody, /Los valores de mano de obra son orientativos y pueden v
 assert.match(quoteBody, /documentBrandMarkup\(documentSnapshot\)/, 'El presupuesto debe mostrar una única marca sin subtítulo redundante.');
 assert.doesNotMatch(jobsDocs, /DOCUMENTACIÓN TÉCNICA · ELECTRICIDAD/, 'El paquete técnico no debe duplicar el título de documentación técnica en la cabecera.');
 assert.doesNotMatch(jobsDocs, /record-reference|Registro \$\{esc\((?:e|r)\.id\)\}/, 'Los PDF no deben exponer UUID internos como registros.');
-assert.match(read('sw.js'), /sigestec-shell-v166/);
+assert.match(read('sw.js'), /sigestec-shell-v167/);
 
 // Cambio 96: configuración común de papel, orientación y márgenes en todas las salidas PDF.
 const printEngine=read('src/document-engine.js');
@@ -691,7 +691,7 @@ console.log('OK: almacenamiento persistente y sincronización automática (Cambi
   const about = read('src/about.js');
   assert.match(about, /SIGESTEC empezó como una planilla de Excel\./); assert.match(about, /Soy Juan Pablo Roig, de Electroclima\./);
   assert.match(about, /ninguna herramienta reemplaza el criterio del técnico\./); assert.match(about, /privacidad\.html/);
-  assert.match(about, /instagram\.com\/electroclimalp\//); assert.match(about, /electroclimalaplata@gmail\.com/);
+  assert.match(about, /instagram\.com\/electroclimalp\//); assert.match(about, /sigestec@electroclima\.ar/);
   assert.match(read('src/app.js'), /id === 'about'/); assert.match(read('src/account.js'), /id="access-about"/); assert.match(read('index.html'), /id="footer-about"/);
   for (const f of ['./src/about.js', './css/11-acerca-de.css', './icons/juan-pablo-roig.webp?v=146']) assert.ok(read('sw.js').includes(`'${f}'`), f);
   assert.match(read('styles.css'), /11-acerca-de\.css/);

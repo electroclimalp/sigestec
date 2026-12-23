@@ -296,7 +296,7 @@ export async function deleteMyAccount(confirmation, { blobBucket = 'sigestec-arc
     return result || { deleted:true };
   } catch (error) {
     // Cambio 121: solo «función inexistente» (PGRST202 / 404) muestra el aviso; cualquier otro error se muestra tal cual.
-    if (error.code === 'PGRST202' || error.status === 404) throw new Error('La eliminación de cuentas todavía no está habilitada en el servidor. Escribinos a electroclimalaplata@gmail.com y la hacemos manualmente.');
+    if (error.code === 'PGRST202' || error.status === 404) throw new Error('La eliminación de cuentas todavía no está habilitada en el servidor. Escribinos a sigestec@electroclima.ar y la hacemos manualmente.');
     throw error;
   }
 }

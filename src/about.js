@@ -2,7 +2,7 @@
 import { safe } from './app-context.js';
 
 export const ABOUT_CONTACT = {
-  email: 'electroclimalaplata@gmail.com',
+  email: 'sigestec@electroclima.ar',
   instagram: 'electroclimalp',
   instagramUrl: 'https://www.instagram.com/electroclimalp/'
 };
