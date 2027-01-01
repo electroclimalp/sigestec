@@ -47,7 +47,7 @@ srv.listen(0, async () => {
   check('escribir eliminar (sin importar mayúsculas) lo habilita', !(await page.$eval('#account-delete-button', n => n.disabled)));
 
   await page.click('#account-delete-button'); await page.waitForTimeout(600);
-  check('servidor sin la función SQL: mensaje claro con el correo de contacto, la sesión sigue', /todavía no está habilitada en el servidor/.test(await text('#account-delete-status')) && /electroclimalaplata@gmail\.com/.test(await text('#account-delete-status')) && (await dbState()).session && (await text('#account-shortcut .account-label')) === 'Mi perfil');
+  check('servidor sin la función SQL: mensaje claro con el correo de contacto, la sesión sigue', /todavía no está habilitada en el servidor/.test(await text('#account-delete-status')) && /sigestec@electroclima\.ar/.test(await text('#account-delete-status')) && (await dbState()).session && (await text('#account-shortcut .account-label')) === 'Mi perfil');
   check('envía confirmation=ELIMINAR con el token de la sesión', rpcCalls[0]?.body?.confirmation === 'ELIMINAR' && /^Bearer acc-/.test(rpcCalls[0]?.auth || ''), JSON.stringify(rpcCalls[0]));
 
   rpcMode = 'denied';
